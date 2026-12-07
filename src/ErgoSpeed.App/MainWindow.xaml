@@ -6,6 +6,9 @@
         Title="ErgoSpeed Next" Width="1440" Height="900" MinWidth="1100" MinHeight="700"
         WindowState="Maximized" Background="{StaticResource Sfondo}">
     <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:ImpostazioniViewModel}">
+            <v:ImpostazioniView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:LiveViewModel}">
             <v:LiveView />
         </DataTemplate>
