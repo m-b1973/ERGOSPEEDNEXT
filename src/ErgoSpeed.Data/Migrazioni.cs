@@ -1,0 +1,77 @@
+using Microsoft.Data.Sqlite;
+
+namespace ErgoSpeed.Data;
+
+/// <summary>Schema del database, un passo per versione (PRAGMA user_version). I passi già applicati non cambiano mai.</summary>
+internal static class Migrazioni
+{
+    private static readonly string[] Passi =
+    [
+        """
+        CREATE TABLE Atleta (
+            Id INTEGER PRIMARY KEY, Nome TEXT NOT NULL, Cognome TEXT NOT NULL DEFAULT '',
+            Squadra TEXT, DataNascita TEXT, Note TEXT);
+        CREATE TABLE MassaCorporea (
+            Id INTEGER PRIMARY KEY, AtletaId INTEGER NOT NULL REFERENCES Atleta(Id) ON DELETE CASCADE,
+            Data TEXT NOT NULL, Kg REAL NOT NULL);
+        CREATE TABLE Esercizio (
+            Id INTEGER PRIMARY KEY, Nome TEXT NOT NULL UNIQUE, ConcentricaVersoAlto INTEGER NOT NULL,
+            IniziaConEccentrica INTEGER NOT NULL, QuotaMassaCorporea REAL NOT NULL, MvtMs REAL NOT NULL,
+            AmpiezzaMinimaMm REAL NOT NULL, SogliaPerdita REAL);
+        CREATE TABLE SogliaAtletaEsercizio (
+            AtletaId INTEGER NOT NULL REFERENCES Atleta(Id) ON DELETE CASCADE,
+            EsercizioId INTEGER NOT NULL REFERENCES Esercizio(Id) ON DELETE CASCADE,
+            Soglia REAL NOT NULL, PRIMARY KEY (AtletaId, EsercizioId));
+        CREATE TABLE Sessione (
+            Id INTEGER PRIMARY KEY, AtletaId INTEGER NOT NULL REFERENCES Atleta(Id) ON DELETE CASCADE,
+            DataOra TEXT NOT NULL, MassaCorporeaKg REAL NOT NULL, Tipo INTEGER NOT NULL,
+            ZonaMinPercento REAL, ZonaMaxPercento REAL, Note TEXT);
+        CREATE TABLE Serie (
+            Id INTEGER PRIMARY KEY, SessioneId INTEGER NOT NULL REFERENCES Sessione(Id) ON DELETE CASCADE,
+            EsercizioId INTEGER NOT NULL REFERENCES Esercizio(Id), CaricoKg REAL NOT NULL, Ordine INTEGER NOT NULL,
+            Stato INTEGER NOT NULL, Riferimento TEXT NOT NULL, SogliaUsata REAL NOT NULL, Metrica INTEGER NOT NULL,
+            UNIQUE (SessioneId, Ordine));
+        CREATE TABLE CampioniSerie (
+            SerieId INTEGER PRIMARY KEY REFERENCES Serie(Id) ON DELETE CASCADE,
+            Dati BLOB NOT NULL, VersioneFormato INTEGER NOT NULL);
+        CREATE TABLE Ripetizione (
+            Id INTEGER PRIMARY KEY, SerieId INTEGER NOT NULL REFERENCES Serie(Id) ON DELETE CASCADE,
+            Numero INTEGER NOT NULL, Esclusa INTEGER NOT NULL, Perdita REAL,
+            ConInizioS REAL, ConAmpiezzaMm REAL, ConDurataS REAL, ConVelocitaMediaMs REAL, ConVelocitaPiccoMs REAL,
+            ConTempoAlPiccoS REAL, ConPosizionePiccoMm REAL,
+            EccInizioS REAL, EccAmpiezzaMm REAL, EccDurataS REAL, EccVelocitaMediaMs REAL, EccVelocitaPiccoMs REAL,
+            EccTempoAlPiccoS REAL, EccPosizionePiccoMm REAL,
+            PropDurataS REAL, PropPercentuale REAL, MpvMs REAL, ForzaMediaN REAL, PotenzaMediaW REAL, PotenzaPiccoW REAL,
+            UNIQUE (SerieId, Numero));
+        CREATE TABLE Impostazioni (Chiave TEXT PRIMARY KEY, Valore TEXT NOT NULL);
+        INSERT INTO Esercizio (Nome, ConcentricaVersoAlto, IniziaConEccentrica, QuotaMassaCorporea, MvtMs, AmpiezzaMinimaMm)
+        VALUES ('Squat', 1, 1, 1.0, 0.30, 100),
+               ('Panca piana', 1, 1, 0.0, 0.17, 100),
+               ('Stacco da terra', 1, 0, 1.0, 0.15, 100),
+               ('Salto (CMJ)', 1, 1, 1.0, 0.30, 100),
+               ('Trazioni alla sbarra', 1, 0, 1.0, 0.20, 100);
+        """,
+    ];
+
+    public static int VersioneCorrente => Passi.Length;
+
+    public static void Applica(SqliteConnection connessione)
+    {
+        for (long v = Versione(connessione); v < Passi.Length; v++)
+        {
+            using var transazione = connessione.BeginTransaction();
+            using var comando = connessione.CreateCommand();
+            comando.Transaction = transazione;
+            comando.CommandText = Passi[v] + $"\nPRAGMA user_version = {v + 1};";
+            comando.ExecuteNonQuery();
+            transazione.Commit();
+        }
+    }
+
+    public static long Versione(SqliteConnection connessione)
+    {
+        using var comando = connessione.CreateCommand();
+        comando.CommandText = "PRAGMA user_version";
+        return (long)comando.ExecuteScalar()!;
+    }
+}

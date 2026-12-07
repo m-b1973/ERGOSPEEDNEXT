@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ErgoSpeed.Analysis/ErgoSpeed.Analysis.csproj" />
+    <Project Path="src/ErgoSpeed.Data/ErgoSpeed.Data.csproj" />
     <Project Path="src/ErgoSpeed.Device/ErgoSpeed.Device.csproj" />
     <Project Path="src/ErgoSpeed.ProtocolProbe/ErgoSpeed.ProtocolProbe.csproj" />
   </Folder>
