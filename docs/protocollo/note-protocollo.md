@@ -70,3 +70,31 @@ Durante la verifica il vecchio ErgoSpeed era aperto ma non acquisiva: dopo `$T` 
 **Ancora da chiarire, non bloccante:**
 - il significato completo della risposta a `$D`;
 - se esistono altre lettere per configurare il sensore (frammenti nell'eseguibile come `$Z`, `V `, `St`: `$Z` non viene inviato nella sequenza normale).
+
+## Collaudo del piano 2 (7/12/2026)
+
+Prove con `ErgoSpeed.ProtocolProbe` sul sensore reale (scheda tipo 3).
+
+**1. Acquisizione con il nuovo codice** (`acquisisci 20`): 5512 campioni, 3 ripetizioni (960, 896, 885 mm).
+Il collaudo ha trovato due difetti, poi corretti con un test ciascuno:
+- **Risposta a `$D`:** riscrive solo i primi byte del buffer del sensore; il resto è il report di dati precedente, con i marcatori `0x24`. Non si distingue quindi da un report di dati. Si legge il tipo di scheda dal primo report che arriva dopo `$D`, dopo aver smaltito l'ultimo report che il sensore manda dopo `$T`.
+- **Posizione:** è un **int16 con segno**. Con il filo sotto lo zero il sensore manda `FF FF`, cioè −1 mm (prima veniva letto come 65535).
+
+**2. Scollegamento del cavo durante l'acquisizione:**
+- HidSharp non sempre segnala lo scollegamento con un errore: a volte le letture continuano solo a scadere.
+- `SensoreUsb` ora verifica la presenza del sensore dopo ogni secondo senza dati.
+- Esito: `NonCollegato` dopo circa 3 s, poi `Collegato` (scheda tipo 3) al ricollegamento, senza ripartire da solo. Nessun crash.
+
+**3. Confronto con il vecchio ErgoSpeed 1.3.20.** Il vecchio programma acquisiva, mentre il probe ascoltava in modo passivo (`ascolta 30`, poi `decodifica` e `analizza`).
+- **Ampiezza della fase concentrica:** il nuovo codice trova 5 ripetizioni, il vecchio 4. La prima del nuovo (828 mm) il vecchio non la conta. Le altre coincidono entro ±1 mm:
+
+  | Rip. vecchio | Spost. vecchio (mm) | Ampiezza nuovo (mm) | Differenza |
+  |---|---|---|---|
+  | 1 | 871 | 870 | −1 |
+  | 2 | 887 | 888 | +1 |
+  | 3 | 860 | 861 | +1 |
+  | 4 | 828 | 828 | 0 |
+
+- **Velocità di picco:** 1173/1251/1183/1327 mm/s nel vecchio, 1,14/1,20/1,16/1,29 m/s nel nuovo (differenza 2–4%).
+- **Velocità media:** fino al 10% più alta nel nuovo, perché l'inizio e la fine della fase sono rilevati in modo diverso (vedi specifica §6).
+- **File del vecchio programma vuoto:** era spento "MEMO DATI". Senza quel pulsante attivo il vecchio programma non tiene i campioni da salvare.
