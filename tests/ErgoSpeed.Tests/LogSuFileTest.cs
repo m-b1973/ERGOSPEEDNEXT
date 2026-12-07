@@ -51,4 +51,12 @@ public sealed class LogSuFileTest : IDisposable
     {
         Assert.Null(Record.Exception(() => LogNullo.Istanza.Scrivi("x")));
     }
+
+    [Fact]
+    public void PercorsoNonValido_NessunaEccezione()
+    {
+        var log = new LogSuFile("C:\\cartella\0non valida");
+
+        Assert.Null(Record.Exception(() => log.Scrivi("messaggio")));
+    }
 }

@@ -257,4 +257,60 @@ public class SensoreUsbTest
             stati.Take(4));
         Assert.True(primo.Smaltito);
     }
+
+    [Fact]
+    public async Task UltimoReportDopoStopAllAvvio_NonEntraNellaSerie()
+    {
+        var canale = new CanaleFinto { UltimoReportDopoStop = true, FlussoDopoAvvio = [ReportReali.Dati2] };
+        await using var sensore = Crea(new FornitoreFinto(canale));
+        var ricevuti = new List<Campione>();
+        sensore.CampioniRicevuti += (_, lotto) => { lock (ricevuti) ricevuti.AddRange(lotto); };
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await sensore.AvviaAsync();
+        await Attendi(() => { lock (ricevuti) return ricevuti.Count >= 8; }, "8 campioni");
+        await Task.Delay(50);
+
+        lock (ricevuti)
+        {
+            Assert.Equal(8, ricevuti.Count);
+            Assert.Equal(317, ricevuti[0].PosizioneMm);
+            Assert.Equal(18120 / 12e6, ricevuti[0].TempoS, 12);
+        }
+    }
+
+    [Fact]
+    public async Task ChiusuraDoppia_NessunErrore_CollegaDopoLaChiusuraVieta()
+    {
+        var sensore = Crea(new FornitoreFinto(new CanaleFinto()));
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await sensore.DisposeAsync();
+        var errore = await Record.ExceptionAsync(() => sensore.DisposeAsync().AsTask());
+
+        Assert.Null(errore);
+        Assert.Throws<ObjectDisposedException>(() => sensore.Collega());
+    }
+
+    [Fact]
+    public async Task MoltiReportScartati_NelLogSoloIPrimiVentiEUnRiepilogo()
+    {
+        var log = new LogInMemoria();
+        var flusso = Enumerable.Repeat<byte[]?>(ReportReali.RispostaIdentificazione, 30).Append(ReportReali.Dati1).ToList();
+        var canale = new CanaleFinto { FlussoDopoAvvio = flusso };
+        await using var sensore = Crea(new FornitoreFinto(canale), log);
+        int campioni = 0;
+        sensore.CampioniRicevuti += (_, lotto) => Interlocked.Add(ref campioni, lotto.Count);
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await sensore.AvviaAsync();
+        await Attendi(() => Volatile.Read(ref campioni) == 8, "8 campioni");
+        await sensore.FermaAsync();
+
+        Assert.Equal(20, log.Righe.Count(r => r.StartsWith("Report scartato:", StringComparison.Ordinal)));
+        Assert.Contains(log.Righe, r => r.Contains("30") && r.Contains("scartati", StringComparison.OrdinalIgnoreCase));
+    }
 }

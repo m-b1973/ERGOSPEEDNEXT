@@ -5,13 +5,17 @@ using ErgoSpeed.Device.Protocollo;
 namespace ErgoSpeed.Device.Usb;
 
 /// <summary>
-/// Sensore ErgoSpeed reale. Collega() avvia un ciclo in background che cerca il sensore, lo identifica e legge i
-/// report; StatoCambiato e CampioniRicevuti arrivano da quel thread (tranne Acquisizione, dal chiamante di AvviaAsync).
+/// Sensore ErgoSpeed reale. Collega() avvia un ciclo in background che cerca il sensore, lo identifica, esegue gli
+/// avvii e legge i report. StatoCambiato e CampioniRicevuti arrivano da quel thread, tranne il ritorno a Collegato
+/// dopo uno stop, che arriva dal chiamante di FermaAsync. Gli eventi partono dentro un lock: chi ascolta non deve
+/// bloccarsi in attesa di un altro thread (nell'interfaccia: Dispatcher.InvokeAsync, mai Invoke).
 /// </summary>
 public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log = null, TimeSpan? intervalloRicerca = null)
     : ISensore
 {
     private const int TimeoutLetturaMs = 100;
+    private const int TimeoutSvuotamentoMs = 50;
+    private const int MassimoScartatiNelLog = 20;
     private static readonly TimeSpan AttesaIdentificazione = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan IntervalloControlloPresenza = TimeSpan.FromSeconds(1);
 
@@ -19,11 +23,14 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
     private readonly TimeSpan _intervalloRicerca = intervalloRicerca ?? TimeSpan.FromSeconds(2);
     private readonly DecodificatoreReport _decodificatore = new();
     private readonly object _lock = new();
+    private readonly System.Diagnostics.Stopwatch _senzaDati = new();
     private ICanaleHid? _canale;
     private CancellationTokenSource? _cts;
     private Task? _ciclo;
+    private TaskCompletionSource? _avvio;
     private volatile bool _acquisizione;
-    private readonly System.Diagnostics.Stopwatch _senzaDati = new();
+    private int _scartati;
+    private bool _chiuso;
 
     public StatoSensore Stato { get; private set; } = StatoSensore.NonCollegato;
 
@@ -34,41 +41,44 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
 
     public void Collega()
     {
-        if (_ciclo is not null) return;
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
-        _ciclo = Task.Factory.StartNew(() => Ciclo(token), token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_chiuso, this);
+            if (_ciclo is not null) return;
+            _cts = new CancellationTokenSource();
+            var token = _cts.Token;
+            _ciclo = Task.Factory.StartNew(() => Ciclo(token), token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
     }
 
+    /// <summary>
+    /// Chiede al ciclo di avviare l'acquisizione ($T, smaltimento dell'ultimo report, $F). Il Task termina quando $F
+    /// è stato inviato; se l'avvio non riesce termina con InvalidOperationException.
+    /// </summary>
     public Task AvviaAsync(CancellationToken ct = default)
     {
         lock (_lock)
         {
             if (_canale is null) throw new InvalidOperationException("Sensore non collegato.");
             if (_acquisizione) return Task.CompletedTask;
-            try
-            {
-                _canale.Scrivi(ProtocolloErgoSpeed.Stop);
-                _decodificatore.Azzera();
-                _acquisizione = true;
-                _canale.Scrivi(ProtocolloErgoSpeed.Avvio);
-            }
-            catch (Exception e)
-            {
-                _acquisizione = false;
-                _log.Scrivi($"Avvio non riuscito: {e.GetType().Name}: {e.Message}");
-                throw new InvalidOperationException($"Avvio del sensore non riuscito: {e.Message}", e);
-            }
-            CambiaStato(StatoSensore.Acquisizione);
+            _avvio ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _avvio.Task;
         }
-        return Task.CompletedTask;
     }
 
-    public Task FermaAsync()
+    public async Task FermaAsync()
     {
+        Task? avvioInCorso;
+        lock (_lock) avvioInCorso = _avvio?.Task;
+        if (avvioInCorso is not null)
+        {
+            try { await avvioInCorso; }
+            catch (InvalidOperationException) { /* l'avvio non è riuscito: non c'è niente da fermare */ }
+        }
+
         lock (_lock)
         {
-            if (!_acquisizione) return Task.CompletedTask;
+            if (!_acquisizione) return;
             _acquisizione = false;
             try { _canale?.Scrivi(ProtocolloErgoSpeed.Stop); }
             catch (Exception e)
@@ -76,13 +86,19 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
                 // un eventuale scollegamento lo gestisce il ciclo
                 _log.Scrivi($"Stop non inviato: {e.GetType().Name}: {e.Message}");
             }
+            if (_scartati > MassimoScartatiNelLog)
+                _log.Scrivi($"Report scartati in questa acquisizione: {_scartati} (nel log solo i primi {MassimoScartatiNelLog}).");
             if (_canale is not null) CambiaStato(StatoSensore.Collegato);
         }
-        return Task.CompletedTask;
     }
 
     public async ValueTask DisposeAsync()
     {
+        lock (_lock)
+        {
+            if (_chiuso) return;
+            _chiuso = true;
+        }
         await FermaAsync();
         _cts?.Cancel();
         if (_ciclo is not null) await _ciclo;
@@ -110,6 +126,11 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
                 ct.WaitHandle.WaitOne(_intervalloRicerca);
             }
         }
+        lock (_lock)
+        {
+            _avvio?.TrySetException(new InvalidOperationException("Sensore chiuso."));
+            _avvio = null;
+        }
     }
 
     private void Passo(CancellationToken ct)
@@ -118,6 +139,14 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         if (canale is null)
         {
             if (!ProvaACollegare()) ct.WaitHandle.WaitOne(_intervalloRicerca);
+            return;
+        }
+
+        TaskCompletionSource? avvio;
+        lock (_lock) avvio = _avvio;
+        if (avvio is not null)
+        {
+            EseguiAvvio(canale, avvio);
             return;
         }
 
@@ -145,10 +174,45 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             var campioni = _decodificatore.Decodifica(report);
             if (campioni is null)
             {
-                _log.Scrivi($"Report scartato: {Esadecimale.Formatta(report)}");
+                if (++_scartati <= MassimoScartatiNelLog) _log.Scrivi($"Report scartato: {Esadecimale.Formatta(report)}");
                 return;
             }
             Notifica(() => CampioniRicevuti?.Invoke(this, campioni));
+        }
+    }
+
+    private void EseguiAvvio(ICanaleHid canale, TaskCompletionSource avvio)
+    {
+        try
+        {
+            canale.Scrivi(ProtocolloErgoSpeed.Stop);
+            // dopo $T il sensore manda un ultimo report di dati: non deve finire nella serie nuova
+            var limite = DateTime.UtcNow + AttesaIdentificazione;
+            while (canale.Leggi(TimeoutSvuotamentoMs) is not null && DateTime.UtcNow < limite)
+            {
+            }
+            lock (_lock)
+            {
+                _decodificatore.Azzera();
+                _scartati = 0;
+                _acquisizione = true;
+                canale.Scrivi(ProtocolloErgoSpeed.Avvio);
+                _avvio = null;
+                CambiaStato(StatoSensore.Acquisizione);
+            }
+            _senzaDati.Restart();
+            avvio.TrySetResult();
+        }
+        catch (Exception e)
+        {
+            lock (_lock)
+            {
+                _acquisizione = false;
+                _avvio = null;
+            }
+            _log.Scrivi($"Avvio non riuscito: {e.GetType().Name}: {e.Message}");
+            avvio.TrySetException(new InvalidOperationException($"Avvio del sensore non riuscito: {e.Message}", e));
+            if (e is IOException or ObjectDisposedException) GestisciScollegamento(e);
         }
     }
 
@@ -213,6 +277,8 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         {
             eraInAcquisizione = _acquisizione;
             _acquisizione = false;
+            _avvio?.TrySetException(new InvalidOperationException("Sensore non collegato: scollegato durante l'avvio."));
+            _avvio = null;
             try { _canale?.Dispose(); }
             catch (Exception chiusura) { _log.Scrivi($"Chiusura del canale non riuscita: {chiusura.Message}"); }
             _canale = null;
@@ -221,11 +287,7 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         _log.Scrivi($"Sensore scollegato{(eraInAcquisizione ? " durante l'acquisizione" : "")}: {e.Message}");
     }
 
-    /// <summary>
-    /// Sempre chiamato dentro _lock: le transizioni di stato restano in ordine anche se AvviaAsync/FermaAsync
-    /// corrono insieme a uno scollegamento. Chi ascolta StatoCambiato non deve bloccarsi in attesa di un altro
-    /// thread (nel piano 3 usare Dispatcher.BeginInvoke, non Invoke).
-    /// </summary>
+    /// <summary>Sempre chiamato dentro _lock: le transizioni di stato restano in ordine.</summary>
     private void CambiaStato(StatoSensore nuovo)
     {
         Stato = nuovo;

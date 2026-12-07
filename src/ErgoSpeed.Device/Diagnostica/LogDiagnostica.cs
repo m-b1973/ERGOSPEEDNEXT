@@ -28,9 +28,9 @@ public sealed class LogSuFile(string cartella, Func<DateTime>? orologio = null) 
                     $"{adesso:HH:mm:ss.fff} {messaggio}{Environment.NewLine}");
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
-            // il log è solo diagnostica: si ignora l'errore
+            // il log è solo diagnostica: nessun errore (disco, permessi, percorso non valido) deve uscire da qui
         }
     }
 }
