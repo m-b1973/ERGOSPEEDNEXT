@@ -146,4 +146,80 @@ public class SensoreUsbTest
         Assert.True(orologio.Elapsed < TimeSpan.FromSeconds(1));
         Assert.Equal(StatoSensore.NonCollegato, sensore.Stato);
     }
+
+    [Fact]
+    public async Task EccezioneInChiAscolta_IlCicloContinua()
+    {
+        var canale = new CanaleFinto { FlussoDopoAvvio = [ReportReali.Dati1, ReportReali.Dati2] };
+        await using var sensore = Crea(new FornitoreFinto(canale), new LogInMemoria());
+        int lotti = 0;
+        sensore.CampioniRicevuti += (_, _) =>
+        {
+            if (Interlocked.Increment(ref lotti) == 1) throw new InvalidOperationException("errore di chi ascolta");
+        };
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await sensore.AvviaAsync();
+
+        await Attendi(() => Volatile.Read(ref lotti) == 2, "secondo lotto");
+    }
+
+    [Fact]
+    public async Task TimeoutDiScritturaAllAvvio_ErroreChiaroENessunaAcquisizione()
+    {
+        var canale = new CanaleFinto { EccezioneSuAvvio = new TimeoutException("scrittura scaduta") };
+        await using var sensore = Crea(new FornitoreFinto(canale));
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sensore.AvviaAsync());
+        await sensore.FermaAsync();
+
+        Assert.Equal(StatoSensore.Collegato, sensore.Stato);
+        Assert.Equal("$T", canale.Comandi()[^1]);
+        Assert.Equal(2, canale.Comandi().Count(c => c == "$T"));   // FermaAsync non invia altro: non era in acquisizione
+    }
+
+    [Fact]
+    public async Task AvviaDueVolte_IlSecondoNonFaNiente()
+    {
+        var canale = new CanaleFinto();
+        await using var sensore = Crea(new FornitoreFinto(canale));
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        await sensore.AvviaAsync();
+        await sensore.AvviaAsync();
+
+        Assert.Equal(new[] { "$T", "$D", "$T", "$F" }, canale.Comandi());
+    }
+
+    [Fact]
+    public async Task FermaMentreUnLottoVieneConsegnato_CollegatoArrivaDopoIlLotto()
+    {
+        var canale = new CanaleFinto { FlussoDopoAvvio = [ReportReali.Dati1] };
+        await using var sensore = Crea(new FornitoreFinto(canale));
+        var eventi = new List<string>();
+        using var entrato = new ManualResetEventSlim();
+        using var via = new ManualResetEventSlim();
+        sensore.CampioniRicevuti += (_, _) =>
+        {
+            entrato.Set();
+            via.Wait(TimeSpan.FromSeconds(2));
+            lock (eventi) eventi.Add("campioni");
+        };
+        sensore.StatoCambiato += (_, s) => { lock (eventi) eventi.Add(s.ToString()); };
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+        await sensore.AvviaAsync();
+        Assert.True(entrato.Wait(TimeSpan.FromSeconds(3)));
+
+        var ferma = Task.Run(() => sensore.FermaAsync());
+        await Task.Delay(100);
+        via.Set();
+        await ferma;
+
+        lock (eventi) Assert.Equal(new[] { "Collegato", "Acquisizione", "campioni", "Collegato" }, eventi);
+    }
 }

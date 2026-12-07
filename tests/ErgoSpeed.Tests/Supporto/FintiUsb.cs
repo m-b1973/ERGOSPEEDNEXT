@@ -17,6 +17,9 @@ public sealed class CanaleFinto : ICanaleHid
     public List<byte[]?> FlussoDopoAvvio { get; init; } = [];
     public bool Smaltito { get; private set; }
 
+    /// <summary>Se impostata, viene lanciata alla scrittura di $F (es. TimeoutException di HidSharp).</summary>
+    public Exception? EccezioneSuAvvio { get; init; }
+
     public IReadOnlyList<string> Comandi()
     {
         lock (_lock) return _scritti.Select(r => "$" + (char)r[2]).ToList();
@@ -27,6 +30,7 @@ public sealed class CanaleFinto : ICanaleHid
         lock (_lock)
         {
             if (_scollegato) throw new IOException("Dispositivo scollegato.");
+            if (report[2] == 'F' && EccezioneSuAvvio is not null) throw EccezioneSuAvvio;
             _scritti.Add(report);
             if (report[2] == 'D') _inArrivo.Enqueue(ReportReali.RispostaIdentificazione);
             if (report[2] == 'F') foreach (var r in FlussoDopoAvvio) _inArrivo.Enqueue(r);

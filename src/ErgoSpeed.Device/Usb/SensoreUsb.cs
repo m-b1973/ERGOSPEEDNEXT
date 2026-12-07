@@ -43,6 +43,7 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         lock (_lock)
         {
             if (_canale is null) throw new InvalidOperationException("Sensore non collegato.");
+            if (_acquisizione) return Task.CompletedTask;
             try
             {
                 _canale.Scrivi(ProtocolloErgoSpeed.Stop);
@@ -50,10 +51,11 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
                 _acquisizione = true;
                 _canale.Scrivi(ProtocolloErgoSpeed.Avvio);
             }
-            catch (Exception e) when (e is IOException or ObjectDisposedException)
+            catch (Exception e)
             {
                 _acquisizione = false;
-                throw new InvalidOperationException("Sensore non collegato: scollegato durante l'avvio.", e);
+                _log.Scrivi($"Avvio non riuscito: {e.GetType().Name}: {e.Message}");
+                throw new InvalidOperationException($"Avvio del sensore non riuscito: {e.Message}", e);
             }
             CambiaStato(StatoSensore.Acquisizione);
         }
@@ -67,7 +69,11 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             if (!_acquisizione) return Task.CompletedTask;
             _acquisizione = false;
             try { _canale?.Scrivi(ProtocolloErgoSpeed.Stop); }
-            catch (Exception e) when (e is IOException or ObjectDisposedException) { /* il ciclo gestisce lo scollegamento */ }
+            catch (Exception e)
+            {
+                // un eventuale scollegamento lo gestisce il ciclo
+                _log.Scrivi($"Stop non inviato: {e.GetType().Name}: {e.Message}");
+            }
             if (_canale is not null) CambiaStato(StatoSensore.Collegato);
         }
         return Task.CompletedTask;
@@ -90,32 +96,52 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
     {
         while (!ct.IsCancellationRequested)
         {
-            var canale = _canale;
-            if (canale is null)
-            {
-                if (!ProvaACollegare()) ct.WaitHandle.WaitOne(_intervalloRicerca);
-                continue;
-            }
-
-            byte[]? report;
             try
             {
-                report = canale.Leggi(TimeoutLetturaMs);
+                Passo(ct);
             }
-            catch (Exception e) when (e is IOException or ObjectDisposedException)
+            catch (Exception e)
             {
+                // nessun errore deve fermare il ciclo: si chiude il canale e si ricomincia la ricerca
+                _log.Scrivi($"Errore imprevisto nel ciclo del sensore: {e}");
                 GestisciScollegamento(e);
-                continue;
+                ct.WaitHandle.WaitOne(_intervalloRicerca);
             }
+        }
+    }
 
-            if (report is null || !_acquisizione) continue;
+    private void Passo(CancellationToken ct)
+    {
+        var canale = _canale;
+        if (canale is null)
+        {
+            if (!ProvaACollegare()) ct.WaitHandle.WaitOne(_intervalloRicerca);
+            return;
+        }
+
+        byte[]? report;
+        try
+        {
+            report = canale.Leggi(TimeoutLetturaMs);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+            GestisciScollegamento(e);
+            return;
+        }
+        if (report is null) return;
+
+        // controllo, decodifica e consegna sotto il lock: Avvia/Ferma non si intrecciano con un lotto a metà
+        lock (_lock)
+        {
+            if (!_acquisizione || !ReferenceEquals(canale, _canale)) return;
             var campioni = _decodificatore.Decodifica(report);
             if (campioni is null)
             {
                 _log.Scrivi($"Report scartato: {Esadecimale.Formatta(report)}");
-                continue;
+                return;
             }
-            CampioniRicevuti?.Invoke(this, campioni);
+            Notifica(() => CampioniRicevuti?.Invoke(this, campioni));
         }
     }
 
@@ -146,9 +172,9 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             }
             TipoScheda = tipo;
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        catch (Exception e)
         {
-            _log.Scrivi($"Sensore trovato ma non risponde: {e.Message}");
+            _log.Scrivi($"Sensore trovato ma non risponde: {e.GetType().Name}: {e.Message}");
             canale.Dispose();
             return false;
         }
@@ -170,9 +196,10 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         {
             eraInAcquisizione = _acquisizione;
             _acquisizione = false;
-            _canale?.Dispose();
+            try { _canale?.Dispose(); }
+            catch (Exception chiusura) { _log.Scrivi($"Chiusura del canale non riuscita: {chiusura.Message}"); }
             _canale = null;
-            CambiaStato(StatoSensore.NonCollegato);
+            if (Stato != StatoSensore.NonCollegato) CambiaStato(StatoSensore.NonCollegato);
         }
         _log.Scrivi($"Sensore scollegato{(eraInAcquisizione ? " durante l'acquisizione" : "")}: {e.Message}");
     }
@@ -185,6 +212,19 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
     private void CambiaStato(StatoSensore nuovo)
     {
         Stato = nuovo;
-        StatoCambiato?.Invoke(this, nuovo);
+        Notifica(() => StatoCambiato?.Invoke(this, nuovo));
+    }
+
+    /// <summary>Un errore di chi ascolta finisce nel log e non ferma il sensore.</summary>
+    private void Notifica(Action evento)
+    {
+        try
+        {
+            evento();
+        }
+        catch (Exception e)
+        {
+            _log.Scrivi($"Errore in un gestore di eventi del sensore: {e}");
+        }
     }
 }

@@ -13,29 +13,58 @@ public sealed class FornitoreHidSharp : IFornitoreCanale
     }
 }
 
-internal sealed class CanaleHidSharp(HidStream flusso, int lunghezzaIngresso, int lunghezzaUscita) : ICanaleHid
+/// <summary>
+/// Rispetta il contratto di ICanaleHid: un timeout di lettura dà null, ogni altro errore di HidSharp (anche il
+/// timeout di scrittura) diventa IOException, così SensoreUsb lo tratta come uno scollegamento.
+/// </summary>
+internal sealed class CanaleHidSharp : ICanaleHid
 {
+    private const int TimeoutScritturaMs = 500;
+
+    private readonly HidStream _flusso;
+    private readonly int _lunghezzaIngresso;
+    private readonly int _lunghezzaUscita;
+
+    public CanaleHidSharp(HidStream flusso, int lunghezzaIngresso, int lunghezzaUscita)
+    {
+        _flusso = flusso;
+        _lunghezzaIngresso = lunghezzaIngresso;
+        _lunghezzaUscita = lunghezzaUscita;
+        _flusso.WriteTimeout = TimeoutScritturaMs;
+    }
+
     public void Scrivi(byte[] report)
     {
-        var buffer = new byte[lunghezzaUscita];
+        var buffer = new byte[_lunghezzaUscita];
         Array.Copy(report, buffer, Math.Min(report.Length, buffer.Length));
-        flusso.Write(buffer);
+        try
+        {
+            _flusso.Write(buffer);
+        }
+        catch (Exception e) when (e is not IOException)
+        {
+            throw new IOException($"Scrittura verso il sensore non riuscita: {e.Message}", e);
+        }
     }
 
     public byte[]? Leggi(int timeoutMs)
     {
-        flusso.ReadTimeout = timeoutMs;
-        var buffer = new byte[lunghezzaIngresso];
+        var buffer = new byte[_lunghezzaIngresso];
         try
         {
-            int letti = flusso.Read(buffer, 0, buffer.Length);
+            _flusso.ReadTimeout = timeoutMs;
+            int letti = _flusso.Read(buffer, 0, buffer.Length);
             return buffer[..letti];
         }
         catch (TimeoutException)
         {
             return null;
         }
+        catch (Exception e) when (e is not IOException)
+        {
+            throw new IOException($"Lettura dal sensore non riuscita: {e.Message}", e);
+        }
     }
 
-    public void Dispose() => flusso.Dispose();
+    public void Dispose() => _flusso.Dispose();
 }
