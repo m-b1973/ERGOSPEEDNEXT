@@ -9,7 +9,8 @@ public sealed class FornitoreHidSharp : IFornitoreCanale
     {
         var dispositivo = DeviceList.Local.GetHidDeviceOrNull(ProtocolloErgoSpeed.Vid, ProtocolloErgoSpeed.Pid);
         if (dispositivo is null || !dispositivo.TryOpen(out HidStream flusso)) return null;
-        return new CanaleHidSharp(flusso, dispositivo.GetMaxInputReportLength(), dispositivo.GetMaxOutputReportLength());
+        return new CanaleHidSharp(flusso, dispositivo.DevicePath,
+            dispositivo.GetMaxInputReportLength(), dispositivo.GetMaxOutputReportLength());
     }
 }
 
@@ -22,12 +23,14 @@ internal sealed class CanaleHidSharp : ICanaleHid
     private const int TimeoutScritturaMs = 500;
 
     private readonly HidStream _flusso;
+    private readonly string _percorso;
     private readonly int _lunghezzaIngresso;
     private readonly int _lunghezzaUscita;
 
-    public CanaleHidSharp(HidStream flusso, int lunghezzaIngresso, int lunghezzaUscita)
+    public CanaleHidSharp(HidStream flusso, string percorso, int lunghezzaIngresso, int lunghezzaUscita)
     {
         _flusso = flusso;
+        _percorso = percorso;
         _lunghezzaIngresso = lunghezzaIngresso;
         _lunghezzaUscita = lunghezzaUscita;
         _flusso.WriteTimeout = TimeoutScritturaMs;
@@ -65,6 +68,10 @@ internal sealed class CanaleHidSharp : ICanaleHid
             throw new IOException($"Lettura dal sensore non riuscita: {e.Message}", e);
         }
     }
+
+    public bool Presente() =>
+        DeviceList.Local.GetHidDevices(ProtocolloErgoSpeed.Vid, ProtocolloErgoSpeed.Pid)
+            .Any(d => string.Equals(d.DevicePath, _percorso, StringComparison.OrdinalIgnoreCase));
 
     public void Dispose() => _flusso.Dispose();
 }

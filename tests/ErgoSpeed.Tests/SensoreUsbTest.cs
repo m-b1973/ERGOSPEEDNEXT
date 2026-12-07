@@ -234,4 +234,27 @@ public class SensoreUsbTest
 
         Assert.Equal(3, sensore.TipoScheda);
     }
+
+    [Fact]
+    public async Task ScollegamentoSilenzioso_RilevatoControllandoLaPresenza()
+    {
+        var primo = new CanaleFinto { FlussoDopoAvvio = [ReportReali.Dati1] };
+        var secondo = new CanaleFinto();
+        await using var sensore = Crea(new FornitoreFinto(primo, secondo));
+        var stati = new List<StatoSensore>();
+        sensore.StatoCambiato += (_, s) => { lock (stati) stati.Add(s); };
+        int campioni = 0;
+        sensore.CampioniRicevuti += (_, lotto) => Interlocked.Add(ref campioni, lotto.Count);
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+        await sensore.AvviaAsync();
+        await Attendi(() => Volatile.Read(ref campioni) == 8, "8 campioni");
+
+        primo.Collegato = false;
+
+        await Attendi(() => { lock (stati) return stati.Count >= 4; }, "ricollegamento");
+        Assert.Equal(new[] { StatoSensore.Collegato, StatoSensore.Acquisizione, StatoSensore.NonCollegato, StatoSensore.Collegato },
+            stati.Take(4));
+        Assert.True(primo.Smaltito);
+    }
 }

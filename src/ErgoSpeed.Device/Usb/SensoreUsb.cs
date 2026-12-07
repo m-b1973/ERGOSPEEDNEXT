@@ -13,6 +13,7 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
 {
     private const int TimeoutLetturaMs = 100;
     private static readonly TimeSpan AttesaIdentificazione = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan IntervalloControlloPresenza = TimeSpan.FromSeconds(1);
 
     private readonly ILogDiagnostica _log = log ?? LogNullo.Istanza;
     private readonly TimeSpan _intervalloRicerca = intervalloRicerca ?? TimeSpan.FromSeconds(2);
@@ -22,6 +23,7 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
     private CancellationTokenSource? _cts;
     private Task? _ciclo;
     private volatile bool _acquisizione;
+    private readonly System.Diagnostics.Stopwatch _senzaDati = new();
 
     public StatoSensore Stato { get; private set; } = StatoSensore.NonCollegato;
 
@@ -129,7 +131,12 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             GestisciScollegamento(e);
             return;
         }
-        if (report is null) return;
+        if (report is null)
+        {
+            ControllaPresenza(canale);
+            return;
+        }
+        _senzaDati.Restart();
 
         // controllo, decodifica e consegna sotto il lock: Avvia/Ferma non si intrecciano con un lotto a metà
         lock (_lock)
@@ -143,6 +150,14 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             }
             Notifica(() => CampioniRicevuti?.Invoke(this, campioni));
         }
+    }
+
+    /// <summary>Dopo un secondo senza report (e poi ogni secondo) verifica che il sensore sia ancora collegato.</summary>
+    private void ControllaPresenza(ICanaleHid canale)
+    {
+        if (_senzaDati.Elapsed < IntervalloControlloPresenza) return;
+        _senzaDati.Restart();
+        if (!canale.Presente()) GestisciScollegamento(new IOException("il sensore non risulta più collegato"));
     }
 
     private bool ProvaACollegare()
@@ -185,6 +200,7 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         {
             _acquisizione = false;
             _canale = canale;
+            _senzaDati.Restart();
             CambiaStato(StatoSensore.Collegato);
         }
         return true;

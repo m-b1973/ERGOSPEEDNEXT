@@ -20,6 +20,11 @@ public sealed class CanaleFinto : ICanaleHid
     /// <summary>Se impostata, viene lanciata alla scrittura di $F (es. TimeoutException di HidSharp).</summary>
     public Exception? EccezioneSuAvvio { get; init; }
 
+    /// <summary>Messo a false simula lo scollegamento "silenzioso" di Windows: le letture scadono senza errori.</summary>
+    public bool Collegato { get; set; } = true;
+
+    public bool Presente() => Collegato;
+
     /// <summary>Come il sensore vero: dopo $T manda un ultimo report di dati.</summary>
     public bool UltimoReportDopoStop { get; init; }
 
@@ -43,6 +48,11 @@ public sealed class CanaleFinto : ICanaleHid
 
     public byte[]? Leggi(int timeoutMs)
     {
+        if (!Collegato)
+        {
+            Thread.Sleep(Math.Min(timeoutMs, 5));
+            return null;
+        }
         lock (_lock)
         {
             if (_scollegato) throw new IOException("Dispositivo scollegato.");
