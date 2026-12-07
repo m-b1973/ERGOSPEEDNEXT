@@ -25,17 +25,16 @@ public partial class MainWindow : Window
     {
         if (_vm.SezioneSelezionata.Contenuto is not LiveViewModel live) return;
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox or ComboBoxItem) return;
-        // riattivato nel Task 8
-//         if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None)
-//         {
-//             Esegui(live.AvviaFermaCommand);
-//             e.Handled = true;
-//         }
-//         else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
-//         {
-//             Esegui(live.AnnullaUltimaCommand);
-//             e.Handled = true;
-//         }
+        if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            Esegui(live.AvviaFermaCommand);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            Esegui(live.AnnullaUltimaCommand);
+            e.Handled = true;
+        }
     }
 
     private static void Esegui(ICommand comando)

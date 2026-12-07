@@ -2,9 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:ErgoSpeed.App.ViewModels"
+        xmlns:v="clr-namespace:ErgoSpeed.App.Views"
         Title="ErgoSpeed Next" Width="1440" Height="900" MinWidth="1100" MinHeight="700"
         WindowState="Maximized" Background="{StaticResource Sfondo}">
     <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:LiveViewModel}">
+            <v:LiveView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SegnapostoViewModel}">
             <StackPanel Margin="24">
                 <TextBlock Text="{Binding Titolo}" FontSize="32" FontWeight="SemiBold" />

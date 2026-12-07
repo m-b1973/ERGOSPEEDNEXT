@@ -1,0 +1,136 @@
+<UserControl x:Class="ErgoSpeed.App.Views.LiveView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="18,6" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="FontSize" Value="18" />
+        </Style>
+        <Style x:Key="Etichetta" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TestoSecondario}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Campo" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,18,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="230" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- configurazione della serie -->
+        <DockPanel Grid.Row="0">
+            <Button DockPanel.Dock="Right" Content="{Binding TestoAvviaFerma}" Command="{Binding AvviaFermaCommand}"
+                    MinHeight="72" MinWidth="240" FontSize="24" FontWeight="Bold" VerticalAlignment="Top"
+                    Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
+            <WrapPanel IsEnabled="{Binding ConfigurazioneModificabile}">
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Atleta" />
+                    <ComboBox Width="260" ItemsSource="{Binding Atleti}" SelectedItem="{Binding AtletaSelezionato}"
+                              DisplayMemberPath="NomeCompleto" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Nuovo atleta: nome e cognome" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="140" Text="{Binding NuovoNome, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox Width="160" Margin="6,0,6,0" Text="{Binding NuovoCognome, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Content="Crea" Command="{Binding CreaAtletaCommand}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Esercizio" />
+                    <ComboBox Width="230" ItemsSource="{Binding Esercizi}" SelectedItem="{Binding EsercizioSelezionato}"
+                              DisplayMemberPath="Nome" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Massa corporea (kg)" />
+                    <TextBox Width="120" Text="{Binding MassaCorporeaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Carico (kg)" />
+                    <TextBox Width="120" Text="{Binding CaricoTesto, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </WrapPanel>
+        </DockPanel>
+
+        <TextBlock Grid.Row="1" Text="{Binding Intestazione}" FontSize="22" FontWeight="SemiBold" Margin="0,10,0,12"
+                   TextTrimming="CharacterEllipsis" />
+
+        <!-- numero grande e grafici -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="440" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,16,0">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ValoreGrande}" FontSize="160" FontWeight="Bold" HorizontalAlignment="Center"
+                               Foreground="{StaticResource TestoSuColore}" />
+                    <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="20" HorizontalAlignment="Center"
+                               Foreground="{StaticResource TestoSuColore}" />
+                    <TextBlock Text="{Binding PerditaTesto}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center"
+                               Margin="0,10,0,0" Foreground="{StaticResource TestoSuColore}" />
+                    <TextBlock Text="{Binding RiferimentoTesto}" FontSize="16" HorizontalAlignment="Center"
+                               Foreground="{StaticResource TestoSuColore}" />
+                </StackPanel>
+            </Border>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <sp:WpfPlot x:Name="GraficoBarre" Grid.Row="0" Margin="0,0,0,8" />
+                <sp:WpfPlot x:Name="GraficoTraccia" Grid.Row="1" />
+            </Grid>
+        </Grid>
+
+        <!-- tabella delle ripetizioni -->
+        <DockPanel Grid.Row="3" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0">
+                <Button Content="Annulla ultima (Ctrl+Z)" Command="{Binding AnnullaUltimaCommand}" Margin="0,0,0,8" />
+                <Button Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" />
+            </StackPanel>
+            <DataGrid ItemsSource="{Binding Righe}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+                      HeadersVisibility="Column" CanUserSortColumns="False" SelectionMode="Single">
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                        <Setter Property="Foreground" Value="{Binding Colore}" />
+                    </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
+                    <DataGridTextColumn Header="Metrica (m/s)" Binding="{Binding Metrica}" />
+                    <DataGridTextColumn Header="MPV (m/s)" Binding="{Binding Mpv}" />
+                    <DataGridTextColumn Header="V media (m/s)" Binding="{Binding VelocitaMedia}" />
+                    <DataGridTextColumn Header="V picco (m/s)" Binding="{Binding VelocitaPicco}" />
+                    <DataGridTextColumn Header="Ampiezza (mm)" Binding="{Binding Ampiezza}" />
+                    <DataGridTextColumn Header="Durata (s)" Binding="{Binding Durata}" />
+                    <DataGridTextColumn Header="Propulsiva (s)" Binding="{Binding DurataPropulsiva}" />
+                    <DataGridTextColumn Header="Potenza (W)" Binding="{Binding Potenza}" />
+                    <DataGridTextColumn Header="Perdita" Binding="{Binding Perdita}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+
+        <TextBlock Grid.Row="4" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16"
+                   TextWrapping="Wrap" Margin="0,10,0,0" />
+    </Grid>
+</UserControl>

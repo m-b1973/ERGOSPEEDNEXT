@@ -1,0 +1,107 @@
+using System.Windows;
+using System.Windows.Controls;
+using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Segnale;
+using ErgoSpeed.App.ViewModels;
+
+namespace ErgoSpeed.App.Views;
+
+public partial class LiveView : UserControl
+{
+    private static readonly ScottPlot.Color Verde = ScottPlot.Color.FromHex("#2EB872");
+    private static readonly ScottPlot.Color Giallo = ScottPlot.Color.FromHex("#F2C94C");
+    private static readonly ScottPlot.Color Rosso = ScottPlot.Color.FromHex("#EB5757");
+    private static readonly ScottPlot.Color Grigio = ScottPlot.Color.FromHex("#5F6368");
+    private static readonly ScottPlot.Color Accento = ScottPlot.Color.FromHex("#2D9CDB");
+
+    private LiveViewModel? _vm;
+
+    public LiveView()
+    {
+        InitializeComponent();
+        Stile(GraficoBarre.Plot, "Ripetizioni", "m/s");
+        Stile(GraficoTraccia.Plot, "Traccia dal vivo", "posizione (mm)");
+        Loaded += (_, _) => Attacca(DataContext as LiveViewModel);
+        Unloaded += (_, _) => Attacca(null);
+        DataContextChanged += (_, e) => { if (IsLoaded) Attacca(e.NewValue as LiveViewModel); };
+    }
+
+    private void Attacca(LiveViewModel? vm)
+    {
+        if (_vm is not null)
+        {
+            _vm.BarreAggiornate -= DisegnaBarre;
+            _vm.TracciaAggiornata -= DisegnaTraccia;
+        }
+        _vm = vm;
+        if (_vm is not null)
+        {
+            _vm.BarreAggiornate += DisegnaBarre;
+            _vm.TracciaAggiornata += DisegnaTraccia;
+        }
+    }
+
+    private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)
+    {
+        plot.FigureBackground.Color = ScottPlot.Color.FromHex("#1F2227");
+        plot.DataBackground.Color = ScottPlot.Color.FromHex("#15171A");
+        plot.Axes.Color(ScottPlot.Color.FromHex("#9AA0A6"));
+        plot.Grid.MajorLineColor = ScottPlot.Color.FromHex("#2C3036");
+        plot.Title(titolo);
+        plot.YLabel(asseY);
+    }
+
+    private void DisegnaBarre(object? sender, DatiBarre dati)
+    {
+        var plot = GraficoBarre.Plot;
+        plot.Clear();
+        if (dati.Valori.Count > 0)
+        {
+            var barre = plot.Add.Bars(dati.Valori.ToArray());
+            for (int i = 0; i < barre.Bars.Count; i++)
+            {
+                barre.Bars[i].Position = i + 1;
+                barre.Bars[i].FillColor = dati.Colori[i] switch
+                {
+                    null => Grigio,
+                    ColoreZona.Rosso => Rosso,
+                    ColoreZona.Giallo => Giallo,
+                    _ => Verde,
+                };
+            }
+            if (dati.LineaSoglia is { } soglia)
+            {
+                var linea = plot.Add.HorizontalLine(soglia);
+                linea.Color = Rosso;
+                linea.LineWidth = 2;
+                linea.LinePattern = ScottPlot.LinePattern.Dashed;
+            }
+            double massimo = Math.Max(dati.Valori.Where(double.IsFinite).DefaultIfEmpty(0).Max(), dati.LineaSoglia ?? 0);
+            plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, 0, massimo * 1.15 + 0.05);
+        }
+        GraficoBarre.Refresh();
+    }
+
+    private void DisegnaTraccia(object? sender, IReadOnlyList<PuntoTraccia> traccia)
+    {
+        var plot = GraficoTraccia.Plot;
+        plot.Clear();
+        if (traccia.Count > 1)
+        {
+            double offset = _vm?.OffsetPosizioneMm ?? 0;
+            double[] tempi = traccia.Select(p => p.TempoS).ToArray();
+            var posizione = plot.Add.Scatter(tempi, traccia.Select(p => p.PosizioneMm - offset).ToArray());
+            posizione.MarkerSize = 0;
+            posizione.LineWidth = 2;
+            posizione.Color = Accento;
+            var velocita = plot.Add.Scatter(tempi, traccia.Select(p => p.VelocitaMs).ToArray());
+            velocita.MarkerSize = 0;
+            velocita.LineWidth = 2;
+            velocita.Color = Giallo;
+            velocita.Axes.YAxis = plot.Axes.Right;
+            plot.Axes.Right.Label.Text = "velocità (m/s)";
+            plot.Axes.AutoScale();
+        }
+        GraficoTraccia.Refresh();
+    }
+}

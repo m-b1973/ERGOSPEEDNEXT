@@ -1,10 +1,299 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Analysis.Segnale;
+using ErgoSpeed.Data;
+using ErgoSpeed.Live;
 
 namespace ErgoSpeed.App.ViewModels;
 
-public sealed partial class LiveViewModel(Servizi servizi) : ObservableObject
+/// <summary>Dati del grafico a barre: un colore per ripetizione (null = esclusa) e la linea della soglia.</summary>
+public sealed record DatiBarre(IReadOnlyList<double> Valori, IReadOnlyList<ColoreZona?> Colori, double? LineaSoglia);
+
+public sealed class RigaRipetizione(RipetizioneDalVivo r, MetricaPrincipale metrica)
 {
-    public Servizi Servizi { get; } = servizi;
-    public bool SerieInCorso => false;
-    public Task FermaSeInCorsoAsync() => Task.CompletedTask;
+    public int Numero => r.Numero;
+    public string Metrica => r.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
+    public string Mpv => r.Misure.Propulsiva.MpvMs.ToString("0.00", CultureInfo.CurrentCulture);
+    public string VelocitaMedia => r.Misure.Concentrica.VelocitaMediaMs.ToString("0.00", CultureInfo.CurrentCulture);
+    public string VelocitaPicco => r.Misure.Concentrica.VelocitaPiccoMs.ToString("0.00", CultureInfo.CurrentCulture);
+    public string Ampiezza => r.Misure.Concentrica.AmpiezzaMm.ToString("0", CultureInfo.CurrentCulture);
+    public string Durata => r.Misure.Concentrica.DurataS.ToString("0.00", CultureInfo.CurrentCulture);
+    public string DurataPropulsiva => r.Misure.Propulsiva.DurataPropulsivaS.ToString("0.00", CultureInfo.CurrentCulture);
+    public string Potenza => r.Misure.Propulsiva.PotenzaMediaW.ToString("0", CultureInfo.CurrentCulture);
+    public string Perdita => r.Esclusa ? "esclusa"
+        : r.Perdita is { } p ? Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture) : "";
+    public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
+}
+
+public sealed partial class LiveViewModel : ObservableObject
+{
+    public const double SecondiTraccia = 6;
+
+    private readonly Servizi _servizi;
+    private readonly DispatcherTimer _timer;
+    private SessioneAllenamento? _sessione;
+    private SerieDalVivo? _serie;
+    private bool _segnaleAcustico;
+    private int _tick;
+
+    [ObservableProperty] private Atleta? _atletaSelezionato;
+    [ObservableProperty] private Esercizio? _esercizioSelezionato;
+    [ObservableProperty] private string _nuovoNome = "";
+    [ObservableProperty] private string _nuovoCognome = "";
+    [ObservableProperty] private string _massaCorporeaTesto = "";
+    [ObservableProperty] private string _caricoTesto = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TestoAvviaFerma), nameof(ConfigurazioneModificabile))]
+    private bool _serieInCorso;
+
+    [ObservableProperty] private string _valoreGrande = "–";
+    [ObservableProperty] private Brush _coloreGrande;
+    [ObservableProperty] private string _dettaglioRipetizione = "";
+    [ObservableProperty] private string _perditaTesto = "";
+    [ObservableProperty] private string _riferimentoTesto = "";
+    [ObservableProperty] private string _intestazione = "Scegli atleta, esercizio e carico, poi premi AVVIA SERIE o la barra spaziatrice.";
+    [ObservableProperty] private string _messaggio = "";
+    [ObservableProperty] private Brush _coloreMessaggio;
+
+    public LiveViewModel(Servizi servizi)
+    {
+        _servizi = servizi;
+        _coloreGrande = Colori.Accento;
+        _coloreMessaggio = Colori.TestoSecondario;
+        Esercizi = servizi.Archivio.Esercizi();
+        foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
+        _esercizioSelezionato = Esercizi.FirstOrDefault();
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        _timer.Tick += AlTick;
+        if (servizi.Avviso is { } avviso) MostraMessaggio(avviso, errore: true);
+    }
+
+    public ObservableCollection<Atleta> Atleti { get; } = [];
+    public IReadOnlyList<Esercizio> Esercizi { get; }
+    public ObservableCollection<RigaRipetizione> Righe { get; } = [];
+
+    public string TestoAvviaFerma => SerieInCorso ? "FERMA SERIE" : "AVVIA SERIE";
+    public bool ConfigurazioneModificabile => !SerieInCorso;
+
+    /// <summary>Spostamento sottratto alla posizione nella traccia (pulsante Azzera posizione).</summary>
+    public double OffsetPosizioneMm { get; private set; }
+
+    /// <summary>I grafici si disegnano nella vista: ScottPlot non si collega con i binding.</summary>
+    public event EventHandler<DatiBarre>? BarreAggiornate;
+    public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
+
+    public async Task FermaSeInCorsoAsync()
+    {
+        if (SerieInCorso) await FermaAsync();
+    }
+
+    partial void OnAtletaSelezionatoChanged(Atleta? value)
+    {
+        if (value is null) return;
+        double? massa = _servizi.Archivio.UltimaMassaCorporea(value.Id);
+        MassaCorporeaTesto = massa is { } m ? m.ToString("0.#", CultureInfo.CurrentCulture) : "";
+    }
+
+    [RelayCommand]
+    private void CreaAtleta()
+    {
+        try
+        {
+            long id = _servizi.Archivio.CreaAtleta(NuovoNome, NuovoCognome);
+            var atleta = _servizi.Archivio.Atleti().Single(a => a.Id == id);
+            Atleti.Add(atleta);
+            AtletaSelezionato = atleta;
+            NuovoNome = NuovoCognome = "";
+            MostraMessaggio($"Atleta {atleta.NomeCompleto} creato.", errore: false);
+        }
+        catch (ArgumentException e)
+        {
+            MostraMessaggio(e.Message, errore: true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AvviaFermaAsync()
+    {
+        if (SerieInCorso) await FermaAsync();
+        else await AvviaAsync();
+    }
+
+    [RelayCommand]
+    private void AnnullaUltima()
+    {
+        if (_serie is not { InCorso: true } serie)
+        {
+            MostraMessaggio("Si può annullare una ripetizione solo durante la serie.", errore: false);
+            return;
+        }
+        MostraMessaggio(serie.AnnullaUltima() ? "Ultima ripetizione esclusa dai calcoli." : "Nessuna ripetizione da annullare.",
+            errore: false);
+    }
+
+    [RelayCommand]
+    private void AzzeraPosizione()
+    {
+        var traccia = _serie?.Traccia(0.5);
+        OffsetPosizioneMm = traccia is { Count: > 0 } ? traccia[^1].PosizioneMm : 0;
+        MostraMessaggio("Posizione azzerata nella traccia.", errore: false);
+    }
+
+    private async Task AvviaAsync()
+    {
+        if (AtletaSelezionato is not { } atleta)
+        {
+            MostraMessaggio("Scegli un atleta, oppure creane uno nuovo.", errore: true);
+            return;
+        }
+        if (EsercizioSelezionato is not { } esercizio)
+        {
+            MostraMessaggio("Scegli un esercizio.", errore: true);
+            return;
+        }
+        if (!Numeri.ProvaLeggi(MassaCorporeaTesto, out double massa))
+        {
+            MostraMessaggio("Inserisci la massa corporea in kg, ad esempio 78,5.", errore: true);
+            return;
+        }
+        if (!Numeri.ProvaLeggi(CaricoTesto, out double carico))
+        {
+            MostraMessaggio("Inserisci il carico in kg (0 se a corpo libero).", errore: true);
+            return;
+        }
+
+        try
+        {
+            if (_sessione is null || _sessione.Atleta.Id != atleta.Id || _sessione.MassaCorporeaKg != massa)
+            {
+                var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa);
+                sessione.SerieSalvata += (_, r) => SulThreadGrafico(() => AlSalvataggio(sessione, r));
+                sessione.ErroreSalvataggio += (_, err) => SulThreadGrafico(() => AlErroreSalvataggio(sessione, err));
+                _sessione = sessione;
+            }
+
+            var preferenze = _servizi.Archivio.LeggiPreferenze();
+            _segnaleAcustico = preferenze.SegnaleAcustico;
+            var serie = await _sessione.AvviaSerieAsync(esercizio, carico, preferenze);
+            _serie = serie;
+            serie.RipetizioniAggiornate += (_, r) => SulThreadGrafico(() =>
+            {
+                if (ReferenceEquals(_serie, serie)) MostraRipetizioni(r);
+            });
+            serie.NuovaRipetizione += (_, r) => AlNuovaRipetizione(r);
+
+            MostraRipetizioni([]);
+            Intestazione = $"{atleta.NomeCompleto} · {esercizio.Nome} · {carico.ToString("0.#", CultureInfo.CurrentCulture)} kg · " +
+                           $"serie {_sessione.SerieSalvate + 1}";
+            SerieInCorso = true;
+            MostraMessaggio("Serie in corso: premi FERMA SERIE o la barra spaziatrice alla fine.", errore: false);
+            _tick = 0;
+            _timer.Start();
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            MostraMessaggio(e.Message, errore: true);
+        }
+    }
+
+    private async Task FermaAsync()
+    {
+        if (_sessione is null) return;
+        _timer.Stop();
+        try
+        {
+            await _sessione.FermaSerieAsync();
+        }
+        catch (InvalidOperationException e)
+        {
+            MostraMessaggio(e.Message, errore: true);
+        }
+        SerieInCorso = false;
+    }
+
+    private void AlTick(object? sender, EventArgs e)
+    {
+        if (_serie is not { InCorso: true } serie) return;
+        serie.Aggiorna();
+        if (++_tick % 2 == 0) TracciaAggiornata?.Invoke(this, serie.Traccia(SecondiTraccia));
+    }
+
+    private void AlNuovaRipetizione(RipetizioneDalVivo r)
+    {
+        if (_segnaleAcustico && r.Perdita?.Colore == ColoreZona.Rosso) Task.Run(() => Console.Beep(880, 300));
+    }
+
+    private void AlSalvataggio(SessioneAllenamento sessione, SerieRegistrata r)
+    {
+        if (!ReferenceEquals(sessione, _sessione)) return;
+        int valide = r.Esito.Ripetizioni.Count(x => !x.Esclusa);
+        if (r.Stato == StatoSerie.Interrotta)
+        {
+            _timer.Stop();
+            SerieInCorso = false;
+            MostraMessaggio($"Sensore scollegato: serie {r.Numero} interrotta e salvata con {valide} ripetizioni. " +
+                            "Ricollega il sensore per continuare.", errore: true);
+        }
+        else
+        {
+            MostraMessaggio($"Serie {r.Numero} salvata: {valide} ripetizioni.", errore: false);
+        }
+    }
+
+    private void AlErroreSalvataggio(SessioneAllenamento sessione, ErroreSalvataggio e)
+    {
+        if (!ReferenceEquals(sessione, _sessione)) return;
+        _timer.Stop();
+        SerieInCorso = false;
+        MostraMessaggio(e.PercorsoEmergenza is { } percorso
+            ? $"Salvataggio nel database non riuscito ({e.Messaggio}). I campioni della serie sono in {percorso}."
+            : $"Salvataggio non riuscito ({e.Messaggio}): i dati di questa serie sono andati persi.", errore: true);
+    }
+
+    private void MostraRipetizioni(IReadOnlyList<RipetizioneDalVivo> ripetizioni)
+    {
+        var metrica = _serie?.Impostazioni.Metrica ?? MetricaPrincipale.Mpv;
+        Righe.Clear();
+        foreach (var r in ripetizioni) Righe.Add(new RigaRipetizione(r, metrica));
+
+        var ultima = ripetizioni.LastOrDefault(r => !r.Esclusa);
+        if (ultima is null)
+        {
+            ValoreGrande = "–";
+            ColoreGrande = Colori.Accento;
+            DettaglioRipetizione = PerditaTesto = RiferimentoTesto = "";
+        }
+        else
+        {
+            ValoreGrande = ultima.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
+            ColoreGrande = Colori.Zona(ultima.Perdita?.Colore);
+            DettaglioRipetizione = $"Ripetizione {ultima.Numero} · {(metrica == MetricaPrincipale.Mpv ? "MPV" : "velocità media")} m/s";
+            PerditaTesto = ultima.Perdita is { } p
+                ? $"Perdita {Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture)}" : "";
+            RiferimentoTesto = ultima.Perdita?.Tipo == TipoRiferimento.Profilo ? "rif. profilo" : "rif. serie";
+        }
+
+        double? linea = ultima?.Perdita is { } q && _serie is not null
+            ? q.RiferimentoMs * (1 - _serie.Impostazioni.Perdita.Soglia) : null;
+        BarreAggiornate?.Invoke(this, new DatiBarre(
+            ripetizioni.Select(r => r.Misure.Valore(metrica)).ToList(),
+            ripetizioni.Select(r => r.Esclusa ? (ColoreZona?)null : r.Perdita?.Colore ?? ColoreZona.Verde).ToList(),
+            linea));
+    }
+
+    private void MostraMessaggio(string testo, bool errore)
+    {
+        Messaggio = testo;
+        ColoreMessaggio = errore ? Colori.Rosso : Colori.TestoSecondario;
+    }
+
+    private static void SulThreadGrafico(Action azione) => Application.Current.Dispatcher.InvokeAsync(azione);
 }
