@@ -42,15 +42,31 @@ L'ultimo byte del report (indice 64, fuori dai record) vale sempre `0x4F`.
 - tempo = somma cumulativa di |intervallo| / 12 MHz;
 - posizione = valore in mm.
 
-## Comando di avvio: ancora da trovare
+## Comandi (catturati con USBPcap e verificati)
 
-Il sensore non trasmette senza un comando. Indizi raccolti leggendo l'eseguibile originale (`ergospeed_2023.exe`, solo lettura):
-- **Vicino a "start acquisizione"** c'è la stringa `$Z`. Il `$` è lo stesso marcatore dei record: ipotesi principale, `$Z` è il comando di avvio.
-- **Altri testi:** "Comando … eseguito / non eseguito", "nak", "Errore, nessuna risposta!", "Abilitati canali:", "ascii" / "binario". Fanno pensare a un protocollo a comandi ASCII con risposta di conferma.
-- **Vicino a "Scheda tipo":** frammenti brevi (`V `, `St`, `ua`, `Fil`), forse altri comandi (versione, stato).
+**Come sono stati trovati.** Cattura USB con USBPcap 1.5.4.0 (`strumenti/cattura-usb.ps1`) mentre il vecchio ErgoSpeed si apriva, avviava e fermava l'acquisizione. Del file è stato analizzato solo il traffico del sensore (bus 2, indirizzo 5); l'estratto è in `probe-log/cattura-solo-sensore.txt`.
 
-**Prossime prove possibili:**
-1. inviare `$Z` con `ascolta 15 --invia "00 24 5A"`, con il vecchio programma chiuso;
-2. se non basta, catturare il comando reale con USBPcap e Wireshark (driver da installare, serve il consenso dell'utente).
+**Formato.** I comandi sono **report in uscita di 8 byte** sull'endpoint interrupt OUT `0x01`: carattere `$`, una lettera ASCII, sei byte a zero. Con HidSharp si scrivono 9 byte, perché il primo è l'ID del report `00`.
 
-Non si sa ancora come **fermare** l'acquisizione, né se servono comandi di configurazione prima dell'avvio.
+| Comando | Byte | Effetto osservato |
+|---|---|---|
+| `$T` | `24 54 00 00 00 00 00 00` | ferma l'acquisizione. Il vecchio programma lo invia anche prima di ogni altro comando. |
+| `$D` | `24 44 00 00 00 00 00 00` | identificazione: il sensore risponde con un report di 64 byte che inizia con `24 03 …`. Il `03` corrisponde con ogni probabilità a "Scheda tipo 3"; il resto non è ancora interpretato. |
+| `$F` | `24 46 00 00 00 00 00 00` | **avvia l'acquisizione**: da quel momento il sensore invia i report con i record descritti sopra |
+
+**Sequenza del vecchio programma:**
+1. all'apertura: `SET_IDLE`, la richiesta standard HID che Windows invia all'apertura del dispositivo;
+2. poi `$T`, `$D`;
+3. su AVVIA: `$T`, `$F`;
+4. su STOP: `$T`.
+
+**Verifica con il probe** (7/12/2026, sensore fermo a 27 mm):
+- `ascolta 6 --invia "00 24 46"`: 3 report a 1,80 s, 3,59 s e 5,38 s, ciascuno di 8 record da fermo (±2 687 097 tick);
+- `ascolta 5 --invia "00 24 54"`: un ultimo report, poi silenzio;
+- `ascolta 4` senza comandi: 0 report.
+
+Durante la verifica il vecchio ErgoSpeed era aperto ma non acquisiva: dopo `$T` il sensore è rimasto muto.
+
+**Ancora da chiarire, non bloccante:**
+- il significato completo della risposta a `$D`;
+- se esistono altre lettere per configurare il sensore (frammenti nell'eseguibile come `$Z`, `V `, `St`: `$Z` non viene inviato nella sequenza normale).
