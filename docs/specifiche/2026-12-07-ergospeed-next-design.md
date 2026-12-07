@@ -1,0 +1,312 @@
+# ErgoSpeed Next — Specifica di design
+
+Data: 7 dicembre 2026
+Stato: in revisione
+
+## 1. Obiettivo
+
+Rifare da zero il programma ErgoSpeed 2023, quello che legge l'encoder lineare a filo di Spinitalia, come applicazione Windows moderna per un allenatore che segue più atleti con l'allenamento basato sulla velocità.
+
+Il nuovo programma deve:
+- funzionare su Windows 11 senza registrare componenti a mano;
+- avere un'interfaccia leggibile da lontano;
+- correggere i difetti del programma vecchio;
+- aggiungere archivio atleti, profili carico-velocità e forza-velocità, controllo della perdita di velocità e report.
+
+### Contesto
+
+Il programma attuale (`ergospeed_2023.exe`, versione 1.3.20) è scritto in Visual Basic 6. Il codice sorgente non è disponibile. Usa componenti ActiveX che vanno registrati a mano, tra cui le librerie grafiche di National Instruments. Su Windows 11 parte solo dopo aver registrato gli OCX in `SysWOW64`, altrimenti dà l'errore 339.
+
+Difetti osservati nel vecchio programma:
+- conta come ripetizioni anche movimenti minimi (una ripetizione da 1 mm e 0,08 s);
+- la prima fase eccentrica include l'attesa prima del movimento (1,48 s);
+- il grafico delle ripetizioni ha l'asse fisso tra 0 e 1, mentre i valori sono intorno a 1000 mm/s;
+- l'indicatore di velocità va da −1 a +1, con velocità massima e limiti a 0;
+- l'intestazione mostra "Atleta: ini" invece del nome dell'atleta;
+- usa insieme mm/s, cm e mm.
+
+## 2. Vincoli
+
+- **L'originale non si tocca.** Nella cartella `ergospeed_2023` non si scrive, non si sposta e non si cancella nulla. Il nuovo progetto vive solo in `ErgoSpeedNext`. Se servono file dell'originale come dati di prova, si copiano.
+- **Piattaforma.** Windows 10 e 11 a 64 bit. Applicazione C# su .NET 10 (versione a supporto lungo), distribuita con il runtime incluso, quindi sul PC non va installato nulla oltre al programma.
+- **Nessuna dipendenza da registrare.** Niente ActiveX né COM.
+- **Funziona offline.** Nessun servizio esterno: i dati restano sul PC.
+- **Sensore.** Encoder Spinitalia collegato via USB come HID definito dal fornitore, VID `0x0461`, PID `0x0020`. Il vecchio programma lo identifica come "Scheda tipo 3".
+- **Lingua.** Interfaccia in italiano.
+
+## 3. Utenti e criteri di successo
+
+L'utente è un allenatore o preparatore che lavora con più atleti, al PC accanto al bilanciere.
+
+Il lavoro è riuscito se:
+1. il programma si installa e parte su Windows 11 senza passaggi manuali;
+2. legge il sensore in tempo reale, con la velocità della ripetizione mostrata entro 200 ms dalla sua fine;
+3. sulla registrazione di prova del 2/11/2024 trova le 5 ripetizioni reali e nessuna fasulla (vedi §15);
+4. per ogni atleta salva le sessioni e calcola profili carico-velocità e forza-velocità, 1RM stimato e perdita di velocità;
+5. produce report PDF ed Excel per atleta e per sessione.
+
+## 4. Architettura
+
+Una soluzione .NET con questi progetti:
+
+| Progetto | Responsabilità | Dipende da |
+|---|---|---|
+| `ErgoSpeed.Device` | Ricerca del sensore, comandi, decodifica dei pacchetti in campioni, ricollegamento automatico. Contiene anche il sensore simulato che rilegge le registrazioni. | HidSharp |
+| `ErgoSpeed.Analysis` | Logica pura senza interfaccia: elaborazione del segnale, rilevamento delle ripetizioni, misure, perdita di velocità, profili carico-velocità e forza-velocità. | nessuna |
+| `ErgoSpeed.Data` | Archivio SQLite, migrazioni, backup, importazione dei vecchi CSV. | Microsoft.Data.Sqlite |
+| `ErgoSpeed.Reports` | Report PDF, esportazione Excel e CSV. | QuestPDF, ClosedXML |
+| `ErgoSpeed.App` | Interfaccia WPF secondo lo schema MVVM, grafici. | ScottPlot.WPF, CommunityToolkit.Mvvm |
+| `ErgoSpeed.ProtocolProbe` | Strumento da riga di comando per leggere e registrare i pacchetti grezzi del sensore. Serve per ricostruire il protocollo. | HidSharp |
+| `ErgoSpeed.Tests` | Test automatici. | xUnit |
+
+Come si parlano i moduli:
+- **Interfaccia comune del sensore.** `ErgoSpeed.Device` espone un'interfaccia `ISensore`, con avvio, arresto, flusso di campioni `(tempo s, posizione mm)` ed eventi di stato. Il sensore vero e quello simulato la implementano entrambi, così l'interfaccia grafica e i test non sanno quale stanno usando.
+- **Analisi senza effetti esterni.** `ErgoSpeed.Analysis` riceve campioni e restituisce ripetizioni e misure, senza accedere a file, USB o interfaccia.
+
+**Licenze.**
+
+| Componente | Licenza |
+|---|---|
+| HidSharp | Apache 2.0 |
+| ScottPlot | MIT |
+| ClosedXML | MIT |
+| CommunityToolkit.Mvvm | MIT |
+| QuestPDF | Community, gratuita sotto 1 milione di dollari di fatturato annuo. Da verificare se il programma verrà venduto. |
+
+## 5. Sensore e protocollo
+
+### 5.1 Cosa si sa già
+
+- **Identità USB:** HID definito dal fornitore, VID `0x0461`, PID `0x0020`.
+- **Libreria usata dal vecchio programma:** `mcHID.dll`. Il programma invia una stringa al sensore prima dell'acquisizione (le funzioni si chiamano `HID_invia_stringa` e "start acquisizione") e ha anche un collegamento alternativo via porta seriale.
+- **Formato dei dati registrati.** La registrazione grezza ha un campione per ogni millimetro di spostamento, con tempo, posizione, velocità e intervallo `dt`. Quando il filo è fermo arrivano comunque campioni periodici (circa uno ogni 0,22 s) con velocità zero. Una posizione più alta significa filo più estratto, cioè bilanciere più in alto.
+
+### 5.2 Come si ricostruisce il protocollo (prima attività del progetto)
+
+1. **Ascolto senza comandi.** Con il vecchio programma chiuso, `ErgoSpeed.ProtocolProbe` apre il sensore, mostra le caratteristiche dei report HID e registra in un file tutti i pacchetti ricevuti mentre si muove il filo.
+2. **Cattura del comando di avvio.** Se il sensore non invia nulla senza un comando, si cattura cosa invia il vecchio programma, con USBPcap e Wireshark mentre il vecchio programma acquisisce. Se non basta, si analizza l'eseguibile per estrarre la stringa di avvio. L'analisi lavora su una copia dell'eseguibile, mai sull'originale.
+3. **Decodifica.** Si scrive il decodificatore in `ErgoSpeed.Device`, con test sui pacchetti catturati.
+4. **Verifica.** Lo stesso movimento viene registrato con il vecchio e con il nuovo programma. Ampiezza e numero di campioni devono coincidere entro ±2 mm.
+
+Se il passo 2 non porta a un risultato, il progetto si ferma e se ne riparla prima di continuare con le altre parti.
+
+### 5.3 Collegamento
+
+- **Ricerca:** il sensore si cerca all'avvio e poi ogni 2 secondi finché non viene trovato.
+- **Scollegamento durante una serie:** la serie viene chiusa come "interrotta", i dati raccolti fino a quel momento vengono salvati, il programma riprova a collegarsi da solo e la barra di stato lo mostra in rosso.
+- **Pacchetti non validi:** vengono scartati e annotati nel log (`%LOCALAPPDATA%\ErgoSpeedNext\log\`), senza fermare il programma.
+- **Sensore simulato:** rilegge un file di registrazione (nel formato del vecchio programma o in quello nuovo) alla velocità reale oppure accelerata. Si attiva dalle impostazioni o con l'opzione `--simulatore <file>` all'avvio.
+
+## 6. Elaborazione del segnale
+
+- **Ingresso:** campioni `(t, p)` con tempi irregolari, uno per millimetro, più i campioni periodici da fermo.
+- **Velocità dal vivo:** differenza centrata su ±2 campioni, seguita da una media mobile su 20 ms. Serve per la traccia mostrata durante la serie.
+- **Velocità e accelerazione per le misure:** a fine ripetizione il segmento viene ricampionato a 1 kHz per interpolazione lineare, poi filtrato con un Butterworth del 4° ordine a 10 Hz applicato in avanti e all'indietro (fase zero). Velocità e accelerazione si ottengono come derivate del segnale filtrato.
+- **Rianalisi:** i campioni grezzi di ogni serie sono sempre salvati, quindi le misure si possono ricalcolare quando cambia l'algoritmo.
+
+## 7. Rilevamento delle ripetizioni
+
+È una macchina a stati sulla posizione filtrata: fermo → fase concentrica → fase eccentrica → fermo.
+
+- **Verso.** Ogni esercizio dice se la fase concentrica corrisponde a un aumento o a una diminuzione della posizione. Il valore predefinito è "aumento".
+- **Inizio di una fase.** Una fase inizia nel primo istante in cui la velocità supera 0,05 m/s nel verso della fase. Le attese e le pause, in cui la velocità è sotto soglia, non entrano nella fase.
+- **Fine di una fase.** Una fase finisce quando la velocità cambia segno oppure resta sotto 0,05 m/s per più di 100 ms. Durante l'acquisizione dal vivo, una fase che termina a meno di 100 ms dall'ultimo dato non è ancora considerata chiusa.
+- **Validità.** Una fase conta solo se l'ampiezza è almeno quella minima (predefinita 100 mm, modificabile per esercizio) e la durata è almeno 0,15 s.
+- **Ripetizione.** Una ripetizione è una fase concentrica valida, abbinata alla fase eccentrica valida vicina: quella che la precede negli esercizi che iniziano scendendo, come lo squat, e quella che la segue negli altri. Il comportamento si sceglie per esercizio: "inizia con eccentrica" o "inizia con concentrica".
+- **Correzione manuale.** L'allenatore può escludere una ripetizione o annullare l'ultima. Le ripetizioni escluse restano salvate ma non entrano nei calcoli.
+
+## 8. Misure di ogni ripetizione
+
+Per ogni fase, concentrica ed eccentrica:
+
+| Misura | Unità |
+|---|---|
+| Ampiezza (ROM) | mm |
+| Durata | s |
+| Velocità media | m/s |
+| Velocità di picco | m/s |
+| Tempo dall'inizio della fase al picco | s |
+| Posizione del picco rispetto all'inizio della fase | mm |
+
+Solo per la fase concentrica:
+
+| Misura | Definizione |
+|---|---|
+| Fase propulsiva | Dall'inizio della fase concentrica al primo istante, dopo il picco di velocità, in cui l'accelerazione scende sotto −9,81 m/s². Se non succede mai, la fase propulsiva è tutta la concentrica. |
+| Durata propulsiva | Durata della fase propulsiva, in s. |
+| Percentuale propulsiva | Durata propulsiva divisa per la durata concentrica, in %. |
+| MPV | Velocità media sulla fase propulsiva, in m/s. |
+| Forza media propulsiva | N (vedi §11). |
+| Potenza media e di picco | W, calcolate come forza × velocità istante per istante sulla fase propulsiva. |
+
+**Metrica principale.** È quella mostrata in grande e usata per la perdita di velocità e per i profili. Si sceglie nelle impostazioni tra MPV e velocità media concentrica. La predefinita è MPV.
+
+**Unità.** Le velocità si mostrano sempre in m/s con 2 decimali; le ampiezze in mm.
+
+## 9. Perdita di velocità
+
+- **Formula:** `perdita = (riferimento − valore della ripetizione) / riferimento`, calcolata sulla metrica principale.
+- **Riferimento normale.** La velocità che il profilo carico-velocità più recente dell'atleta, per quell'esercizio, prevede al carico della serie.
+- **Quando non si usa il profilo.** Si usa invece la ripetizione migliore della serie fin lì se:
+  - l'atleta non ha un profilo per quell'esercizio;
+  - il profilo ha R² sotto 0,9;
+  - il carico è fuori dall'intervallo dei carichi misurati nel profilo;
+  - il profilo è stato calcolato con una metrica diversa da quella principale attuale.
+- **Quale riferimento è in uso.** La schermata dal vivo lo mostra sempre, ad esempio "rif. profilo 12/11/2026" oppure "rif. serie", e la serie lo salva.
+- **Soglia.** Predefinita 10%. Si può modificare nelle impostazioni generali, e anche per singolo atleta ed esercizio.
+- **Allarme.** Quando la perdita raggiunge la soglia, la ripetizione diventa rossa e parte un segnale acustico, che si può disattivare.
+
+## 10. Profilo carico-velocità e 1RM
+
+- **Punti.** Per ogni carico distinto di una sessione di profilo si prende la ripetizione con la metrica principale più alta.
+- **Requisiti.** Servono almeno 3 carichi distinti. Il profilo si costruisce con una regressione lineare `v = a + b·carico` e se ne calcola R².
+- **1RM stimato.** È il carico a cui la retta raggiunge la velocità minima dell'esercizio (MVT). Ogni esercizio ha la sua MVT, modificabile. Valori iniziali: squat 0,30 m/s, panca 0,17 m/s, stacco 0,15 m/s.
+- **Avviso.** Se R² è sotto 0,9 il profilo viene mostrato con un avviso e non viene usato come riferimento per la perdita di velocità.
+- **Zone.** Dal profilo si ricava una tabella "% 1RM ↔ velocità obiettivo", dal 40% al 100% a passi del 5%. Per ogni sessione si può impostare una zona obiettivo in % 1RM, che diventa un intervallo di velocità.
+- **Colori della schermata dal vivo:**
+  - **rosso:** la perdita di velocità ha raggiunto la soglia;
+  - **giallo:** la perdita è entro 3 punti dalla soglia, oppure la velocità è fuori dalla zona obiettivo;
+  - **verde:** tutti gli altri casi.
+
+## 11. Profilo forza-velocità per esercizio
+
+- **Dati.**
+  - La massa corporea dell'atleta va inserita a ogni sessione; viene proposta l'ultima registrata.
+  - Ogni esercizio ha una quota di massa corporea spostata, modificabile. Valori iniziali: squat, stacco, salti e trazioni 100%; panca 0%.
+- **Forza.**
+  - Massa del sistema: `m = carico + quota × massa corporea`.
+  - Forza istantanea: `F(t) = m · (a(t) + 9,81)`.
+  - Forza della ripetizione: media di F sulla fase propulsiva.
+- **Punti.** Per ogni carico si usa la ripetizione con la MPV più alta, con la sua forza media propulsiva e la sua MPV.
+- **Regressione.** Si calcola `F = F0 − (F0/V0)·v` su almeno 3 carichi. Risultati:
+  - F0 in N e in N/kg di massa corporea;
+  - V0 in m/s;
+  - potenza massima Pmax = F0·V0/4, in W e W/kg;
+  - pendenza Sfv = −F0/V0;
+  - carico ottimale per Pmax, cioè quello a cui la velocità prevista è V0/2;
+  - R², con avviso sotto 0,9.
+- **Calcolo comune.** Gli stessi dati di una sessione di profilo producono sia il profilo carico-velocità sia quello forza-velocità.
+- **Confronti.** Lo stesso atleta su esercizi diversi (F0, V0 e Pmax in N/kg affiancati) e nel tempo (profili sovrapposti con data).
+- **Panca e altri esercizi con quota zero.** La forza dipende solo dal carico esterno. È corretto, ma va scritto nel report.
+
+## 12. Dati
+
+Il database SQLite si trova in `%LOCALAPPDATA%\ErgoSpeedNext\ergospeed.db`. A ogni avvio, se l'ultimo backup ha più di un giorno, se ne crea uno nuovo in `backup\` e si tengono gli ultimi 10.
+
+| Tabella | Contenuto |
+|---|---|
+| `Atleta` | nome, cognome, squadra, data di nascita (facoltativa), note |
+| `MassaCorporea` | atleta, data, kg |
+| `Esercizio` | nome; verso concentrico; inizia con eccentrica o concentrica; quota di massa corporea; MVT; ampiezza minima; soglia di perdita (facoltativa) |
+| `SogliaAtletaEsercizio` | eventuale soglia di perdita per la coppia atleta-esercizio |
+| `Sessione` | atleta, data e ora, massa corporea usata, tipo (allenamento o profilo), zona obiettivo, note |
+| `Serie` | sessione, esercizio, carico in kg, ordine, stato (completa o interrotta), riferimento usato (profilo con id, oppure serie), soglia usata |
+| `CampioniSerie` | serie, campioni grezzi compressi (blob), versione del formato |
+| `Ripetizione` | serie, numero, esclusa sì/no, tutte le misure del §8 per le due fasi, perdita di velocità |
+| `ProfiloCaricoVelocita` | atleta, esercizio, data, sessione di origine, metrica usata (MPV o velocità media), a, b, R², MVT, 1RM, punti usati |
+| `ProfiloForzaVelocita` | atleta, esercizio, data, sessione di origine, F0, V0, Pmax, Sfv, carico ottimale, R², punti usati |
+| `Impostazioni` | chiave, valore |
+
+Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica transazione, così un crash non lascia una serie salvata a metà.
+
+## 13. Interfaccia
+
+**Stile generale.**
+- WPF con tema scuro, un solo colore di accento e numeri grandi leggibili a 3–4 metri.
+- Si usa con mouse o touch: i pulsanti principali sono alti almeno 48 px.
+- Barra laterale con 5 voci; barra di stato in basso con lo stato del sensore.
+- Barra spaziatrice: avvia o ferma la serie. Ctrl+Z: annulla l'ultima ripetizione.
+
+**Schermate.**
+1. **Atleti.** Elenco con ricerca e filtro per squadra. Cliccando un atleta si apre la sua scheda: dati, massa corporea, ultime sessioni, 1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo.
+2. **Allenamento dal vivo.**
+   - In alto: atleta, esercizio, carico, numero di serie e stato del sensore.
+   - A sinistra: il numero grande con la metrica principale dell'ultima ripetizione, colorato secondo il §10, con sotto numero di ripetizione, perdita di velocità e riferimento usato.
+   - A destra: grafico a barre della metrica per ripetizione con la linea della soglia, e traccia dal vivo di posizione e velocità.
+   - Sotto: la tabella delle ripetizioni.
+   - Pulsanti: Avvia/Ferma serie, Azzera posizione, Annulla ultima ripetizione.
+   - Quando la serie finisce viene salvata da sola. Per la serie successiva basta cambiare il carico; esercizio e atleta restano.
+3. **Profili.** Si scelgono atleta ed esercizio. Mostra il grafico carico-velocità (retta, punti, MVT, 1RM, R², tabella delle zone) e quello forza-velocità (retta, F0, V0, Pmax, R²). Permette il confronto tra esercizi e nel tempo, e di creare un profilo da una sessione esistente.
+4. **Storico e report.** Sessioni filtrabili per atleta, esercizio e periodo. Si apre il dettaglio di una sessione (serie, ripetizioni, tracce) e si possono confrontare due sessioni. Pulsanti di esportazione e di importazione dei vecchi CSV.
+5. **Impostazioni.**
+   - Sensore: stato, prova, simulatore.
+   - Rilevamento delle ripetizioni: soglie del §7.
+   - Valori predefiniti: metrica principale e soglia di perdita.
+   - Libreria esercizi: tutti i parametri per esercizio.
+   - Segnale acustico, backup e cartella dei dati.
+
+## 14. Report, esportazione, importazione
+
+- **Report PDF per sessione.** Intestazione con atleta, data, massa corporea ed esercizi; per ogni serie la tabella delle ripetizioni e il grafico a barre; riassunto delle perdite di velocità.
+- **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici, andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
+- **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni e uno di profili.
+- **CSV.** Ripetizioni di una sessione, con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
+- **Importazione dei vecchi CSV di ErgoSpeed.**
+  - Il file grezzo (intestazione `Ergo01;`, colonne Tempo, Posizione, Velocità, dt, codifica Windows-1252) diventa una serie: l'utente sceglie atleta, esercizio e carico, e la serie viene rianalizzata con il nuovo algoritmo.
+  - Il file di riepilogo (intestazione `Nome;Esercizio;Carico;N°Rip;...`) si importa solo come storico, con le misure del vecchio programma marcate "importato" e non ricalcolate.
+  - I file originali vengono solo letti, mai modificati.
+
+## 15. Test e criteri di accettazione
+
+**Test automatici (xUnit) in `ErgoSpeed.Tests`.** I dati di prova si copiano da `ergospeed_2023\prova\matteo\` in `ErgoSpeed.Tests\Dati\`.
+
+| Area | Verifica |
+|---|---|
+| Elaborazione del segnale | Su segnali sintetici (moto sinusoidale con ampiezza e periodo noti) la velocità di picco calcolata è entro ±2% del valore teorico. |
+| Rilevamento delle ripetizioni | Sui segnali sintetici trova il numero esatto di ripetizioni. Con un disturbo di 5 mm e 0,1 s non conta ripetizioni fasulle. Le pause iniziali non entrano nelle fasi. |
+| Registrazione del 2/11/2024 | Trova esattamente 5 ripetizioni concentriche. L'ampiezza di ciascuna è entro ±20 mm del riepilogo del vecchio programma (654, 681, 681, 714, 679 mm). La velocità media è entro ±15% del riepilogo (1,273, 1,108, 1,368, 1,296, 1,273 m/s). Le differenze maggiori vanno analizzate, non nascoste. |
+| Fase propulsiva | Su un segnale sintetico con frenata nota, la durata propulsiva è entro ±15 ms. Il filtro a 10 Hz smussa l'accelerazione e sposta di circa 12 ms l'istante in cui scende sotto −g: il prototipo lo ha misurato. |
+| Profilo carico-velocità | Su punti generati da una retta nota, a, b e 1RM sono ricostruiti entro ±1%. Con meno di 3 carichi il profilo viene rifiutato. |
+| Profilo forza-velocità | Su punti generati da F0 e V0 noti, F0, V0 e Pmax sono ricostruiti entro ±1%. |
+| Perdita di velocità | Riferimento dal profilo quando è valido. Ripiego sulla serie nei quattro casi del §9. Soglia e colori corretti. |
+| Dati | Ogni serie è salvata tutta o per niente. Le migrazioni funzionano. L'importazione dei CSV gestisce la codifica Windows-1252. |
+| Protocollo | Il decodificatore funziona sui pacchetti catturati. |
+
+**Prova con il sensore vero (lista di controllo manuale).**
+- Il sensore viene trovato.
+- Scollegarlo e ricollegarlo durante una serie non fa perdere dati.
+- Su 3 serie di squat, ampiezza e velocità sono confrontate con il vecchio programma sugli stessi movimenti.
+- Il segnale acustico funziona.
+- Il programma si installa e parte su un Windows 11 pulito.
+
+## 16. Ordine di realizzazione
+
+1. Protocollo: `ProtocolProbe`, decodificatore, `ISensore` con sensore vero e simulato.
+2. Analisi: elaborazione del segnale, ripetizioni, misure, con i test.
+3. Schermata dal vivo con salvataggio delle serie.
+4. Archivio atleti e storico, importazione dei vecchi CSV.
+5. Profili carico-velocità e forza-velocità, perdita di velocità rispetto al profilo, zone.
+6. Report ed esportazioni.
+7. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.
+
+## 17. Fuori da questa versione
+
+- Confronto con il profilo forza-velocità ottimale dei salti (metodo Samozino), che richiede la distanza di spinta.
+- Collegamento del sensore via porta seriale. Il vecchio programma lo supporta, ma il sensore in uso è USB.
+- Sincronizzazione in cloud, uso su più PC e app per tablet.
+- Più sensori contemporaneamente.
+- Cronometro e calcolatrice del vecchio programma: il cronometro dei recuperi può tornare più avanti, se serve.
+
+## 18. Valori predefiniti
+
+| Parametro | Valore | Modificabile |
+|---|---|---|
+| Soglia di perdita di velocità | 10% | globale, per esercizio, per atleta-esercizio |
+| Metrica principale | MPV | sì (MPV oppure velocità media concentrica) |
+| Ampiezza minima di una fase | 100 mm | per esercizio |
+| Durata minima di una fase | 0,15 s | sì |
+| Soglia di velocità per il movimento | 0,05 m/s | sì |
+| Fermo per fine fase | 100 ms | sì |
+| R² minimo dei profili | 0,9 | sì |
+| Carichi minimi per un profilo | 3 | no |
+| MVT | squat 0,30, panca 0,17, stacco 0,15 m/s | per esercizio |
+| Quota di massa corporea | squat, stacco, salti e trazioni 100%, panca 0% | per esercizio |
+| Filtro per le misure | Butterworth 4° ordine, 10 Hz, fase zero, ricampionamento a 1 kHz | no (costante nel codice) |
+| Backup | giornaliero, ultimi 10 | sì |
+
+## 19. Rischi
+
+- **Protocollo USB.** È il rischio principale: senza la stringa di avvio non c'è acquisizione. Si affronta per primo (§5.2) e c'è un punto di decisione se fallisce.
+- **Tempi dei campioni.** Nella colonna `dt` del vecchio formato il segno indica il verso del movimento: è negativo quando il filo rientra. Le misure usano solo tempo e posizione.
+- **Precisione delle derivate.** Accelerazione e forza dipendono dal filtro. Il taglio a 10 Hz è la scelta iniziale e va verificato sui dati reali, controllando che la fase propulsiva non risulti troncata.
+- **Valori predefiniti di MVT e quota di massa corporea.** Sono valori di riferimento generici. L'allenatore deve poterli adattare: per questo sono modificabili per esercizio.
