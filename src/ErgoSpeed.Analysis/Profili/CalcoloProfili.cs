@@ -36,7 +36,10 @@ public static class CalcoloProfili
 
     public static ProfiloCaricoVelocita CaricoVelocita(IEnumerable<PuntoCaricoVelocita> punti, double mvtMs, MetricaPrincipale metrica)
     {
-        var migliori = punti
+        var lista = punti.ToList();
+        if (lista.Any(p => !double.IsFinite(p.CaricoKg) || !double.IsFinite(p.VelocitaMs)))
+            throw new ArgumentException("Carichi o velocità non validi (NaN o infiniti): profilo non calcolabile.");
+        var migliori = lista
             .GroupBy(p => Math.Round(p.CaricoKg, 2))
             .Select(g => g.MaxBy(p => p.VelocitaMs)!)
             .OrderBy(p => p.CaricoKg)
@@ -48,8 +51,13 @@ public static class CalcoloProfili
         if (r.Pendenza >= 0)
             throw new ArgumentException("La velocità non diminuisce con il carico: profilo non valido.");
 
+        double unoRm = (mvtMs - r.Intercetta) / r.Pendenza;
+        if (!double.IsFinite(unoRm) || unoRm <= 0)
+            throw new ArgumentException(
+                $"1RM stimato non valido ({unoRm:F1} kg): controllare la velocità minima (MVT) dell'esercizio.");
+
         return new ProfiloCaricoVelocita(metrica, r.Intercetta, r.Pendenza, r.R2, mvtMs,
-            (mvtMs - r.Intercetta) / r.Pendenza, migliori[0].CaricoKg, migliori[^1].CaricoKg, migliori);
+            unoRm, migliori[0].CaricoKg, migliori[^1].CaricoKg, migliori);
     }
 
     public static ProfiloForzaVelocita ForzaVelocita(IEnumerable<PuntoForzaVelocita> punti, double massaCorporeaKg)
@@ -57,7 +65,10 @@ public static class CalcoloProfili
         if (massaCorporeaKg <= 0)
             throw new ArgumentOutOfRangeException(nameof(massaCorporeaKg), "La massa corporea deve essere positiva.");
 
-        var migliori = punti
+        var lista = punti.ToList();
+        if (lista.Any(p => !double.IsFinite(p.CaricoKg) || !double.IsFinite(p.ForzaN) || !double.IsFinite(p.VelocitaMs)))
+            throw new ArgumentException("Carichi, forze o velocità non validi (NaN o infiniti): profilo non calcolabile.");
+        var migliori = lista
             .GroupBy(p => Math.Round(p.CaricoKg, 2))
             .Select(g => g.MaxBy(p => p.VelocitaMs)!)
             .OrderBy(p => p.CaricoKg)

@@ -30,9 +30,11 @@ public static class FormatoErgoSpeed
         while ((riga = lettore.ReadLine()) is not null)
         {
             var parti = riga.Split(';');
-            if (parti.Length < 2) continue;
+            // tutte e 4 le colonne: un'ultima riga troncata può avere un numero tagliato a metà
+            if (parti.Length < 4 || string.IsNullOrWhiteSpace(parti[3])) continue;
             if (!double.TryParse(parti[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var tempo)) continue;
             if (!double.TryParse(parti[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var posizione)) continue;
+            if (!double.IsFinite(tempo) || !double.IsFinite(posizione)) continue;
             if (tempo <= ultimoTempo) continue;
             campioni.Add(new Campione(tempo, posizione));
             ultimoTempo = tempo;

@@ -13,16 +13,17 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
 public static class AnalisiSerie
 {
     /// <summary>
-    /// Calcola le ripetizioni di una serie. Se tempoCorrenteS è indicato (modalità dal vivo), aggiunge un
-    /// campione fermo all'ultima posizione fino a quell'istante (il sensore non invia dati se il filo non si
-    /// muove) e conta solo le fasi chiuse.
+    /// Calcola le ripetizioni di una serie. Se tempoCorrenteS è indicato (modalità dal vivo) conta solo le fasi
+    /// chiuse. Il sensore invia un campione per millimetro, o uno ogni 0,224 s da fermo, consegnandoli a gruppi
+    /// di 8: se da più di AttesaCampioneFermoS non arrivano campioni, il filo è fermo e si aggiunge un campione
+    /// all'ultima posizione fino a tempoCorrenteS, così l'ultima fase si chiude senza aspettare il gruppo successivo.
     /// </summary>
     public static IReadOnlyList<Ripetizione> Analizza(IReadOnlyList<Campione> campioni, ParametriRilevamento p,
         double massaSistemaKg, double? tempoCorrenteS = null)
     {
         bool dalVivo = tempoCorrenteS is not null;
         IReadOnlyList<Campione> dati = campioni;
-        if (dalVivo && campioni.Count > 0 && tempoCorrenteS!.Value > campioni[^1].TempoS)
+        if (dalVivo && campioni.Count > 0 && tempoCorrenteS!.Value - campioni[^1].TempoS > p.AttesaCampioneFermoS)
             dati = [.. campioni, new Campione(tempoCorrenteS.Value, campioni[^1].PosizioneMm)];
 
         var segnale = ElaborazioneSegnale.Elabora(dati);

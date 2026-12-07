@@ -58,6 +58,32 @@ public class CalcoloProfiliTest
     }
 
     [Fact]
+    public void CaricoVelocita_VelocitaTutteSottoLaMvt_ErroreSu1RM()
+    {
+        // con MVT 1,2 m/s la retta incontra la MVT a -40 kg
+        PuntoCaricoVelocita[] punti = [new(100, 0.50), new(110, 0.45), new(120, 0.40)];
+
+        var errore = Assert.Throws<ArgumentException>(() => CalcoloProfili.CaricoVelocita(punti, 1.2, MetricaPrincipale.Mpv));
+        Assert.Contains("1RM", errore.Message);
+    }
+
+    [Fact]
+    public void CaricoVelocita_ValoreNonFinito_ErroreChiaro()
+    {
+        PuntoCaricoVelocita[] punti = [new(20, 1.3), new(40, double.NaN), new(60, 0.9), new(80, 0.7)];
+
+        Assert.Throws<ArgumentException>(() => CalcoloProfili.CaricoVelocita(punti, 0.3, MetricaPrincipale.Mpv));
+    }
+
+    [Fact]
+    public void ForzaVelocita_ValoreNonFinito_ErroreChiaro()
+    {
+        PuntoForzaVelocita[] punti = [new(20, 400, 1.6), new(60, double.NaN, 1.2), new(100, 1200, 0.8), new(80, 1000, 1.0)];
+
+        Assert.Throws<ArgumentException>(() => CalcoloProfili.ForzaVelocita(punti, 80));
+    }
+
+    [Fact]
     public void ForzaVelocita_RicostruisceF0V0Pmax()
     {
         // F = 2000 − 1000·v ; v = 1,8 − 0,01·carico ; massa corporea 80 kg

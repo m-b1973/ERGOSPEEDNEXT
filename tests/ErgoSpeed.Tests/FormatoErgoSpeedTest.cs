@@ -26,17 +26,19 @@ public class FormatoErgoSpeedTest
     }
 
     [Fact]
-    public void RigheIncompleteETempiNonCrescenti_VengonoScartati()
+    public void RigheIncompleteNonNumericheETempiNonCrescenti_VengonoScartati()
     {
         var testo = "Ergo01;\nTempo;Posizione;Velocita;dt\n"
                   + "0.1 ; 10 ; 0 ; 0\n"
-                  + "0.05 ; 11 ; 0 ; 0\n"   // tempo che torna indietro: scartata
-                  + "0.2 ; 12\n"            // solo due colonne: valida
-                  + "0.3;\n";               // troncata: scartata
+                  + "0.05 ; 11 ; 0 ; 0\n"  // tempo che torna indietro: scartata
+                  + "0.2 ; 12\n"           // solo due colonne: riga troncata, scartata
+                  + "0.25 ; NaN ; 0 ; 0\n" // valore non finito: scartata
+                  + "0.3 ; 13 ; 0 ; 0\n"
+                  + "13.2258 ; 4";          // ultima riga tagliata a meta (era 40): scartata
 
         var campioni = FormatoErgoSpeed.LeggiGrezzo(new StringReader(testo));
 
-        Assert.Equal(new[] { new Campione(0.1, 10), new Campione(0.2, 12) }, campioni);
+        Assert.Equal(new[] { new Campione(0.1, 10), new Campione(0.3, 13) }, campioni);
     }
 
     [Fact]

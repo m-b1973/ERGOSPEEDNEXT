@@ -73,6 +73,45 @@ public class AnalisiSerieTest
     }
 
     [Fact]
+    public void DalVivo_ReportDaOttoCampioniConFinaleLento_LaRipetizioneNonVieneRitirata()
+    {
+        // spinta veloce da 100 a ~740 mm, poi ~100 mm a 0,07 m/s costanti (un gruppo da 8 mm ogni ~114 ms),
+        // infine frenata a zero in 0,2 s
+        static double Posizione(double t)
+        {
+            const double v = 0.07;
+            if (t < 0.5) return 100;
+            if (t < 1.0)
+            {
+                double u = (t - 0.5) / 0.5;
+                return 100 + 1000 * (v * (t - 0.5) + 1.9 * 0.5 / Math.PI * (1 - Math.Cos(Math.PI * u)));
+            }
+            double p1 = 100 + 1000 * (v * 0.5 + 1.9 / Math.PI);
+            if (t < 2.4) return p1 + 1000 * v * (t - 1.0);
+            double p2 = p1 + 1000 * v * 1.4;
+            double w = Math.Min((t - 2.4) / 0.2, 1);
+            return p2 + 1000 * v * (0.1 * w + 0.2 / (2 * Math.PI) * Math.Sin(Math.PI * w));
+        }
+        var campioni = SegnaliSintetici.DaFunzione(Posizione, 3.5);
+        var conteggi = new List<(double Adesso, int Ripetizioni)>();
+
+        for (int k = 1; k <= 175; k++)
+        {
+            double adesso = k * 0.02;
+            // il sensore consegna i campioni a gruppi di 8: un gruppo arriva con il suo ultimo campione
+            int arrivati = 0;
+            while (arrivati + 8 <= campioni.Count && campioni[arrivati + 7].TempoS <= adesso) arrivati += 8;
+            var disponibili = campioni.Take(arrivati).ToList();
+            conteggi.Add((adesso, AnalisiSerie.Analizza(disponibili, Predefiniti, 10, tempoCorrenteS: adesso).Count));
+        }
+
+        for (int i = 1; i < conteggi.Count; i++)
+            Assert.True(conteggi[i].Ripetizioni >= conteggi[i - 1].Ripetizioni,
+                $"ripetizione ritirata a t = {conteggi[i].Adesso:F2} s");
+        Assert.Equal(1, conteggi[^1].Ripetizioni);
+    }
+
+    [Fact]
     public void SoloFermiETremolii_NessunaRipetizione()
     {
         var traiettoria = new Traiettoria(400).Fermo(2).VaiA(405, 0.1).VaiA(400, 0.1).Fermo(2);
