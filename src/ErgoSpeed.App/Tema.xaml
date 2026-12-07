@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- tema scuro con un solo colore di accento (specifica §13); verde/giallo/rosso solo per la perdita di velocità -->
+    <SolidColorBrush x:Key="Sfondo" Color="#15171A" />
+    <SolidColorBrush x:Key="Pannello" Color="#1F2227" />
+    <SolidColorBrush x:Key="Testo" Color="#E8EAED" />
+    <SolidColorBrush x:Key="TestoSecondario" Color="#9AA0A6" />
+    <SolidColorBrush x:Key="Accento" Color="#2D9CDB" />
+    <SolidColorBrush x:Key="Verde" Color="#2EB872" />
+    <SolidColorBrush x:Key="Giallo" Color="#F2C94C" />
+    <SolidColorBrush x:Key="Rosso" Color="#EB5757" />
+    <SolidColorBrush x:Key="TestoSuColore" Color="#101214" />
+</ResourceDictionary>

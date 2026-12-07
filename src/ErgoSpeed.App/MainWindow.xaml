@@ -1,0 +1,39 @@
+<Window x:Class="ErgoSpeed.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ErgoSpeed.App.ViewModels"
+        Title="ErgoSpeed Next" Width="1440" Height="900" MinWidth="1100" MinHeight="700"
+        WindowState="Maximized" Background="{StaticResource Sfondo}">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:SegnapostoViewModel}">
+            <StackPanel Margin="24">
+                <TextBlock Text="{Binding Titolo}" FontSize="32" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Testo}" FontSize="18" Margin="0,12,0,0" TextWrapping="Wrap" MaxWidth="760"
+                           HorizontalAlignment="Left" Foreground="{StaticResource TestoSecondario}" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Pannello}" Padding="20,10">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="14" Height="14" Fill="{Binding ColoreStato}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding TestoStato}" FontSize="16" Margin="10,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Left" Width="230" Background="{StaticResource Pannello}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="ErgoSpeed Next" FontSize="22" FontWeight="Bold" Margin="22,26,22,26" />
+                <ListBox ItemsSource="{Binding Sezioni}" SelectedItem="{Binding SezioneSelezionata}"
+                         DisplayMemberPath="Nome" FontSize="18" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="MinHeight" Value="52" />
+                            <Setter Property="Padding" Value="22,0" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <ContentControl Content="{Binding SezioneSelezionata.Contenuto}" Margin="24" Focusable="False" />
+    </DockPanel>
+</Window>
