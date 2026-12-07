@@ -1,0 +1,185 @@
+using ErgoSpeed.Analysis;
+using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Data;
+using ErgoSpeed.Live;
+using ErgoSpeed.Tests.Supporto;
+
+namespace ErgoSpeed.Tests;
+
+public class SerieDalVivoTest
+{
+    private static readonly ImpostazioniSerie Impostazioni = new(new ParametriRilevamento(), CaricoKg: 100,
+        MassaSistemaKg: 180, MetricaPrincipale.Mpv, new ImpostazioniPerdita(0.10));
+
+    private readonly SensoreFinto _sensore = new();
+    private double _adesso;
+
+    private SerieDalVivo Crea() => new(_sensore, Impostazioni, () => _adesso);
+
+    /// <summary>Due squat: il secondo sale in 0,9 s invece di 0,6 s, quindi è circa un terzo più lento.</summary>
+    private static List<Campione> SecondaLenta() =>
+        new Traiettoria(700).Fermo(0.5)
+            .VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6).Fermo(0.5)
+            .VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.9).Fermo(0.8)
+            .Campioni();
+
+    [Fact]
+    public async Task TreSquatUguali_TreRipetizioniVerdiConRiferimentoSerie()
+    {
+        var serie = Crea();
+        var traiettoria = Traiettoria.Squat(3);
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(traiettoria.Campioni(), traiettoria.Durata);
+        serie.Aggiorna();
+
+        Assert.Equal(3, serie.Ripetizioni.Count);
+        Assert.All(serie.Ripetizioni, r =>
+        {
+            Assert.False(r.Esclusa);
+            Assert.Equal(TipoRiferimento.Serie, r.Perdita!.Tipo);
+            Assert.Equal(ColoreZona.Verde, r.Perdita.Colore);
+            Assert.InRange(r.Perdita.Perdita, -0.02, 0.02);
+        });
+    }
+
+    [Fact]
+    public async Task RipetizioneAppenaChiusa_NotificataUnaSolaVolta()
+    {
+        var serie = Crea();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        var notificate = new List<int>();
+        serie.NuovaRipetizione += (_, r) => notificate.Add(r.Numero);
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(campioni, 2.68);
+        serie.Aggiorna();
+        serie.Aggiorna();
+        Assert.Equal(new[] { 1 }, notificate);
+
+        _adesso = _sensore.EmettiFinoA(campioni, 4.88, daS: 2.68);
+        serie.Aggiorna();
+        Assert.Equal(new[] { 1, 2 }, notificate);
+    }
+
+    [Fact]
+    public async Task SecondaRipetizioneLenta_RossaENotificata()
+    {
+        var serie = Crea();
+        var campioni = SecondaLenta();
+        var nuove = new List<RipetizioneDalVivo>();
+        serie.NuovaRipetizione += (_, r) => nuove.Add(r);
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(campioni, campioni[^1].TempoS + 0.5);
+        serie.Aggiorna();
+
+        Assert.Equal(2, nuove.Count);
+        Assert.Equal(ColoreZona.Verde, nuove[0].Perdita!.Colore);
+        Assert.Equal(ColoreZona.Rosso, nuove[1].Perdita!.Colore);
+        Assert.InRange(nuove[1].Perdita!.Perdita, 0.2, 0.45);
+    }
+
+    [Fact]
+    public async Task EscludereLaPrima_LaSecondaDiventaIlRiferimento()
+    {
+        var serie = Crea();
+        var campioni = SecondaLenta();
+        IReadOnlyList<RipetizioneDalVivo>? ultimoAggiornamento = null;
+        serie.RipetizioniAggiornate += (_, r) => ultimoAggiornamento = r;
+        await serie.AvviaAsync();
+        _adesso = _sensore.EmettiFinoA(campioni, campioni[^1].TempoS + 0.5);
+        serie.Aggiorna();
+
+        serie.Escludi(1, true);
+
+        Assert.NotNull(ultimoAggiornamento);
+        Assert.True(ultimoAggiornamento[0].Esclusa);
+        Assert.Null(ultimoAggiornamento[0].Perdita);
+        Assert.Equal(ColoreZona.Verde, ultimoAggiornamento[1].Perdita!.Colore);
+        Assert.Equal(0, ultimoAggiornamento[1].Perdita!.Perdita, 9);
+    }
+
+    [Fact]
+    public async Task AnnullaUltima_EscludeDallUltimaFinoAllaPrima()
+    {
+        var serie = Crea();
+        var traiettoria = Traiettoria.Squat(2);
+        await serie.AvviaAsync();
+        _adesso = _sensore.EmettiFinoA(traiettoria.Campioni(), traiettoria.Durata);
+        serie.Aggiorna();
+
+        Assert.True(serie.AnnullaUltima());
+        Assert.Equal(new[] { false, true }, serie.Ripetizioni.Select(r => r.Esclusa));
+        Assert.True(serie.AnnullaUltima());
+        Assert.False(serie.AnnullaUltima());
+    }
+
+    [Fact]
+    public async Task Ferma_EsitoCompletoConTuttiICampioniESensoreLiberato()
+    {
+        var serie = Crea();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        await serie.AvviaAsync();
+        _adesso = _sensore.EmettiFinoA(campioni, double.MaxValue);
+
+        var esito = await serie.FermaAsync();
+
+        Assert.Equal(StatoSerie.Completa, esito.Stato);
+        Assert.Equal(campioni, esito.Campioni);
+        Assert.Equal(3, esito.Ripetizioni.Count);
+        Assert.True(_sensore.Fermato);
+        Assert.Equal(0, _sensore.Iscritti);
+        Assert.False(serie.InCorso);
+    }
+
+    [Fact]
+    public async Task Scollegamento_SerieInterrottaConIDatiRaccolti()
+    {
+        var serie = Crea();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        EsitoSerie? interrotta = null;
+        serie.Interrotta += (_, e) => interrotta = e;
+        await serie.AvviaAsync();
+        _adesso = _sensore.EmettiFinoA(campioni, 2.68);
+
+        _sensore.Scollega();
+
+        Assert.NotNull(interrotta);
+        Assert.Equal(StatoSerie.Interrotta, interrotta.Stato);
+        Assert.Equal(campioni.Count(c => c.TempoS <= 2.68), interrotta.Campioni.Count);
+        Assert.Single(interrotta.Ripetizioni);
+        Assert.False(serie.InCorso);
+        Assert.Equal(0, _sensore.Iscritti);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => serie.FermaAsync());
+    }
+
+    [Fact]
+    public async Task AvvioNonRiuscito_ErroreENessunaIscrizione()
+    {
+        _sensore.ErroreAvvio = new InvalidOperationException("Sensore non collegato.");
+        var serie = Crea();
+
+        var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => serie.AvviaAsync());
+
+        Assert.Equal("Sensore non collegato.", errore.Message);
+        Assert.Equal(0, _sensore.Iscritti);
+        Assert.False(serie.InCorso);
+    }
+
+    [Fact]
+    public async Task Traccia_SoloGliUltimiSecondi()
+    {
+        var serie = Crea();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        await serie.AvviaAsync();
+        _sensore.EmettiFinoA(campioni, double.MaxValue);
+
+        var traccia = serie.Traccia(1.0);
+
+        Assert.NotEmpty(traccia);
+        Assert.All(traccia, p => Assert.True(p.TempoS >= campioni[^1].TempoS - 1.0));
+        Assert.Equal(campioni[^1].TempoS, traccia[^1].TempoS);
+    }
+}
