@@ -94,11 +94,12 @@ public class DecodificatoreReportTest
     }
 
     [Fact]
-    public void TipoScheda_RiconosceSoloLaRispostaIdentificazione()
+    public void TipoScheda_SecondoByteDelPrimoRecord()
     {
         Assert.Equal(3, ProtocolloErgoSpeed.TipoScheda(ReportReali.RispostaIdentificazione));
-        Assert.Null(ProtocolloErgoSpeed.TipoScheda(ReportReali.Dati1));
+        Assert.Equal(3, ProtocolloErgoSpeed.TipoScheda(ReportReali.RispostaIdentificazioneConResidui));
         Assert.Null(ProtocolloErgoSpeed.TipoScheda(new byte[5]));
+        Assert.Null(ProtocolloErgoSpeed.TipoScheda(new byte[65]));
     }
 
     [Fact]

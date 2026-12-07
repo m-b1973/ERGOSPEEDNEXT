@@ -17,6 +17,14 @@ public static class ReportReali
         "00 24 08 00 79 00 29 00 07 24 08 00 77 00 29 00 0F 24 08 00 77 00 29 00 AE 24 08 00 77 00 29 00 " +
         "58 24 08 00 77 00 29 00 30 24 08 00 77 00 29 00 12 24 08 00 77 00 29 00 88 24 08 00 77 00 29 00 4F");
 
+    /// <summary>
+    /// Risposta a $D catturata il 7/12/2026 alle 20:31: solo i primi byte sono nuovi ("24 03"), il resto è il
+    /// report di dati precedente rimasto nel buffer del sensore, con i marcatori 0x24 in tutti i record.
+    /// </summary>
+    public static byte[] RispostaIdentificazioneConResidui => Esadecimale.Analizza(
+        "00 24 03 00 48 7A FC FF 07 24 29 00 D8 93 FC FF 0F 24 30 00 3B 33 FB FF AA 24 2F 00 B8 70 FB FF " +
+        "58 24 2E 00 DD C3 FB FF 30 24 2D 00 4E FA FB FF 12 24 2C 00 48 7B FC FF 80 24 2B 00 42 7D FC FF 4F");
+
     /// <summary>Risposta al comando $D: "Scheda tipo 3". Non è un report di dati.</summary>
     public static byte[] RispostaIdentificazione => Esadecimale.Analizza(
         "00 24 03 5F 29 4E 02 49 07 08 09 0A 0B 0C 0D 0E 0F B0 51 B0 31 0C 08 11 AA 03 18 02 F1 08 01 11 " +

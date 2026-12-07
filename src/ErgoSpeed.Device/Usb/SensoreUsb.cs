@@ -162,15 +162,16 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
         try
         {
             canale.Scrivi(ProtocolloErgoSpeed.Stop);
+            // dopo $T il sensore manda un ultimo report di dati: va smaltito, altrimenti sembrerebbe la risposta a $D
+            var limiteSvuotamento = DateTime.UtcNow + AttesaIdentificazione;
+            while (canale.Leggi(TimeoutLetturaMs) is not null && DateTime.UtcNow < limiteSvuotamento)
+            {
+            }
             canale.Scrivi(ProtocolloErgoSpeed.Identificazione);
             var limite = DateTime.UtcNow + AttesaIdentificazione;
-            int? tipo = null;
-            while (tipo is null && DateTime.UtcNow < limite)
-            {
-                var risposta = canale.Leggi(TimeoutLetturaMs);
-                if (risposta is not null) tipo = ProtocolloErgoSpeed.TipoScheda(risposta);
-            }
-            TipoScheda = tipo;
+            byte[]? risposta = null;
+            while (risposta is null && DateTime.UtcNow < limite) risposta = canale.Leggi(TimeoutLetturaMs);
+            TipoScheda = risposta is null ? null : ProtocolloErgoSpeed.TipoScheda(risposta);
         }
         catch (Exception e)
         {

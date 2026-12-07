@@ -222,4 +222,16 @@ public class SensoreUsbTest
 
         lock (eventi) Assert.Equal(new[] { "Collegato", "Acquisizione", "campioni", "Collegato" }, eventi);
     }
+
+    [Fact]
+    public async Task UltimoReportDopoStop_NonVieneLettoComeIdentificazione()
+    {
+        var canale = new CanaleFinto { UltimoReportDopoStop = true };
+        await using var sensore = Crea(new FornitoreFinto(canale));
+
+        sensore.Collega();
+        await Attendi(() => sensore.Stato == StatoSensore.Collegato, "collegato");
+
+        Assert.Equal(3, sensore.TipoScheda);
+    }
 }

@@ -19,14 +19,14 @@ public static class ProtocolloErgoSpeed
     public static readonly byte[] Identificazione = Comando('D');
 
     /// <summary>
-    /// Se il report è la risposta a $D restituisce il tipo di scheda (secondo byte dei dati), altrimenti null.
-    /// I report di dati hanno il marcatore anche all'inizio del secondo record; la risposta a $D no.
+    /// Tipo di scheda dalla risposta a $D: secondo byte dei dati, dopo il marcatore; null se il report non è valido.
+    /// La risposta riscrive solo i primi byte del buffer del sensore (il resto è il report di dati precedente), quindi
+    /// non si distingue da un report di dati: va chiamato solo sul primo report che arriva dopo $D, a sensore fermo.
     /// </summary>
     public static int? TipoScheda(ReadOnlySpan<byte> report)
     {
         var dati = report.Length == LunghezzaDatiReport + 1 ? report[1..] : report;
         if (dati.Length != LunghezzaDatiReport || dati[0] != Marcatore) return null;
-        if (dati[LunghezzaRecord] == Marcatore) return null;
         return dati[1];
     }
 }
