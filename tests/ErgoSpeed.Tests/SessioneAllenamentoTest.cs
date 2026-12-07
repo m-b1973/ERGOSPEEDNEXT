@@ -1,0 +1,156 @@
+using ErgoSpeed.Analysis.Formati;
+using ErgoSpeed.Data;
+using ErgoSpeed.Live;
+using ErgoSpeed.Tests.Supporto;
+
+namespace ErgoSpeed.Tests;
+
+public sealed class SessioneAllenamentoTest : IDisposable
+{
+    private readonly DatabaseTemporaneo _db = new();
+    private readonly SensoreFinto _sensore = new();
+    private readonly Atleta _atleta;
+    private readonly string _emergenza;
+
+    public SessioneAllenamentoTest()
+    {
+        long id = _db.Archivio.CreaAtleta("Mario", "Rossi");
+        _atleta = _db.Archivio.Atleti().Single(a => a.Id == id);
+        _emergenza = Path.Combine(_db.Cartella, "emergenza");
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    private SessioneAllenamento Crea(double massa = 80) =>
+        new(_db.Archivio, _sensore, _atleta, massa, _emergenza, () => new DateTime(2026, 12, 7, 18, 0, 0), () => 100);
+
+    [Fact]
+    public async Task PrimaSerie_CreaSessioneESalvaTutto()
+    {
+        var sessione = Crea();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        SerieRegistrata? notificata = null;
+        sessione.SerieSalvata += (_, r) => notificata = r;
+
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(campioni, double.MaxValue);
+        var registrata = await sessione.FermaSerieAsync();
+
+        Assert.NotNull(registrata);
+        Assert.Equal(registrata, notificata);
+        Assert.Equal((1, StatoSerie.Completa), (registrata.Numero, registrata.Stato));
+        var letta = _db.Archivio.LeggiSerie(registrata.SerieId);
+        Assert.Equal(campioni, letta.Campioni);
+        Assert.Equal(3, letta.Ripetizioni.Count);
+        Assert.Equal("serie", letta.Riferimento);
+        Assert.Equal(sessione.SessioneId, letta.SessioneId);
+        Assert.Equal(80, _db.Archivio.UltimaMassaCorporea(_atleta.Id));
+    }
+
+    [Fact]
+    public async Task DueSerie_StessaSessioneEOrdineProgressivo()
+    {
+        var sessione = Crea();
+        var campioni = Traiettoria.Squat(1).Campioni();
+
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(campioni, double.MaxValue);
+        var prima = await sessione.FermaSerieAsync();
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 110, new Preferenze());
+        _sensore.EmettiFinoA(campioni, double.MaxValue);
+        var seconda = await sessione.FermaSerieAsync();
+
+        Assert.Equal(2, seconda!.Numero);
+        Assert.Equal(2, _db.Archivio.LeggiSerie(seconda.SerieId).Ordine);
+        Assert.Equal(_db.Archivio.LeggiSerie(prima!.SerieId).SessioneId, _db.Archivio.LeggiSerie(seconda.SerieId).SessioneId);
+        Assert.Equal(110, _db.Archivio.LeggiSerie(seconda.SerieId).CaricoKg);
+    }
+
+    [Fact]
+    public async Task ImpostazioniDellaSerie_DallEsercizioEDalleSoglie()
+    {
+        var sessione = Crea(massa: 80);
+        var squat = _db.Esercizio("Squat");
+        _db.Archivio.ImpostaSogliaAtletaEsercizio(_atleta.Id, squat.Id, 0.2);
+
+        var serieSquat = await sessione.AvviaSerieAsync(squat, 100, new Preferenze(SogliaPerdita: 0.1));
+        await sessione.FermaSerieAsync();
+        var seriePanca = await sessione.AvviaSerieAsync(_db.Esercizio("Panca piana"), 60, new Preferenze(SogliaPerdita: 0.1));
+
+        Assert.Equal(180, serieSquat.Impostazioni.MassaSistemaKg);
+        Assert.Equal(0.2, serieSquat.Impostazioni.Perdita.Soglia);
+        Assert.Equal(60, seriePanca.Impostazioni.MassaSistemaKg);
+        Assert.Equal(0.1, seriePanca.Impostazioni.Perdita.Soglia);
+        Assert.True(serieSquat.Impostazioni.Parametri.IniziaConEccentrica);
+        Assert.Equal(100, serieSquat.Impostazioni.Parametri.AmpiezzaMinimaMm);
+    }
+
+    [Fact]
+    public async Task Scollegamento_SerieInterrottaSalvataDaSola()
+    {
+        var sessione = Crea();
+        SerieRegistrata? notificata = null;
+        sessione.SerieSalvata += (_, r) => notificata = r;
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(3).Campioni(), 2.68);
+
+        _sensore.Scollega();
+
+        Assert.NotNull(notificata);
+        Assert.Equal(StatoSerie.Interrotta, notificata.Stato);
+        Assert.Equal(StatoSerie.Interrotta, _db.Archivio.LeggiSerie(notificata.SerieId).Stato);
+        Assert.Single(_db.Archivio.LeggiSerie(notificata.SerieId).Ripetizioni);
+        Assert.False(sessione.SerieCorrente!.InCorso);
+    }
+
+    [Fact]
+    public async Task SalvataggioNonRiuscito_CampioniNellaCartellaDiEmergenza()
+    {
+        var sessione = Crea();
+        var campioni = Traiettoria.Squat(1).Campioni();
+        ErroreSalvataggio? errore = null;
+        sessione.ErroreSalvataggio += (_, e) => errore = e;
+        var inesistente = _db.Esercizio("Squat") with { Id = 999 };
+
+        await sessione.AvviaSerieAsync(inesistente, 100, new Preferenze());
+        _sensore.EmettiFinoA(campioni, double.MaxValue);
+        var registrata = await sessione.FermaSerieAsync();
+
+        Assert.Null(registrata);
+        Assert.NotNull(errore);
+        Assert.NotNull(errore.PercorsoEmergenza);
+        Assert.StartsWith(_emergenza, errore.PercorsoEmergenza);
+        Assert.Equal(campioni.Count, FormatoErgoSpeed.LeggiFileGrezzo(errore.PercorsoEmergenza).Count);
+    }
+
+    [Fact]
+    public async Task SerieGiaInCorso_Errore()
+    {
+        var sessione = Crea();
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze()));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1500)]
+    [InlineData(double.NaN)]
+    public async Task CaricoNonValido_Errore(double carico)
+    {
+        var sessione = Crea();
+
+        var errore = await Assert.ThrowsAsync<ArgumentException>(
+            () => sessione.AvviaSerieAsync(_db.Esercizio("Squat"), carico, new Preferenze()));
+
+        Assert.Equal("Carico non valido: inserire un valore tra 0 e 1000 kg.", errore.Message);
+        Assert.False(_sensore.Avviato);
+    }
+
+    [Fact]
+    public void MassaNonValida_ErroreAllaCreazione()
+    {
+        Assert.Throws<ArgumentException>(() => Crea(massa: 0));
+    }
+}

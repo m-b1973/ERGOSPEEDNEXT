@@ -1,0 +1,127 @@
+using System.Globalization;
+using ErgoSpeed.Analysis.Formati;
+using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Data;
+using ErgoSpeed.Device;
+
+namespace ErgoSpeed.Live;
+
+public sealed record SerieRegistrata(long SerieId, int Numero, StatoSerie Stato, EsitoSerie Esito);
+
+public sealed record ErroreSalvataggio(string Messaggio, string? PercorsoEmergenza);
+
+/// <summary>
+/// Le serie di un atleta in una seduta: imposta ogni serie dall'esercizio, la salva alla fine (anche se interrotta dallo
+/// scollegamento del sensore) e, se il database non risponde, mette i campioni in un CSV di emergenza. SerieSalvata ed
+/// ErroreSalvataggio possono arrivare dal thread del sensore.
+/// </summary>
+public sealed class SessioneAllenamento
+{
+    private readonly object _lock = new();
+    private readonly HashSet<SerieDalVivo> _salvate = [];
+    private readonly Archivio _archivio;
+    private readonly ISensore _sensore;
+    private readonly string _cartellaEmergenza;
+    private readonly Func<DateTime> _adesso;
+    private readonly Func<double>? _orologioSerie;
+    private Esercizio? _esercizioCorrente;
+
+    public SessioneAllenamento(Archivio archivio, ISensore sensore, Atleta atleta, double massaCorporeaKg,
+        string? cartellaEmergenza = null, Func<DateTime>? adesso = null, Func<double>? orologioSerie = null)
+    {
+        Archivio.ValidaMassa(massaCorporeaKg);
+        _archivio = archivio;
+        _sensore = sensore;
+        Atleta = atleta;
+        MassaCorporeaKg = massaCorporeaKg;
+        _cartellaEmergenza = cartellaEmergenza ?? Path.Combine(Archivio.CartellaPredefinita, "serie-non-salvate");
+        _adesso = adesso ?? (() => DateTime.Now);
+        _orologioSerie = orologioSerie;
+    }
+
+    public Atleta Atleta { get; }
+    public double MassaCorporeaKg { get; }
+    public long? SessioneId { get; private set; }
+    public int SerieSalvate { get; private set; }
+    public SerieDalVivo? SerieCorrente { get; private set; }
+
+    public event EventHandler<SerieRegistrata>? SerieSalvata;
+    public event EventHandler<ErroreSalvataggio>? ErroreSalvataggio;
+
+    public async Task<SerieDalVivo> AvviaSerieAsync(Esercizio esercizio, double caricoKg, Preferenze preferenze)
+    {
+        if (SerieCorrente is { InCorso: true }) throw new InvalidOperationException("C'è già una serie in corso.");
+        if (!(caricoKg >= 0 && caricoKg <= 1000))
+            throw new ArgumentException("Carico non valido: inserire un valore tra 0 e 1000 kg.");
+
+        double soglia = _archivio.SogliaPerdita(Atleta.Id, esercizio, preferenze.SogliaPerdita);
+        var parametri = new ParametriRilevamento
+        {
+            AmpiezzaMinimaMm = esercizio.AmpiezzaMinimaMm,
+            ConcentricaVersoAlto = esercizio.ConcentricaVersoAlto,
+            IniziaConEccentrica = esercizio.IniziaConEccentrica,
+        };
+        var impostazioni = new ImpostazioniSerie(parametri, caricoKg,
+            caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica, new ImpostazioniPerdita(soglia));
+
+        var serie = new SerieDalVivo(_sensore, impostazioni, _orologioSerie);
+        serie.Interrotta += (_, esito) => Salva(serie, esercizio, esito);
+        await serie.AvviaAsync();
+        SerieCorrente = serie;
+        _esercizioCorrente = esercizio;
+        return serie;
+    }
+
+    /// <summary>Ferma e salva la serie corrente; null se il salvataggio non è riuscito (vedi ErroreSalvataggio).</summary>
+    public async Task<SerieRegistrata?> FermaSerieAsync()
+    {
+        var serie = SerieCorrente ?? throw new InvalidOperationException("Nessuna serie in corso.");
+        var esito = await serie.FermaAsync();
+        return Salva(serie, _esercizioCorrente!, esito);
+    }
+
+    private SerieRegistrata? Salva(SerieDalVivo serie, Esercizio esercizio, EsitoSerie esito)
+    {
+        SerieRegistrata registrata;
+        lock (_lock)
+        {
+            if (!_salvate.Add(serie)) return null;
+            try
+            {
+                SessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg);
+                var imp = serie.Impostazioni;
+                string riferimento = esito.Ripetizioni.Any(r => r.Perdita?.Tipo == TipoRiferimento.Profilo) ? "profilo" : "serie";
+                long id = _archivio.SalvaSerie(new SerieDaSalvare(SessioneId.Value, esercizio.Id, imp.CaricoKg, esito.Stato,
+                    riferimento, imp.Perdita.Soglia, imp.Metrica, esito.Campioni,
+                    esito.Ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList()));
+                SerieSalvate++;
+                registrata = new SerieRegistrata(id, SerieSalvate, esito.Stato, esito);
+            }
+            catch (Exception e)
+            {
+                var errore = new ErroreSalvataggio(e.Message, ScriviEmergenza(esito));
+                ErroreSalvataggio?.Invoke(this, errore);
+                return null;
+            }
+        }
+        SerieSalvata?.Invoke(this, registrata);
+        return registrata;
+    }
+
+    private string? ScriviEmergenza(EsitoSerie esito)
+    {
+        try
+        {
+            Directory.CreateDirectory(_cartellaEmergenza);
+            string file = Path.Combine(_cartellaEmergenza,
+                $"serie_{_adesso().ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}_{Guid.NewGuid():N}.csv");
+            FormatoErgoSpeed.ScriviFileGrezzo(file, esito.Campioni);
+            return file;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+}
