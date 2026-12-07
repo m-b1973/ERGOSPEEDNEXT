@@ -1,0 +1,79 @@
+using ErgoSpeed.Analysis.Ripetizioni;
+
+namespace ErgoSpeed.Analysis.Profili;
+
+public sealed record PuntoCaricoVelocita(double CaricoKg, double VelocitaMs);
+
+public sealed record ZonaPercentuale(int Percentuale, double CaricoKg, double VelocitaMs);
+
+public sealed record ProfiloCaricoVelocita(MetricaPrincipale Metrica, double A, double B, double R2, double MvtMs,
+    double UnoRmKg, double CaricoMinKg, double CaricoMaxKg, IReadOnlyList<PuntoCaricoVelocita> Punti)
+{
+    public double VelocitaPrevista(double caricoKg) => A + B * caricoKg;
+
+    public bool Contiene(double caricoKg) => caricoKg >= CaricoMinKg && caricoKg <= CaricoMaxKg;
+
+    /// <summary>Dal 40% al 100% dell'1RM a passi del 5%.</summary>
+    public IReadOnlyList<ZonaPercentuale> TabellaZone() =>
+        Enumerable.Range(0, 13)
+            .Select(k => 40 + 5 * k)
+            .Select(pct => new ZonaPercentuale(pct, UnoRmKg * pct / 100, VelocitaPrevista(UnoRmKg * pct / 100)))
+            .ToList();
+}
+
+public sealed record PuntoForzaVelocita(double CaricoKg, double ForzaN, double VelocitaMs);
+
+public sealed record ProfiloForzaVelocita(double F0N, double V0Ms, double PmaxW, double Sfv, double R2,
+    double MassaCorporeaKg, double CaricoOttimaleKg, IReadOnlyList<PuntoForzaVelocita> Punti)
+{
+    public double F0NKg => F0N / MassaCorporeaKg;
+    public double PmaxWKg => PmaxW / MassaCorporeaKg;
+}
+
+public static class CalcoloProfili
+{
+    public const int CarichiMinimi = 3;
+
+    public static ProfiloCaricoVelocita CaricoVelocita(IEnumerable<PuntoCaricoVelocita> punti, double mvtMs, MetricaPrincipale metrica)
+    {
+        var migliori = punti
+            .GroupBy(p => Math.Round(p.CaricoKg, 2))
+            .Select(g => g.MaxBy(p => p.VelocitaMs)!)
+            .OrderBy(p => p.CaricoKg)
+            .ToList();
+        if (migliori.Count < CarichiMinimi)
+            throw new ArgumentException($"Servono almeno {CarichiMinimi} carichi diversi per il profilo.");
+
+        var r = Regressione.Lineare(migliori.Select(p => p.CaricoKg).ToList(), migliori.Select(p => p.VelocitaMs).ToList());
+        if (r.Pendenza >= 0)
+            throw new ArgumentException("La velocità non diminuisce con il carico: profilo non valido.");
+
+        return new ProfiloCaricoVelocita(metrica, r.Intercetta, r.Pendenza, r.R2, mvtMs,
+            (mvtMs - r.Intercetta) / r.Pendenza, migliori[0].CaricoKg, migliori[^1].CaricoKg, migliori);
+    }
+
+    public static ProfiloForzaVelocita ForzaVelocita(IEnumerable<PuntoForzaVelocita> punti, double massaCorporeaKg)
+    {
+        if (massaCorporeaKg <= 0)
+            throw new ArgumentOutOfRangeException(nameof(massaCorporeaKg), "La massa corporea deve essere positiva.");
+
+        var migliori = punti
+            .GroupBy(p => Math.Round(p.CaricoKg, 2))
+            .Select(g => g.MaxBy(p => p.VelocitaMs)!)
+            .OrderBy(p => p.CaricoKg)
+            .ToList();
+        if (migliori.Count < CarichiMinimi)
+            throw new ArgumentException($"Servono almeno {CarichiMinimi} carichi diversi per il profilo.");
+
+        var velocita = migliori.Select(p => p.VelocitaMs).ToList();
+        var fv = Regressione.Lineare(velocita, migliori.Select(p => p.ForzaN).ToList());
+        if (fv.Pendenza >= 0 || fv.Intercetta <= 0)
+            throw new ArgumentException("La forza non diminuisce con la velocità: profilo forza-velocità non valido.");
+
+        double f0 = fv.Intercetta, v0 = -f0 / fv.Pendenza;
+        var cv = Regressione.Lineare(migliori.Select(p => p.CaricoKg).ToList(), velocita);
+        double caricoOttimale = cv.Pendenza < 0 ? (v0 / 2 - cv.Intercetta) / cv.Pendenza : double.NaN;
+
+        return new ProfiloForzaVelocita(f0, v0, f0 * v0 / 4, fv.Pendenza, fv.R2, massaCorporeaKg, caricoOttimale, migliori);
+    }
+}
