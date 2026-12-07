@@ -44,4 +44,28 @@ public static class FormatoErgoSpeed
             throw new FormatException("File non compatibile: nessun campione valido.");
         return campioni;
     }
+
+    /// <summary>Scrive il file (ASCII, leggibile anche dal vecchio programma) sovrascrivendolo se esiste.</summary>
+    public static void ScriviFileGrezzo(string percorso, IReadOnlyList<Campione> campioni)
+    {
+        using var scrittore = new StreamWriter(percorso, append: false, new UTF8Encoding(false));
+        ScriviGrezzo(scrittore, campioni);
+    }
+
+    public static void ScriviGrezzo(TextWriter scrittore, IReadOnlyList<Campione> campioni)
+    {
+        var c = CultureInfo.InvariantCulture;
+        scrittore.Write(Intestazione + ";\n");
+        scrittore.Write("Tempo         ;             Posizione     ;             Velocita      ;             dt\n");
+        for (int i = 0; i < campioni.Count; i++)
+        {
+            double t = campioni[i].TempoS, p = campioni[i].PosizioneMm;
+            double dt = i == 0 ? t : t - campioni[i - 1].TempoS;
+            double dp = i == 0 ? 0 : p - campioni[i - 1].PosizioneMm;
+            double velocita = dt > 0 ? dp / dt : 0;
+            double dtConSegno = dp < 0 ? -dt : dt;
+            scrittore.Write(string.Create(c,
+                $"{t:F6} ; {p:0} ; {velocita:F4} ; {dtConSegno:F7}\n"));
+        }
+    }
 }
