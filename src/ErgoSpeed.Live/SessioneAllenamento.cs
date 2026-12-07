@@ -4,6 +4,7 @@ using ErgoSpeed.Analysis.Profili;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 using ErgoSpeed.Device;
+using ErgoSpeed.Device.Diagnostica;
 
 namespace ErgoSpeed.Live;
 
@@ -25,11 +26,14 @@ public sealed class SessioneAllenamento
     private readonly string _cartellaEmergenza;
     private readonly Func<DateTime> _adesso;
     private readonly Func<double>? _orologioSerie;
+    private readonly ILogDiagnostica _log;
     private Esercizio? _esercizioCorrente;
 
     public SessioneAllenamento(Archivio archivio, ISensore sensore, Atleta atleta, double massaCorporeaKg,
-        string? cartellaEmergenza = null, Func<DateTime>? adesso = null, Func<double>? orologioSerie = null)
+        string? cartellaEmergenza = null, Func<DateTime>? adesso = null, Func<double>? orologioSerie = null,
+        ILogDiagnostica? log = null)
     {
+        _log = log ?? LogNullo.Istanza;
         Archivio.ValidaMassa(massaCorporeaKg);
         _archivio = archivio;
         _sensore = sensore;
@@ -100,7 +104,10 @@ public sealed class SessioneAllenamento
             }
             catch (Exception e)
             {
-                var errore = new ErroreSalvataggio(e.Message, ScriviEmergenza(esito));
+                string? csv = ScriviEmergenza(esito, esercizio, serie.Impostazioni.CaricoKg);
+                _log.Scrivi($"Salvataggio della serie non riuscito ({Atleta.NomeCompleto}, {esercizio.Nome}, " +
+                            $"{serie.Impostazioni.CaricoKg} kg): {e.Message}. Campioni in: {csv ?? "nessun file (scrittura non riuscita)"}");
+                var errore = new ErroreSalvataggio(e.Message, csv);
                 ErroreSalvataggio?.Invoke(this, errore);
                 return null;
             }
@@ -109,13 +116,14 @@ public sealed class SessioneAllenamento
         return registrata;
     }
 
-    private string? ScriviEmergenza(EsitoSerie esito)
+    private string? ScriviEmergenza(EsitoSerie esito, Esercizio esercizio, double caricoKg)
     {
         try
         {
             Directory.CreateDirectory(_cartellaEmergenza);
             string file = Path.Combine(_cartellaEmergenza,
-                $"serie_{_adesso().ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}_{Guid.NewGuid():N}.csv");
+                $"serie_{_adesso().ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}_{PerNomeFile(Atleta.NomeCompleto)}_" +
+                $"{PerNomeFile(esercizio.Nome)}_{caricoKg.ToString("0.#", CultureInfo.InvariantCulture)}kg_{Guid.NewGuid():N}.csv");
             FormatoErgoSpeed.ScriviFileGrezzo(file, esito.Campioni);
             return file;
         }
@@ -123,5 +131,12 @@ public sealed class SessioneAllenamento
         {
             return null;
         }
+    }
+
+    /// <summary>Testo utilizzabile in un nome di file: spazi e caratteri non validi diventano "_".</summary>
+    private static string PerNomeFile(string testo)
+    {
+        var non = Path.GetInvalidFileNameChars();
+        return new string(testo.Trim().Select(c => char.IsWhiteSpace(c) || non.Contains(c) ? '_' : c).ToArray());
     }
 }

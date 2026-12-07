@@ -27,6 +27,8 @@ public sealed partial class Archivio
             DataSource = PercorsoDb,
             ForeignKeys = true,
             Pooling = false,
+            // con il file bloccato da un altro programma meglio un errore subito (e il CSV di emergenza) che 30 s di attesa
+            DefaultTimeout = 3,
         }.ToString();
     }
 

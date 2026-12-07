@@ -153,4 +153,37 @@ public sealed class SessioneAllenamentoTest : IDisposable
     {
         Assert.Throws<ArgumentException>(() => Crea(massa: 0));
     }
+
+    [Fact]
+    public async Task DatabaseBloccato_ErroreEntroPochiSecondiConCsvNominatoEScrittoNelLog()
+    {
+        var log = new LogInMemoria();
+        var sessione = new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80, _emergenza,
+            () => new DateTime(2026, 12, 7, 18, 0, 0), () => 100, log);
+        ErroreSalvataggio? errore = null;
+        sessione.ErroreSalvataggio += (_, e) => errore = e;
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(1).Campioni(), double.MaxValue);
+
+        // un altro programma (backup, sincronizzazione, seconda copia) tiene il database bloccato in scrittura
+        using var blocco = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_db.Archivio.PercorsoDb};Pooling=False");
+        blocco.Open();
+        using (var cmd = blocco.CreateCommand())
+        {
+            cmd.CommandText = "BEGIN EXCLUSIVE";
+            cmd.ExecuteNonQuery();
+        }
+        var cronometro = System.Diagnostics.Stopwatch.StartNew();
+        var registrata = await sessione.FermaSerieAsync();
+        cronometro.Stop();
+
+        Assert.Null(registrata);
+        Assert.True(cronometro.Elapsed < TimeSpan.FromSeconds(10), $"attesa di {cronometro.Elapsed.TotalSeconds:0.0} s");
+        Assert.NotNull(errore?.PercorsoEmergenza);
+        string nome = Path.GetFileName(errore.PercorsoEmergenza);
+        Assert.Contains("Mario_Rossi", nome);
+        Assert.Contains("Squat", nome);
+        Assert.Contains("100kg", nome);
+        Assert.Contains(log.Righe, r => r.Contains("Salvataggio della serie non riuscito") && r.Contains(errore.PercorsoEmergenza));
+    }
 }

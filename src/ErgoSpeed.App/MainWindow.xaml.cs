@@ -25,6 +25,12 @@ public partial class MainWindow : Window
     {
         if (_vm.SezioneSelezionata.Contenuto is not LiveViewModel live) return;
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox or ComboBoxItem) return;
+        // tasto tenuto premuto: la ripetizione automatica fermerebbe la serie appena avviata
+        if (e.IsRepeat && (e.Key == Key.Space || e.Key == Key.Z))
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None)
         {
             Esegui(live.AvviaFermaCommand);

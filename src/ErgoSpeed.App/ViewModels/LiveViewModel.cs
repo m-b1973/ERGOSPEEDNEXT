@@ -42,6 +42,7 @@ public sealed partial class LiveViewModel : ObservableObject
     private SerieDalVivo? _serie;
     private bool _segnaleAcustico;
     private int _tick;
+    private volatile ErroreSalvataggio? _ultimoErrore;
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
     [ObservableProperty] private Esercizio? _esercizioSelezionato;
@@ -90,9 +91,19 @@ public sealed partial class LiveViewModel : ObservableObject
     public event EventHandler<DatiBarre>? BarreAggiornate;
     public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
 
+    /// <summary>Alla chiusura: ferma e salva la serie; se il salvataggio non riesce lo dice prima di uscire.</summary>
     public async Task FermaSeInCorsoAsync()
     {
-        if (SerieInCorso) await FermaAsync();
+        if (!SerieInCorso) return;
+        _ultimoErrore = null;
+        await FermaAsync();
+        if (_ultimoErrore is { } e)
+        {
+            MessageBox.Show(e.PercorsoEmergenza is { } percorso
+                    ? $"La serie in corso non è stata salvata nel database ({e.Messaggio}).\n\nI campioni sono in:\n{percorso}"
+                    : $"La serie in corso non è stata salvata ({e.Messaggio}): i dati sono andati persi.",
+                "ErgoSpeed Next", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     partial void OnAtletaSelezionatoChanged(Atleta? value)
@@ -174,9 +185,13 @@ public sealed partial class LiveViewModel : ObservableObject
         {
             if (_sessione is null || _sessione.Atleta.Id != atleta.Id || _sessione.MassaCorporeaKg != massa)
             {
-                var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa);
+                var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa, log: _servizi.Log);
                 sessione.SerieSalvata += (_, r) => SulThreadGrafico(() => AlSalvataggio(sessione, r));
-                sessione.ErroreSalvataggio += (_, err) => SulThreadGrafico(() => AlErroreSalvataggio(sessione, err));
+                sessione.ErroreSalvataggio += (_, err) =>
+                {
+                    _ultimoErrore = err;
+                    SulThreadGrafico(() => AlErroreSalvataggio(sessione, err));
+                };
                 _sessione = sessione;
             }
 
