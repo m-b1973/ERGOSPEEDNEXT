@@ -1,0 +1,122 @@
+using System.Globalization;
+using ErgoSpeed.Analysis.Ripetizioni;
+using Microsoft.Data.Sqlite;
+
+namespace ErgoSpeed.Data;
+
+public sealed partial class Archivio
+{
+    private const string ColonneRipetizione =
+        "Numero, Esclusa, Perdita, " +
+        "ConInizioS, ConAmpiezzaMm, ConDurataS, ConVelocitaMediaMs, ConVelocitaPiccoMs, ConTempoAlPiccoS, ConPosizionePiccoMm, " +
+        "EccInizioS, EccAmpiezzaMm, EccDurataS, EccVelocitaMediaMs, EccVelocitaPiccoMs, EccTempoAlPiccoS, EccPosizionePiccoMm, " +
+        "PropDurataS, PropPercentuale, MpvMs, ForzaMediaN, PotenzaMediaW, PotenzaPiccoW";
+
+    /// <summary>Nuova sessione; la massa corporea viene registrata anche nello storico dell'atleta (§11).</summary>
+    public long CreaSessione(long atletaId, DateTime dataOra, double massaCorporeaKg,
+        TipoSessione tipo = TipoSessione.Allenamento, string? note = null)
+    {
+        ValidaMassa(massaCorporeaKg);
+        using var c = Apri();
+        using var t = c.BeginTransaction();
+        using var cmd = Comando(c, t,
+            "INSERT INTO Sessione (AtletaId, DataOra, MassaCorporeaKg, Tipo, Note) VALUES ($a, $d, $m, $t, $n) RETURNING Id",
+            ("$a", atletaId), ("$d", dataOra.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
+            ("$m", massaCorporeaKg), ("$t", (int)tipo), ("$n", Vuoto(note)));
+        long id = (long)cmd.ExecuteScalar()!;
+        InserisciMassa(c, t, atletaId, dataOra, massaCorporeaKg);
+        t.Commit();
+        return id;
+    }
+
+    /// <summary>Salva serie, campioni e ripetizioni in un'unica transazione (§12): o tutto o niente.</summary>
+    public long SalvaSerie(SerieDaSalvare s)
+    {
+        using var c = Apri();
+        using var t = c.BeginTransaction();
+
+        using var ordine = Comando(c, t, "SELECT COALESCE(MAX(Ordine), 0) + 1 FROM Serie WHERE SessioneId = $s",
+            ("$s", s.SessioneId));
+        long prossimo = (long)ordine.ExecuteScalar()!;
+
+        using var serie = Comando(c, t,
+            "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica) " +
+            "VALUES ($s, $e, $c, $o, $st, $r, $so, $m) RETURNING Id",
+            ("$s", s.SessioneId), ("$e", s.EsercizioId), ("$c", s.CaricoKg), ("$o", prossimo), ("$st", (int)s.Stato),
+            ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica));
+        long id = (long)serie.ExecuteScalar()!;
+
+        using var campioni = Comando(c, t,
+            "INSERT INTO CampioniSerie (SerieId, Dati, VersioneFormato) VALUES ($id, $d, $v)",
+            ("$id", id), ("$d", CodificaCampioni.Comprimi(s.Campioni)), ("$v", CodificaCampioni.Versione));
+        campioni.ExecuteNonQuery();
+
+        string segnaposti = string.Join(", ", Enumerable.Range(0, 23).Select(i => "$p" + i));
+        foreach (var r in s.Ripetizioni)
+        {
+            var m = r.Misure;
+            var ecc = m.Eccentrica;
+            object?[] valori =
+            [
+                m.Numero, r.Esclusa, r.Perdita,
+                m.Concentrica.InizioS, m.Concentrica.AmpiezzaMm, m.Concentrica.DurataS, m.Concentrica.VelocitaMediaMs,
+                m.Concentrica.VelocitaPiccoMs, m.Concentrica.TempoAlPiccoS, m.Concentrica.PosizionePiccoMm,
+                ecc?.InizioS, ecc?.AmpiezzaMm, ecc?.DurataS, ecc?.VelocitaMediaMs, ecc?.VelocitaPiccoMs,
+                ecc?.TempoAlPiccoS, ecc?.PosizionePiccoMm,
+                m.Propulsiva.DurataPropulsivaS, m.Propulsiva.PercentualePropulsiva, m.Propulsiva.MpvMs,
+                m.Propulsiva.ForzaMediaN, m.Propulsiva.PotenzaMediaW, m.Propulsiva.PotenzaPiccoW,
+            ];
+            using var rip = Comando(c, t,
+                $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}) VALUES ($id, {segnaposti})",
+                [("$id", id), .. valori.Select((v, i) => ("$p" + i, Finito(v)))]);
+            rip.ExecuteNonQuery();
+        }
+
+        t.Commit();
+        return id;
+    }
+
+    public SerieSalvata LeggiSerie(long id)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null,
+            "SELECT s.SessioneId, s.EsercizioId, s.CaricoKg, s.Ordine, s.Stato, s.Riferimento, s.SogliaUsata, s.Metrica, " +
+            "k.Dati, k.VersioneFormato FROM Serie s JOIN CampioniSerie k ON k.SerieId = s.Id WHERE s.Id = $id",
+            ("$id", id));
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) throw new KeyNotFoundException($"Serie {id} non trovata.");
+        var campioni = CodificaCampioni.Decomprimi((byte[])r.GetValue(8), r.GetInt32(9));
+        return new SerieSalvata(id, r.GetInt64(0), r.GetInt64(1), r.GetDouble(2), r.GetInt32(3), (StatoSerie)r.GetInt32(4),
+            r.GetString(5), r.GetDouble(6), (MetricaPrincipale)r.GetInt32(7), campioni, LeggiRipetizioni(c, id));
+    }
+
+    public int NumeroSerie(long sessioneId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null, "SELECT COUNT(*) FROM Serie WHERE SessioneId = $s", ("$s", sessioneId));
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private static List<RipetizioneArchiviata> LeggiRipetizioni(SqliteConnection c, long serieId)
+    {
+        using var cmd = Comando(c, null, $"SELECT {ColonneRipetizione} FROM Ripetizione WHERE SerieId = $id ORDER BY Numero",
+            ("$id", serieId));
+        using var r = cmd.ExecuteReader();
+        var elenco = new List<RipetizioneArchiviata>();
+        while (r.Read())
+        {
+            var concentrica = new MisureFase(VersoFase.Concentrica, D(r, 3), D(r, 4), D(r, 5), D(r, 6), D(r, 7), D(r, 8), D(r, 9));
+            MisureFase? eccentrica = r.IsDBNull(10) ? null
+                : new MisureFase(VersoFase.Eccentrica, D(r, 10), D(r, 11), D(r, 12), D(r, 13), D(r, 14), D(r, 15), D(r, 16));
+            var propulsiva = new MisurePropulsive(D(r, 17), D(r, 18), D(r, 19), D(r, 20), D(r, 21), D(r, 22));
+            elenco.Add(new RipetizioneArchiviata(new Ripetizione(r.GetInt32(0), concentrica, propulsiva, eccentrica),
+                r.GetInt64(1) != 0, r.IsDBNull(2) ? null : r.GetDouble(2)));
+        }
+        return elenco;
+    }
+
+    /// <summary>I valori non finiti diventano NULL e si rileggono come NaN.</summary>
+    private static object? Finito(object? valore) => valore is double d && !double.IsFinite(d) ? null : valore;
+
+    private static double D(SqliteDataReader r, int i) => r.IsDBNull(i) ? double.NaN : r.GetDouble(i);
+}
