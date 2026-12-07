@@ -36,7 +36,9 @@ public partial class App : Application
     {
         try
         {
-            _servizi?.Sensore.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            // su un altro thread: DisposeAsync riprende dopo gli await sul thread grafico, che qui è fermo in Wait
+            if (_servizi is { } servizi)
+                Task.Run(() => servizi.Sensore.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(2));
         }
         catch (Exception ex)
         {

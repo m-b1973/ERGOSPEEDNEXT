@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         await _vm.Live.FermaSeInCorsoAsync();
         _chiusuraPronta = true;
-        Close();
+        // lo stop può finire senza una vera attesa: Close() chiamato dentro Closing verrebbe ignorato da WPF
+        _ = Dispatcher.InvokeAsync(Close);
     }
 }
