@@ -17,6 +17,11 @@ public static class ReportReali
         "00 24 08 00 79 00 29 00 07 24 08 00 77 00 29 00 0F 24 08 00 77 00 29 00 AE 24 08 00 77 00 29 00 " +
         "58 24 08 00 77 00 29 00 30 24 08 00 77 00 29 00 12 24 08 00 77 00 29 00 88 24 08 00 77 00 29 00 4F");
 
+    /// <summary>Filo che rientra sotto lo zero (catturato il 7/12/2026 alle 20:37): posizioni 2,1,1,0,-1,-1,-1,0.</summary>
+    public static byte[] SottoZero => Esadecimale.Analizza(
+        "00 24 02 00 21 A9 11 00 07 24 01 00 1F 70 EA FF 0F 24 01 00 89 FF D6 FF AA 24 00 00 8B FA EE FF " +
+        "58 24 FF FF 67 F9 E1 FF 30 24 FF FF 7F FF D6 FF 12 24 FF FF 7F FF D6 FF 80 24 00 00 D5 7B 22 00 4F");
+
     /// <summary>
     /// Risposta a $D catturata il 7/12/2026 alle 20:31: solo i primi byte sono nuovi ("24 03"), il resto è il
     /// report di dati precedente rimasto nel buffer del sensore, con i marcatori 0x24 in tutti i record.

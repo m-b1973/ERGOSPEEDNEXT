@@ -36,7 +36,7 @@ public sealed class DecodificatoreReport
         for (int k = 0; k < ProtocolloErgoSpeed.RecordPerReport; k++)
         {
             var record = dati.Slice(k * ProtocolloErgoSpeed.LunghezzaRecord, ProtocolloErgoSpeed.LunghezzaRecord);
-            int posizione = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(1, 2));
+            int posizione = BinaryPrimitives.ReadInt16LittleEndian(record.Slice(1, 2)); // con segno: -1 = filo sotto lo zero
             int intervallo = BinaryPrimitives.ReadInt32LittleEndian(record.Slice(3, 4));
             tick += Math.Abs((long)intervallo);
             campioni[k] = new Campione(tick / ProtocolloErgoSpeed.FrequenzaClockHz, posizione);

@@ -24,7 +24,7 @@ Ogni report contiene **8 record da 8 byte**, ai byte 1–64. Il byte 0 è l'ID d
 | Offset nel record | Dimensione | Significato |
 |---|---|---|
 | 0 | 1 byte | marcatore `0x24` (carattere `$`), presente in 7136 record su 7136 |
-| 1–2 | uint16 little-endian | posizione del filo in mm |
+| 1–2 | int16 little-endian (con segno) | posizione del filo in mm |
 | 3–6 | int32 little-endian | intervallo dal campione precedente, in tick di un clock a **12 MHz**. Il segno indica il verso: negativo quando il filo rientra (posizione che scende). |
 | 7 | 1 byte | sempre uguale nella stessa posizione del report (07, 0F, AE, 58, 30, 12, …): riempitivo senza significato |
 

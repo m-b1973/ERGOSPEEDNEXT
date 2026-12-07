@@ -109,4 +109,12 @@ public class DecodificatoreReportTest
         Assert.Equal(new byte[] { 0x00, 0x24, 0x54, 0, 0, 0, 0, 0, 0 }, ProtocolloErgoSpeed.Stop);
         Assert.Equal(new byte[] { 0x00, 0x24, 0x44, 0, 0, 0, 0, 0, 0 }, ProtocolloErgoSpeed.Identificazione);
     }
+
+    [Fact]
+    public void PosizioneSottoZero_NumeroConSegno()
+    {
+        var campioni = new DecodificatoreReport().Decodifica(ReportReali.SottoZero)!;
+
+        Assert.Equal(new double[] { 2, 1, 1, 0, -1, -1, -1, 0 }, campioni.Select(c => c.PosizioneMm));
+    }
 }
