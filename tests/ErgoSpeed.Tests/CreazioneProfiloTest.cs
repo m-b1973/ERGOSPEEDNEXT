@@ -82,7 +82,8 @@ public sealed class CreazioneProfiloTest : IDisposable
         Serie(140, (Rip(1, 0, 0.45, conPropulsiva: false), false));
         var creazione = new CreazioneProfilo(_db.Archivio);
 
-        Assert.Throws<ArgumentException>(() => creazione.Crea(_sessione, Squat, MetricaPrincipale.Mpv));
+        var errore = Assert.Throws<ArgumentException>(() => creazione.Crea(_sessione, Squat, MetricaPrincipale.Mpv));
+        Assert.Contains("velocità media", errore.Message);
         var esito = creazione.Crea(_sessione, Squat, MetricaPrincipale.VelocitaMedia);
 
         Assert.Equal(MetricaPrincipale.VelocitaMedia, esito.Profilo.CaricoVelocita.Metrica);

@@ -31,6 +31,16 @@ public sealed class CreazioneProfilo(Archivio archivio)
             }
         }
 
+        // serie importate da un riepilogo: i carichi ci sono ma la metrica scelta manca (MPV non registrata)
+        int carichiSerie = archivio.SerieDellaSessione(sessioneId).Where(s => s.EsercizioId == esercizio.Id)
+            .Select(s => Math.Round(s.CaricoKg, 2)).Distinct().Count();
+        int carichiConValore = puntiCv.Select(p => Math.Round(p.CaricoKg, 2)).Distinct().Count();
+        if (metrica == MetricaPrincipale.Mpv && carichiSerie >= CalcoloProfili.CarichiMinimi
+            && carichiConValore < CalcoloProfili.CarichiMinimi)
+            throw new ArgumentException("le serie di questa sessione non hanno l'MPV (ad esempio perché importate da un " +
+                                        "riepilogo). Per creare il profilo scegli «velocità media» come metrica principale " +
+                                        "nelle Impostazioni.");
+
         // ArgumentException con il motivo (meno di 3 carichi, retta che non scende, 1RM non valido): niente salvato
         var caricoVelocita = CalcoloProfili.CaricoVelocita(puntiCv, esercizio.MvtMs, metrica);
         ProfiloForzaVelocita? forzaVelocita = null;

@@ -341,4 +341,20 @@ public sealed class SessioneAllenamentoTest : IDisposable
         Assert.Throws<ArgumentException>(() => new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80,
             zonaObiettivo: (min, max)));
     }
+
+    [Fact]
+    public async Task ProfiloEliminatoDuranteLaSerie_SerieSalvataSenzaCollegamento()
+    {
+        var profilo = ProfiloSquat();
+        var sessione = Crea();
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+
+        _db.Archivio.EliminaProfilo(profilo.Id);
+        var registrata = await sessione.FermaSerieAsync();
+
+        Assert.NotNull(registrata);
+        var salvata = _db.Archivio.LeggiSerie(registrata.SerieId);
+        Assert.Equal(("profilo", (long?)null), (salvata.Riferimento, salvata.ProfiloId));
+    }
 }
