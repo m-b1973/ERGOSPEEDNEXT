@@ -6,55 +6,129 @@
             <Setter Property="MinHeight" Value="48" />
             <Setter Property="Padding" Value="18,6" />
             <Setter Property="FontSize" Value="16" />
+            <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="FontSize" Value="17" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
         <Style x:Key="Titolo" TargetType="TextBlock">
             <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,24,0,10" />
+            <Setter Property="Margin" Value="0,28,0,8" />
         </Style>
         <Style x:Key="Etichetta" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TestoSecondario}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="Margin" Value="0,8,0,4" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <Style x:Key="Campo" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,18,0" />
         </Style>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="820" HorizontalAlignment="Left">
-            <TextBlock Text="Impostazioni" FontSize="32" FontWeight="SemiBold" />
-
-            <TextBlock Style="{StaticResource Titolo}" Text="Misure" />
-            <TextBlock Style="{StaticResource Etichetta}" Text="Metrica principale (numero grande, perdita di velocità)" />
-            <ComboBox Width="420" HorizontalAlignment="Left" MinHeight="44" FontSize="17"
-                      ItemsSource="{Binding Metriche}" SelectedItem="{Binding Metrica}" DisplayMemberPath="Nome" />
-            <TextBlock Style="{StaticResource Etichetta}" Text="Soglia di perdita di velocità (%)" />
-            <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding SogliaPercentuale, UpdateSourceTrigger=PropertyChanged}" />
-            <CheckBox Content="Segnale acustico quando la perdita raggiunge la soglia" FontSize="17" Margin="0,14,0,0"
-                      IsChecked="{Binding SegnaleAcustico}" />
-
-            <TextBlock Style="{StaticResource Titolo}" Text="Sensore" />
-            <TextBlock Text="{Binding SensoreInUso}" FontSize="17" />
-            <TextBlock Style="{StaticResource Etichetta}"
-                       Text="Simulatore: registrazione da rileggere al posto del sensore (vuoto = sensore USB). Vale dal prossimo avvio." />
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Sfoglia…" Margin="8,0,0,0" Command="{Binding SfogliaSimulatoreCommand}" />
-                <TextBox Text="{Binding FileSimulatore, UpdateSourceTrigger=PropertyChanged}" />
-            </DockPanel>
-
-            <TextBlock Style="{StaticResource Titolo}" Text="Dati" />
-            <TextBlock Text="{Binding CartellaDati}" FontSize="17" TextWrapping="Wrap" />
-            <TextBlock Style="{StaticResource Etichetta}" Text="Contiene il database, i backup giornalieri, i log e le serie non salvate." />
-            <Button Content="Apri la cartella dei dati" HorizontalAlignment="Left" Command="{Binding ApriCartellaDatiCommand}" />
-
-            <Button Content="Salva le impostazioni" HorizontalAlignment="Left" Margin="0,32,0,0" MinWidth="240"
-                    Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}"
-                    Command="{Binding SalvaCommand}" />
-            <TextBlock Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16"
-                       TextWrapping="Wrap" Margin="0,12,0,0" />
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16" TextWrapping="Wrap"
+                       Margin="0,10,0,0" />
         </StackPanel>
-    </ScrollViewer>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+                <TextBlock Text="Impostazioni" FontSize="32" FontWeight="SemiBold" />
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Misure" />
+                <TextBlock Style="{StaticResource Etichetta}" Text="Metrica principale (numero grande, perdita di velocità)" />
+                <ComboBox Width="420" HorizontalAlignment="Left" MinHeight="44" FontSize="17"
+                          ItemsSource="{Binding Metriche}" SelectedItem="{Binding Metrica}" DisplayMemberPath="Nome" />
+                <TextBlock Style="{StaticResource Etichetta}" Text="Soglia generale di perdita di velocità (%)" />
+                <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding SogliaPercentuale, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox Content="Segnale acustico quando la perdita raggiunge la soglia" IsChecked="{Binding SegnaleAcustico}" />
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Rilevamento delle ripetizioni" />
+                <WrapPanel>
+                    <StackPanel Style="{StaticResource Campo}">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Durata minima di una fase (s)" />
+                        <TextBox Width="140" Text="{Binding DurataMinimaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo}">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Soglia di velocità del movimento (m/s)" />
+                        <TextBox Width="140" Text="{Binding SogliaVelocitaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo}">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Fermo per fine fase (s)" />
+                        <TextBox Width="140" Text="{Binding FermoTesto, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Etichetta}"
+                           Text="Valori consigliati: 0,15 s, 0,05 m/s, 0,10 s. L'ampiezza minima si imposta per esercizio." />
+
+                <Button Content="Salva le impostazioni" HorizontalAlignment="Left" Margin="0,16,0,0" MinWidth="240"
+                        Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}"
+                        Command="{Binding SalvaCommand}" />
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Libreria esercizi" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Grid.Column="0" Margin="0,0,18,0">
+                        <Button DockPanel.Dock="Bottom" Content="Nuovo esercizio" Margin="0,8,0,0" Command="{Binding NuovoEsercizioCommand}" />
+                        <ListBox ItemsSource="{Binding Esercizi}" SelectedItem="{Binding EsercizioSelezionato}"
+                                 DisplayMemberPath="Nome" FontSize="17" MinHeight="240" />
+                    </DockPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Nome" />
+                        <TextBox Text="{Binding NomeEsercizio, UpdateSourceTrigger=PropertyChanged}" />
+                        <CheckBox Content="La fase concentrica fa uscire il filo (posizione che aumenta)"
+                                  IsChecked="{Binding ConcentricaVersoAlto}" />
+                        <CheckBox Content="Inizia con la fase eccentrica (come lo squat; no per stacco e trazioni)"
+                                  IsChecked="{Binding IniziaConEccentrica}" />
+                        <WrapPanel>
+                            <StackPanel Style="{StaticResource Campo}">
+                                <TextBlock Style="{StaticResource Etichetta}" Text="Massa corporea spostata (%)" />
+                                <TextBox Width="120" Text="{Binding QuotaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Campo}">
+                                <TextBlock Style="{StaticResource Etichetta}" Text="MVT (m/s)" />
+                                <TextBox Width="120" Text="{Binding MvtTesto, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Campo}">
+                                <TextBlock Style="{StaticResource Etichetta}" Text="Ampiezza minima (mm)" />
+                                <TextBox Width="120" Text="{Binding AmpiezzaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Campo}">
+                                <TextBlock Style="{StaticResource Etichetta}" Text="Soglia di perdita (%, vuota = generale)" />
+                                <TextBox Width="120" Text="{Binding SogliaEsercizioTesto, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <Button Content="Salva esercizio" HorizontalAlignment="Left" Margin="0,14,0,0" Command="{Binding SalvaEsercizioCommand}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Sensore" />
+                <TextBlock Text="{Binding SensoreInUso}" FontSize="17" />
+                <TextBlock Style="{StaticResource Etichetta}"
+                           Text="Simulatore: registrazione da rileggere al posto del sensore (vuoto = sensore USB). Vale dal prossimo avvio; si salva con Salva le impostazioni." />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Sfoglia…" Margin="8,0,0,0" Command="{Binding SfogliaSimulatoreCommand}" />
+                    <TextBox Text="{Binding FileSimulatore, UpdateSourceTrigger=PropertyChanged}" />
+                </DockPanel>
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Dati e backup" />
+                <TextBlock Text="{Binding CartellaDati}" FontSize="17" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Etichetta}"
+                           Text="Database, backup giornalieri (si tengono gli ultimi 10), log e serie non salvate." />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Crea un backup adesso" Command="{Binding CreaBackupCommand}" />
+                    <Button Content="Apri la cartella dei backup" Command="{Binding ApriCartellaBackupCommand}" />
+                    <Button Content="Apri la cartella dei dati" Command="{Binding ApriCartellaDatiCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>
