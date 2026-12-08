@@ -225,6 +225,14 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     }
 
     [RelayCommand]
+    private void Confronta()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        var finestra = new Views.ConfrontoWindow(new ConfrontoViewModel(_servizi, s.Dati)) { Owner = Application.Current.MainWindow };
+        finestra.ShowDialog();
+    }
+
+    [RelayCommand]
     private void Importa()
     {
         var dialogo = new OpenFileDialog
