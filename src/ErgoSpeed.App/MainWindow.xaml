@@ -12,6 +12,9 @@
         <DataTemplate DataType="{x:Type vm:AtletiViewModel}">
             <v:AtletiView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StoricoViewModel}">
+            <v:StoricoView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:LiveViewModel}">
             <v:LiveView />
         </DataTemplate>
