@@ -1,0 +1,136 @@
+<UserControl x:Class="ErgoSpeed.App.Views.AtletiView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="18,6" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Etichetta" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TestoSecondario}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <Style x:Key="Titolo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,22,0,6" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Column="0" Margin="0,0,24,0">
+            <TextBlock DockPanel.Dock="Top" Text="Atleti" FontSize="32" FontWeight="SemiBold" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etichetta}" Text="Cerca per nome, cognome o squadra" />
+            <TextBox DockPanel.Dock="Top" Text="{Binding Ricerca, UpdateSourceTrigger=PropertyChanged}" />
+            <ComboBox DockPanel.Dock="Top" Margin="0,8,0,8" MinHeight="44" FontSize="17"
+                      ItemsSource="{Binding Squadre}" SelectedItem="{Binding SquadraFiltro}" />
+            <Button DockPanel.Dock="Bottom" Content="Nuovo atleta" Margin="0,8,0,0" Command="{Binding NuovoCommand}" />
+            <ListBox ItemsSource="{Binding Atleti}" SelectedItem="{Binding AtletaSelezionato}" FontSize="18">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="4,6">
+                            <TextBlock Text="{Binding NomeCompleto}" />
+                            <TextBlock Text="{Binding Squadra}" FontSize="13" Foreground="{StaticResource TestoSecondario}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding SchedaVisibile, Converter={StaticResource Visibile}}">
+            <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding TitoloScheda}" FontSize="28" FontWeight="SemiBold" />
+
+                <WrapPanel>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Nome" />
+                        <TextBox Width="200" Text="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Cognome" />
+                        <TextBox Width="220" Text="{Binding Cognome, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Squadra" />
+                        <TextBox Width="200" Text="{Binding Squadra, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Etichetta}" Text="Data di nascita (facoltativa)" />
+                        <DatePicker Width="200" MinHeight="44" FontSize="17" SelectedDate="{Binding DataNascita}" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Etichetta}" Text="Note" />
+                <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" TextWrapping="Wrap"
+                         AcceptsReturn="True" VerticalContentAlignment="Top" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Salva" MinWidth="160" Background="{StaticResource Accento}"
+                            Foreground="{StaticResource TestoSuColore}" Command="{Binding SalvaCommand}" />
+                    <Button Content="Elimina atleta" Command="{Binding EliminaCommand}"
+                            Visibility="{Binding AtletaEsistente, Converter={StaticResource Visibile}}" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding AtletaEsistente, Converter={StaticResource Visibile}}">
+                    <TextBlock Style="{StaticResource Titolo}" Text="Massa corporea" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="120" Text="{Binding NuovaMassaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Content="Registra (kg)" Margin="8,0,0,0" Command="{Binding AggiungiMassaCommand}" />
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding StoricoMassa}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+                              HeadersVisibility="Column" MaxHeight="200" Margin="0,8,0,0" HorizontalAlignment="Left">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
+                            <DataGridTextColumn Header="Massa" Binding="{Binding Kg}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Style="{StaticResource Titolo}" Text="Ultime sessioni" />
+                    <DataGrid ItemsSource="{Binding UltimeSessioni}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+                              HeadersVisibility="Column" MaxHeight="320">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
+                            <DataGridTextColumn Header="Esercizi" Binding="{Binding Esercizi}" />
+                            <DataGridTextColumn Header="Serie" Binding="{Binding Serie}" />
+                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Style="{StaticResource Titolo}" Text="Soglia di perdita personale" />
+                    <TextBlock Style="{StaticResource Etichetta}"
+                               Text="Vale solo per questo atleta e questo esercizio; vuota = soglia dell'esercizio o generale." />
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Width="240" MinHeight="44" FontSize="17" ItemsSource="{Binding Esercizi}"
+                                  SelectedItem="{Binding EsercizioSoglia}" DisplayMemberPath="Nome" />
+                        <TextBox Width="90" Margin="8,0,0,0" Text="{Binding SogliaPersonaleTesto, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="%" FontSize="17" VerticalAlignment="Center" Margin="6,0,12,0" />
+                        <Button Content="Imposta" Command="{Binding SalvaSogliaCommand}" />
+                        <Button Content="Rimuovi" Command="{Binding RimuoviSogliaCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource Titolo}" Text="1RM e profili" />
+                    <TextBlock FontSize="16" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap"
+                               Text="1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo, arrivano con i profili nel prossimo aggiornamento." />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}"
+                   FontSize="16" TextWrapping="Wrap" Margin="0,10,0,0" />
+    </Grid>
+</UserControl>

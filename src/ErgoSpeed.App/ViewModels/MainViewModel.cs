@@ -30,14 +30,10 @@ public sealed partial class MainViewModel : ObservableObject
         Sezioni =
         [
             new Sezione("Allenamento", Live),
-            new Sezione("Atleti", new SegnapostoViewModel("Atleti",
-                "Archivio atleti con scheda, massa corporea e andamento: arriva con il prossimo aggiornamento. " +
-                "Intanto gli atleti si creano dalla schermata Allenamento.")),
+            new Sezione("Atleti", new AtletiViewModel(servizi)),
             new Sezione("Profili", new SegnapostoViewModel("Profili",
                 "Profili carico-velocità e forza-velocità, 1RM stimato e zone: arrivano con il prossimo aggiornamento.")),
-            new Sezione("Storico e report", new SegnapostoViewModel("Storico e report",
-                "Sessioni salvate, confronti, report PDF ed Excel, importazione dei vecchi CSV: arrivano con il " +
-                "prossimo aggiornamento. Le serie di oggi sono già salvate nel database.")),
+            new Sezione("Storico e report", new StoricoViewModel(servizi)),
             new Sezione("Impostazioni", Impostazioni),
         ];
         _sezioneSelezionata = Sezioni[0];
@@ -48,6 +44,11 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<Sezione> Sezioni { get; }
     public LiveViewModel Live { get; }
     public ImpostazioniViewModel Impostazioni { get; }
+
+    partial void OnSezioneSelezionataChanged(Sezione value)
+    {
+        if (value.Contenuto is ISezioneAttivabile sezione) sezione.Attivata();
+    }
 
     private void AggiornaStato(StatoSensore stato)
     {

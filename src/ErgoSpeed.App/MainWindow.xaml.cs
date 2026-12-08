@@ -51,7 +51,7 @@ public partial class MainWindow : Window
     /// <summary>Una serie in corso viene fermata e salvata prima di chiudere.</summary>
     private async void AllaChiusura(object? sender, CancelEventArgs e)
     {
-        if (_chiusuraPronta || !_vm.Live.SerieInCorso) return;
+        if (_chiusuraPronta || !_vm.Live.DaConcludere) return;
         e.Cancel = true;
         await _vm.Live.FermaSeInCorsoAsync();
         _chiusuraPronta = true;

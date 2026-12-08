@@ -9,6 +9,9 @@
         <DataTemplate DataType="{x:Type vm:ImpostazioniViewModel}">
             <v:ImpostazioniView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AtletiViewModel}">
+            <v:AtletiView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:LiveViewModel}">
             <v:LiveView />
         </DataTemplate>

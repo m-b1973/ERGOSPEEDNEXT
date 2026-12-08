@@ -10,6 +10,7 @@ using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Analysis.Segnale;
 using ErgoSpeed.Data;
 using ErgoSpeed.Live;
+using Microsoft.Data.Sqlite;
 
 namespace ErgoSpeed.App.ViewModels;
 
@@ -32,7 +33,7 @@ public sealed class RigaRipetizione(RipetizioneDalVivo r, MetricaPrincipale metr
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
 }
 
-public sealed partial class LiveViewModel : ObservableObject
+public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 {
     public const double SecondiTraccia = 6;
 
@@ -69,7 +70,7 @@ public sealed partial class LiveViewModel : ObservableObject
         _servizi = servizi;
         _coloreGrande = Colori.Accento;
         _coloreMessaggio = Colori.TestoSecondario;
-        Esercizi = servizi.Archivio.Esercizi();
+        foreach (var e in servizi.Archivio.Esercizi()) Esercizi.Add(e);
         foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
         _esercizioSelezionato = Esercizi.FirstOrDefault();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
@@ -78,7 +79,7 @@ public sealed partial class LiveViewModel : ObservableObject
     }
 
     public ObservableCollection<Atleta> Atleti { get; } = [];
-    public IReadOnlyList<Esercizio> Esercizi { get; }
+    public ObservableCollection<Esercizio> Esercizi { get; } = [];
     public ObservableCollection<RigaRipetizione> Righe { get; } = [];
 
     public string TestoAvviaFerma => SerieInCorso ? "FERMA SERIE" : "AVVIA SERIE";
@@ -92,17 +93,44 @@ public sealed partial class LiveViewModel : ObservableObject
     public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
 
     /// <summary>Alla chiusura: ferma e salva la serie; se il salvataggio non riesce lo dice prima di uscire.</summary>
+    /// <summary>Serie in corso o salvataggi di serie interrotte non ancora conclusi: alla chiusura si aspetta.</summary>
+    public bool DaConcludere => SerieInCorso || _sessione?.AttendiSalvataggiAsync().IsCompleted == false;
+
     public async Task FermaSeInCorsoAsync()
     {
-        if (!SerieInCorso) return;
         _ultimoErrore = null;
-        await FermaAsync();
+        if (SerieInCorso) await FermaAsync();
+        if (_sessione is not null) await _sessione.AttendiSalvataggiAsync();
         if (_ultimoErrore is { } e)
         {
             MessageBox.Show(e.PercorsoEmergenza is { } percorso
                     ? $"La serie in corso non è stata salvata nel database ({e.Messaggio}).\n\nI campioni sono in:\n{percorso}"
                     : $"La serie in corso non è stata salvata ({e.Messaggio}): i dati sono andati persi.",
                 "ErgoSpeed Next", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>All'apertura della sezione: atleti ed esercizi possono essere cambiati nelle altre schermate.</summary>
+    public void Attivata()
+    {
+        if (SerieInCorso) return;
+        try
+        {
+            long? atleta = AtletaSelezionato?.Id, esercizio = EsercizioSelezionato?.Id;
+            string massa = MassaCorporeaTesto;
+            Atleti.Clear();
+            foreach (var a in _servizi.Archivio.Atleti()) Atleti.Add(a);
+            Esercizi.Clear();
+            foreach (var e in _servizi.Archivio.Esercizi()) Esercizi.Add(e);
+            AtletaSelezionato = Atleti.FirstOrDefault(a => a.Id == atleta);
+            EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.FirstOrDefault();
+            if (AtletaSelezionato is not null) MassaCorporeaTesto = massa;
+            // atleta modificato o eliminato: la prossima serie apre una sessione nuova con i dati aggiornati
+            if (_sessione is not null && _sessione.Atleta != AtletaSelezionato) _sessione = null;
+        }
+        catch (SqliteException e)
+        {
+            MostraMessaggio($"Archivio non disponibile: {e.Message}", errore: true);
         }
     }
 
@@ -125,7 +153,7 @@ public sealed partial class LiveViewModel : ObservableObject
             NuovoNome = NuovoCognome = "";
             MostraMessaggio($"Atleta {atleta.NomeCompleto} creato.", errore: false);
         }
-        catch (ArgumentException e)
+        catch (Exception e) when (e is ArgumentException or SqliteException)
         {
             MostraMessaggio(e.Message, errore: true);
         }
@@ -213,7 +241,7 @@ public sealed partial class LiveViewModel : ObservableObject
             _tick = 0;
             _timer.Start();
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or SqliteException)
         {
             MostraMessaggio(e.Message, errore: true);
         }
@@ -227,11 +255,15 @@ public sealed partial class LiveViewModel : ObservableObject
         {
             await _sessione.FermaSerieAsync();
         }
-        catch (InvalidOperationException e)
+        catch (Exception e) when (e is InvalidOperationException or SqliteException)
         {
             MostraMessaggio(e.Message, errore: true);
         }
-        SerieInCorso = false;
+        finally
+        {
+            // qualunque cosa succeda la schermata torna pronta per la serie successiva
+            SerieInCorso = false;
+        }
     }
 
     private void AlTick(object? sender, EventArgs e)

@@ -10,4 +10,5 @@
     <SolidColorBrush x:Key="Giallo" Color="#F2C94C" />
     <SolidColorBrush x:Key="Rosso" Color="#EB5757" />
     <SolidColorBrush x:Key="TestoSuColore" Color="#101214" />
+    <BooleanToVisibilityConverter x:Key="Visibile" />
 </ResourceDictionary>
