@@ -139,6 +139,14 @@ Solo per la fase concentrica:
 | Forza media propulsiva | N (vedi §11). |
 | Potenza media e di picco | W, calcolate come forza × velocità istante per istante sulla fase propulsiva. |
 
+**Fase eccentrica (aggiunta dell'8 dicembre 2026).** Le misure della fase eccentrica si mostrano al pari di quelle concentriche:
+- nell'allenamento dal vivo, sotto il numero grande, la discesa dell'ultima ripetizione (durata e velocità media);
+- nelle tabelle delle ripetizioni (dal vivo e nello storico): durata, velocità media, velocità di picco e rapporto tra durata eccentrica e concentrica;
+- nel grafico a barre dello storico, accanto alla metrica concentrica;
+- nei report e nelle esportazioni (§14).
+
+Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che inizia con la concentrica, o una serie importata da un riepilogo) mostra "–".
+
 **Metrica principale.** È quella mostrata in grande e usata per la perdita di velocità e per i profili. Si sceglie nelle impostazioni tra MPV e velocità media concentrica. La predefinita è MPV.
 
 **Unità.** Le velocità si mostrano sempre in m/s con 2 decimali; le ampiezze in mm.
@@ -188,6 +196,10 @@ Solo per la fase concentrica:
 - **Calcolo comune.** Gli stessi dati di una sessione di profilo producono sia il profilo carico-velocità sia quello forza-velocità.
 - **Confronti.** Lo stesso atleta su esercizi diversi (F0, V0 e Pmax in N/kg affiancati) e nel tempo (profili sovrapposti con data).
 - **Panca e altri esercizi con quota zero.** La forza dipende solo dal carico esterno. È corretto, ma va scritto nel report.
+- **Curve della potenza (aggiunta dell'8 dicembre 2026).** Dal profilo forza-velocità si ricavano due curve, mostrate nella schermata Profili e nel report per atleta:
+  - **potenza-velocità:** `P(v) = F0·v − (F0/V0)·v²`, da 0 a V0, con il massimo Pmax a V0/2;
+  - **carico-potenza:** per ogni carico la velocità prevista dalla retta carico-velocità dei punti del profilo e la forza prevista a quella velocità, `P = F(v)·v`; il massimo cade al carico ottimale;
+  - in entrambe, i punti misurati come forza media propulsiva × MPV della ripetizione usata per quel carico.
 
 ## 12. Dati
 
@@ -228,6 +240,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
    - Quando la serie finisce viene salvata da sola. Per la serie successiva basta cambiare il carico; esercizio e atleta restano.
 3. **Profili.** Si scelgono atleta ed esercizio. Mostra il grafico carico-velocità (retta, punti, MVT, 1RM, R², tabella delle zone) e quello forza-velocità (retta, F0, V0, Pmax, R²). Permette il confronto tra esercizi e nel tempo, e di creare un profilo da una sessione esistente.
 4. **Storico e report.** Sessioni filtrabili per atleta, esercizio e periodo. Si apre il dettaglio di una sessione (serie, ripetizioni, tracce) e si possono confrontare due sessioni. Pulsanti di esportazione e di importazione dei vecchi CSV.
+   - **Confronto tra due sessioni:** stesso atleta, un esercizio alla volta. Per ogni carico presente in almeno una delle due: la ripetizione migliore della metrica principale in ciascuna sessione, la differenza (m/s e %) e la velocità media eccentrica. Un grafico mostra la velocità migliore per carico delle due sessioni.
 5. **Impostazioni.**
    - Sensore: stato, prova, simulatore.
    - Rilevamento delle ripetizioni: soglie del §7.
@@ -237,10 +250,10 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 
 ## 14. Report, esportazione, importazione
 
-- **Report PDF per sessione.** Intestazione con atleta, data, massa corporea ed esercizi; per ogni serie la tabella delle ripetizioni e il grafico a barre; riassunto delle perdite di velocità.
-- **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici, andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
-- **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni e uno di profili.
-- **CSV.** Ripetizioni di una sessione, con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
+- **Report PDF per sessione.** Intestazione con atleta, data, massa corporea ed esercizi; per ogni serie la tabella delle ripetizioni (con le colonne eccentriche) e il grafico a barre; riassunto delle perdite di velocità.
+- **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici (comprese le curve carico-potenza e potenza-velocità), andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
+- **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni (colonne concentriche ed eccentriche) e uno di profili.
+- **CSV.** Ripetizioni di una sessione (con le colonne eccentriche), con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
 - **Importazione dei vecchi CSV di ErgoSpeed.**
   - Il file grezzo (intestazione `Ergo01;`, colonne Tempo, Posizione, Velocità, dt, codifica Windows-1252) diventa una serie: l'utente sceglie atleta, esercizio e carico, e la serie viene rianalizzata con il nuovo algoritmo.
   - Il file di riepilogo (intestazione `Nome;Esercizio;Carico;N°Rip;...`) si importa solo come storico, con le misure del vecchio programma marcate "importato" e non ricalcolate.
@@ -276,8 +289,9 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 3. Schermata dal vivo con salvataggio delle serie.
 4. Archivio atleti e storico, importazione dei vecchi CSV.
 5. Profili carico-velocità e forza-velocità, perdita di velocità rispetto al profilo, zone.
-6. Report ed esportazioni.
-7. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.
+6. Fase eccentrica, curve della potenza, confronto tra due sessioni.
+7. Report ed esportazioni.
+8. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.
 
 ## 17. Fuori da questa versione
 
