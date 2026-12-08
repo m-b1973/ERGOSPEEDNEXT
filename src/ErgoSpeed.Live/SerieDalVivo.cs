@@ -184,24 +184,8 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
         }
     }
 
-    private IReadOnlyList<RipetizioneDalVivo> Valuta(IReadOnlyList<Ripetizione> misure)
-    {
-        var valori = new List<double>();
-        var risultato = new List<RipetizioneDalVivo>(misure.Count);
-        foreach (var m in misure)
-        {
-            if (_escluse.Contains(m.Numero))
-            {
-                risultato.Add(new RipetizioneDalVivo(m, true, null));
-                continue;
-            }
-            valori.Add(m.Valore(impostazioni.Metrica));
-            var perdita = PerditaVelocita.Valuta(valori, impostazioni.Profilo, impostazioni.CaricoKg, impostazioni.Metrica,
-                impostazioni.Perdita, impostazioni.ZonaObiettivo);
-            risultato.Add(new RipetizioneDalVivo(m, false, perdita));
-        }
-        return risultato;
-    }
+    private IReadOnlyList<RipetizioneDalVivo> Valuta(IReadOnlyList<Ripetizione> misure) =>
+        ValutazionePerdita.Valuta(misure, _escluse, impostazioni);
 
     private void Stacca()
     {

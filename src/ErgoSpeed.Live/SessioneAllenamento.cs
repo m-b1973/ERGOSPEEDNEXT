@@ -60,12 +60,7 @@ public sealed class SessioneAllenamento
             throw new ArgumentException("Carico non valido: inserire un valore tra 0 e 1000 kg.");
 
         double soglia = _archivio.SogliaPerdita(Atleta.Id, esercizio, preferenze.SogliaPerdita);
-        var parametri = new ParametriRilevamento
-        {
-            AmpiezzaMinimaMm = esercizio.AmpiezzaMinimaMm,
-            ConcentricaVersoAlto = esercizio.ConcentricaVersoAlto,
-            IniziaConEccentrica = esercizio.IniziaConEccentrica,
-        };
+        var parametri = ParametriEsercizio.Da(esercizio, _archivio.LeggiRilevamento());
         var impostazioni = new ImpostazioniSerie(parametri, caricoKg,
             caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica, new ImpostazioniPerdita(soglia));
 

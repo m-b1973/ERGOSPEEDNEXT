@@ -186,4 +186,16 @@ public sealed class SessioneAllenamentoTest : IDisposable
         Assert.Contains("100kg", nome);
         Assert.Contains(log.Righe, r => r.Contains("Salvataggio della serie non riuscito") && r.Contains(errore.PercorsoEmergenza));
     }
+
+    [Fact]
+    public async Task SoglieDiRilevamento_PreseDalleImpostazioni()
+    {
+        _db.Archivio.SalvaRilevamento(new ImpostazioniRilevamento(0.3, 0.07, 0.2));
+        var sessione = Crea();
+
+        var serie = await sessione.AvviaSerieAsync(_db.Esercizio("Stacco da terra"), 100, new Preferenze());
+
+        var p = serie.Impostazioni.Parametri;
+        Assert.Equal((0.3, 0.07, 0.2, false), (p.DurataMinimaS, p.SogliaVelocitaMs, p.FermoFineFaseS, p.IniziaConEccentrica));
+    }
 }
