@@ -197,4 +197,30 @@ public class SerieDalVivoTest
         Assert.False(serie.InCorso);
         Assert.Equal(0, sensore.Iscritti);
     }
+
+    [Fact]
+    public async Task RitardoDalVivo_RipetizioneVisibileEntro150msDallaFineDellaSalita()
+    {
+        // §3: valore mostrato entro 200 ms dalla fine della ripetizione; aggiornamento ogni 50 ms come nell'interfaccia
+        var sensore = new SensoreFinto();
+        double adesso = 0;
+        var serie = new SerieDalVivo(sensore, Impostazioni, () => adesso);
+        await serie.AvviaAsync();
+        var campioni = Traiettoria.Squat(3).Campioni();
+        var ritardi = new List<double>();
+        double inviatoFinoA = double.NegativeInfinity;
+        for (int passo = 1; passo <= 150; passo++)
+        {
+            double t = passo * 0.05;
+            inviatoFinoA = sensore.EmettiFinoA(campioni, t, inviatoFinoA);
+            adesso = t;
+            serie.Aggiorna();
+            int viste = serie.Ripetizioni.Count;
+            // la salita della ripetizione k (da 0) finisce a 2,2 + 2,2k secondi
+            while (ritardi.Count < viste) ritardi.Add(t - (2.2 + 2.2 * ritardi.Count));
+        }
+
+        Assert.Equal(3, ritardi.Count);
+        Assert.All(ritardi, r => Assert.InRange(r, 0, 0.15));
+    }
 }

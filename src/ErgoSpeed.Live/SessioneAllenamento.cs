@@ -31,10 +31,14 @@ public sealed class SessioneAllenamento
 
     public SessioneAllenamento(Archivio archivio, ISensore sensore, Atleta atleta, double massaCorporeaKg,
         string? cartellaEmergenza = null, Func<DateTime>? adesso = null, Func<double>? orologioSerie = null,
-        ILogDiagnostica? log = null)
+        ILogDiagnostica? log = null, TipoSessione tipo = TipoSessione.Allenamento,
+        (double MinPercento, double MaxPercento)? zonaObiettivo = null)
     {
         _log = log ?? LogNullo.Istanza;
         Archivio.ValidaMassa(massaCorporeaKg);
+        if (zonaObiettivo is { } z) Archivio.ValidaZona(z.MinPercento, z.MaxPercento);
+        Tipo = tipo;
+        ZonaObiettivoPercento = zonaObiettivo;
         _archivio = archivio;
         _sensore = sensore;
         Atleta = atleta;
@@ -46,6 +50,15 @@ public sealed class SessioneAllenamento
 
     public Atleta Atleta { get; }
     public double MassaCorporeaKg { get; }
+
+    public TipoSessione Tipo { get; }
+
+    /// <summary>Zona obiettivo in % 1RM; diventa un intervallo di velocità solo con un profilo utilizzabile.</summary>
+    public (double MinPercento, double MaxPercento)? ZonaObiettivoPercento { get; }
+
+    /// <summary>Profilo passato alla serie corrente (null: nessun profilo o sessione di profilo).</summary>
+    public ProfiloSalvato? ProfiloSerieCorrente { get; private set; }
+
     private long? _sessioneId;
     private int _serieSalvate;
     private Task _salvataggi = Task.CompletedTask;
@@ -78,18 +91,27 @@ public sealed class SessioneAllenamento
 
         double soglia = _archivio.SogliaPerdita(Atleta.Id, esercizio, preferenze.SogliaPerdita);
         var parametri = ParametriEsercizio.Da(esercizio, _archivio.LeggiRilevamento());
+        // in una sessione di profilo si cercano carichi nuovi: il riferimento è la serie, non il profilo precedente
+        var profilo = Tipo == TipoSessione.Profilo ? null : _archivio.UltimoProfilo(Atleta.Id, esercizio.Id);
+        (double MinMs, double MaxMs)? zona = null;
+        if (ZonaObiettivoPercento is { } z && profilo?.CaricoVelocita is { } cv && cv.Metrica == preferenze.Metrica
+            && cv.R2 >= preferenze.R2Minimo)
+            zona = cv.IntervalloVelocita(z.MinPercento, z.MaxPercento);
         var impostazioni = new ImpostazioniSerie(parametri, caricoKg,
-            caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica, new ImpostazioniPerdita(soglia));
+            caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica,
+            new ImpostazioniPerdita(soglia, R2Minimo: preferenze.R2Minimo), profilo?.CaricoVelocita, zona);
+        long? profiloId = profilo?.Id;
 
         var serie = new SerieDalVivo(_sensore, impostazioni, _orologioSerie);
         // dal thread del sensore, che tiene il suo lock: il salvataggio (anche 3 s con il database bloccato) va altrove
         serie.Interrotta += (_, esito) =>
         {
-            lock (_lock) _salvataggi = _salvataggi.ContinueWith(_ => Salva(serie, esercizio, esito), TaskScheduler.Default);
+            lock (_lock) _salvataggi = _salvataggi.ContinueWith(_ => Salva(serie, esercizio, esito, profiloId), TaskScheduler.Default);
         };
         await serie.AvviaAsync();
         SerieCorrente = serie;
         _esercizioCorrente = esercizio;
+        ProfiloSerieCorrente = profilo;
         return serie;
     }
 
@@ -98,10 +120,10 @@ public sealed class SessioneAllenamento
     {
         var serie = SerieCorrente ?? throw new InvalidOperationException("Nessuna serie in corso.");
         var esito = await serie.FermaAsync();
-        return Salva(serie, _esercizioCorrente!, esito);
+        return Salva(serie, _esercizioCorrente!, esito, ProfiloSerieCorrente?.Id);
     }
 
-    private SerieRegistrata? Salva(SerieDalVivo serie, Esercizio esercizio, EsitoSerie esito)
+    private SerieRegistrata? Salva(SerieDalVivo serie, Esercizio esercizio, EsitoSerie esito, long? profiloId)
     {
         SerieRegistrata registrata;
         lock (_lock)
@@ -115,12 +137,14 @@ public sealed class SessioneAllenamento
                     _sessioneId = null;
                     _serieSalvate = 0;
                 }
-                _sessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg);
+                _sessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg, Tipo, null,
+                    ZonaObiettivoPercento?.MinPercento, ZonaObiettivoPercento?.MaxPercento);
                 var imp = serie.Impostazioni;
                 string riferimento = esito.Ripetizioni.Any(r => r.Perdita?.Tipo == TipoRiferimento.Profilo) ? "profilo" : "serie";
                 long id = _archivio.SalvaSerie(new SerieDaSalvare(_sessioneId.Value, esercizio.Id, imp.CaricoKg, esito.Stato,
                     riferimento, imp.Perdita.Soglia, imp.Metrica, esito.Campioni,
-                    esito.Ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList()));
+                    esito.Ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList(),
+                    ProfiloId: riferimento == "profilo" ? profiloId : null));
                 _serieSalvate++;
                 registrata = new SerieRegistrata(id, _serieSalvate, esito.Stato, esito);
             }

@@ -13,6 +13,10 @@ public sealed record ProfiloCaricoVelocita(MetricaPrincipale Metrica, double A, 
 
     public bool Contiene(double caricoKg) => caricoKg >= CaricoMinKg && caricoKg <= CaricoMaxKg;
 
+    /// <summary>Velocità della zona tra minPercento e maxPercento dell'1RM (§10): al carico più alto la velocità più bassa.</summary>
+    public (double MinMs, double MaxMs) IntervalloVelocita(double minPercento, double maxPercento) =>
+        (VelocitaPrevista(UnoRmKg * maxPercento / 100), VelocitaPrevista(UnoRmKg * minPercento / 100));
+
     /// <summary>Dal 40% al 100% dell'1RM a passi del 5%.</summary>
     public IReadOnlyList<ZonaPercentuale> TabellaZone() =>
         Enumerable.Range(0, 13)

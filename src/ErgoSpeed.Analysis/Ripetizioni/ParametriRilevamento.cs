@@ -10,9 +10,10 @@ public sealed record ParametriRilevamento
     public double FermoFineFaseS { get; init; } = 0.10;
     /// <summary>
     /// Dal vivo: tempo senza nuovi campioni dopo il quale il filo si considera fermo. Il sensore consegna i campioni
-    /// a gruppi di 8 (8 mm): a 0,05 m/s un gruppo arriva ogni 160 ms, quindi l'attesa deve superare quel valore.
+    /// a gruppi di 8 (8 mm): a 0,05 m/s (soglia di movimento) un gruppo arriva ogni 160 ms. Con 0,16 s un filo che si
+    /// muove sopra la soglia non sembra mai fermo, e la ripetizione compare entro 150 ms dalla fine (§3: 200 ms).
     /// </summary>
-    public double AttesaCampioneFermoS { get; init; } = 0.20;
+    public double AttesaCampioneFermoS { get; init; } = 0.16;
     /// <summary>true: la fase concentrica corrisponde a un aumento della posizione (filo che esce).</summary>
     public bool ConcentricaVersoAlto { get; init; } = true;
     /// <summary>true: ogni ripetizione abbina la concentrica all'eccentrica che la precede (es. squat).</summary>

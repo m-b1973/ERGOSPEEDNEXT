@@ -123,4 +123,16 @@ public class CalcoloProfiliTest
     {
         Assert.Throws<ArgumentException>(() => Regressione.Lineare([1, 1, 1], [1, 2, 3]));
     }
+
+    [Fact]
+    public void IntervalloVelocita_DallaPercentualePiuAltaAllaPiuBassa()
+    {
+        // v = 1,5 − 0,01·carico; MVT 0,30 → 1RM 120 kg; 70–80% = 84–96 kg → 0,54–0,66 m/s
+        var profilo = new ProfiloCaricoVelocita(MetricaPrincipale.Mpv, 1.5, -0.01, 1, 0.30, 120, 60, 100, []);
+
+        var (min, max) = profilo.IntervalloVelocita(70, 80);
+
+        Assert.Equal(0.54, min, 9);
+        Assert.Equal(0.66, max, 9);
+    }
 }

@@ -1,4 +1,5 @@
 using ErgoSpeed.Analysis.Formati;
+using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 using ErgoSpeed.Live;
 using ErgoSpeed.Tests.Supporto;
@@ -244,5 +245,100 @@ public sealed class SessioneAllenamentoTest : IDisposable
         var rimasta = Assert.Single(_db.Archivio.Sessioni(new FiltroSessioni()));
         Assert.Equal(sessione.SessioneId, rimasta.Id);
         Assert.Equal(110, _db.Archivio.LeggiSerie(seconda.SerieId).CaricoKg);
+    }
+
+    /// <summary>Profilo dello squat di _atleta: v = 1,5 − 0,008·carico su 60–140 kg, R² 1, 1RM 150 kg.</summary>
+    private ProfiloSalvato ProfiloSquat(MetricaPrincipale metrica = MetricaPrincipale.Mpv)
+    {
+        var cv = ErgoSpeed.Analysis.Profili.CalcoloProfili.CaricoVelocita(
+            new[] { 60.0, 100, 140 }.Select(c => new ErgoSpeed.Analysis.Profili.PuntoCaricoVelocita(c, 1.5 - 0.008 * c)),
+            0.30, metrica);
+        _db.Archivio.SalvaProfilo(_atleta.Id, _db.Esercizio("Squat").Id, new DateTime(2026, 11, 12), null, cv, null);
+        return _db.Archivio.UltimoProfilo(_atleta.Id, _db.Esercizio("Squat").Id)!;
+    }
+
+    [Fact]
+    public async Task ConProfiloValido_RiferimentoDalProfiloESalvatoNellaSerie()
+    {
+        var profilo = ProfiloSquat();
+        var sessione = Crea();
+
+        var serie = await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        var registrata = await sessione.FermaSerieAsync();
+
+        Assert.Equal(profilo.Id, sessione.ProfiloSerieCorrente!.Id);
+        Assert.NotNull(serie.Impostazioni.Profilo);
+        var salvata = _db.Archivio.LeggiSerie(registrata!.SerieId);
+        Assert.Equal(("profilo", (long?)profilo.Id), (salvata.Riferimento, salvata.ProfiloId));
+    }
+
+    [Fact]
+    public async Task CaricoFuoriDalProfilo_RiferimentoSerieENessunProfiloId()
+    {
+        ProfiloSquat();
+        var sessione = Crea();
+
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 180, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        var registrata = await sessione.FermaSerieAsync();
+
+        var salvata = _db.Archivio.LeggiSerie(registrata!.SerieId);
+        Assert.Equal(("serie", (long?)null), (salvata.Riferimento, salvata.ProfiloId));
+    }
+
+    [Fact]
+    public async Task SessioneDiProfilo_NessunProfiloComeRiferimentoETipoSalvato()
+    {
+        ProfiloSquat();
+        var sessione = new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80, _emergenza,
+            () => new DateTime(2026, 12, 7, 18, 0, 0), () => 100, tipo: TipoSessione.Profilo);
+
+        var serie = await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        await sessione.FermaSerieAsync();
+
+        Assert.Null(serie.Impostazioni.Profilo);
+        Assert.Null(sessione.ProfiloSerieCorrente);
+        Assert.Equal(TipoSessione.Profilo, _db.Archivio.LeggiSessione(sessione.SessioneId!.Value).Tipo);
+    }
+
+    [Fact]
+    public async Task ZonaObiettivo_TrasformataInVelocitaDalProfiloESalvataNellaSessione()
+    {
+        var profilo = ProfiloSquat();
+        var sessione = new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80, _emergenza,
+            () => new DateTime(2026, 12, 7, 18, 0, 0), () => 100, zonaObiettivo: (70, 80));
+
+        var serie = await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        await sessione.FermaSerieAsync();
+
+        Assert.Equal(profilo.CaricoVelocita.IntervalloVelocita(70, 80), serie.Impostazioni.ZonaObiettivo);
+        var letta = _db.Archivio.LeggiSessione(sessione.SessioneId!.Value);
+        Assert.Equal((70.0, 80.0), (letta.ZonaMinPercento!.Value, letta.ZonaMaxPercento!.Value));
+    }
+
+    [Fact]
+    public async Task ZonaSenzaProfiloUtilizzabile_NessunaZona_R2MinimoDallePreferenze()
+    {
+        ProfiloSquat(MetricaPrincipale.VelocitaMedia);
+        var sessione = new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80, _emergenza,
+            () => new DateTime(2026, 12, 7, 18, 0, 0), () => 100, zonaObiettivo: (70, 80));
+
+        var serie = await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze(R2Minimo: 0.97));
+
+        Assert.Null(serie.Impostazioni.ZonaObiettivo);
+        Assert.Equal(0.97, serie.Impostazioni.Perdita.R2Minimo);
+    }
+
+    [Theory]
+    [InlineData(80, 70)]
+    [InlineData(30, 70)]
+    [InlineData(70, 110)]
+    public void ZonaNonValida_RifiutataSubito(double min, double max)
+    {
+        Assert.Throws<ArgumentException>(() => new SessioneAllenamento(_db.Archivio, _sensore, _atleta, 80,
+            zonaObiettivo: (min, max)));
     }
 }
