@@ -113,6 +113,8 @@
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                         <Setter Property="Foreground" Value="{Binding Colore}" />
+                        <!-- lo stile di base è quello classico, con lo sfondo bianco: qui resta quello scuro della tabella -->
+                        <Setter Property="Background" Value="Transparent" />
                     </Style>
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>

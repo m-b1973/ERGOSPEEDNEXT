@@ -41,9 +41,9 @@
             <ComboBox Width="240" ItemsSource="{Binding FiltriAtleta}" SelectedItem="{Binding AtletaFiltro}" DisplayMemberPath="Nome" />
             <ComboBox Width="220" ItemsSource="{Binding FiltriEsercizio}" SelectedItem="{Binding EsercizioFiltro}" DisplayMemberPath="Nome" />
             <TextBlock Text="dal" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <DatePicker Width="160" MinHeight="44" FontSize="16" SelectedDate="{Binding Da}" />
+            <DatePicker Width="230" MinHeight="44" FontSize="16" SelectedDate="{Binding Da}" />
             <TextBlock Text="al" FontSize="16" VerticalAlignment="Center" Margin="12,0,6,0" />
-            <DatePicker Width="160" MinHeight="44" FontSize="16" SelectedDate="{Binding A}" Margin="0,0,12,0" />
+            <DatePicker Width="230" MinHeight="44" FontSize="16" SelectedDate="{Binding A}" Margin="0,0,12,0" />
             <Button Content="Azzera filtri" Command="{Binding AzzeraFiltriCommand}" />
             <TextBlock Text="{Binding RiepilogoElenco}" FontSize="14" VerticalAlignment="Center"
                        Foreground="{StaticResource TestoSecondario}" />
@@ -89,6 +89,8 @@
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="Foreground" Value="{Binding Colore}" />
+                            <!-- lo stile di base è quello classico, con lo sfondo bianco: qui resta quello scuro della tabella -->
+                            <Setter Property="Background" Value="Transparent" />
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>

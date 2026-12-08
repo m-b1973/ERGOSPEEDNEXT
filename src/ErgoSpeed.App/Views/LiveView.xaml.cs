@@ -78,6 +78,7 @@ public partial class LiveView : UserControl
             }
             double massimo = Math.Max(dati.Valori.Where(double.IsFinite).DefaultIfEmpty(0).Max(), dati.LineaSoglia ?? 0);
             plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, 0, massimo * 1.15 + 0.05);
+            plot.Axes.Bottom.TickGenerator = TacchePerRipetizione(dati.Valori.Count);
         }
         GraficoBarre.Refresh();
     }
@@ -103,5 +104,13 @@ public partial class LiveView : UserControl
             plot.Axes.AutoScale();
         }
         GraficoTraccia.Refresh();
+    }
+
+    /// <summary>Una tacca per ripetizione (1, 2, 3…), senza valori intermedi come 0,4 o 1,2.</summary>
+    internal static ScottPlot.TickGenerators.NumericManual TacchePerRipetizione(int quante)
+    {
+        var tacche = new ScottPlot.TickGenerators.NumericManual();
+        for (int i = 1; i <= quante; i++) tacche.AddMajor(i, i.ToString(System.Globalization.CultureInfo.CurrentCulture));
+        return tacche;
     }
 }

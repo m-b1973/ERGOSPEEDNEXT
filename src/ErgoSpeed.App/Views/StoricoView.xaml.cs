@@ -57,6 +57,7 @@ public partial class StoricoView : UserControl
             }
             double massimo = valori.Where(double.IsFinite).DefaultIfEmpty(0).Max();
             barre.Axes.SetLimits(0.4, valori.Length + 0.6, 0, massimo * 1.15 + 0.05);
+            barre.Axes.Bottom.TickGenerator = LiveView.TacchePerRipetizione(valori.Length);
         }
         if (serie is { Campioni.Count: > 1 })
         {
