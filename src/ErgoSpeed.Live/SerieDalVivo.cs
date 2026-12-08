@@ -35,6 +35,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     private IReadOnlyList<Ripetizione> _misure = [];
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
     private bool _inCorso;
+    private bool _partita;
     private bool _avviata;
     private EsitoSerie? _esito;
 
@@ -74,6 +75,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             lock (_lock) _inCorso = false;
             throw;
         }
+        lock (_lock) _partita = true;
         _cronometro.Start();
     }
 
@@ -157,7 +159,12 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
 
     private void AlCambioStato(object? mittente, StatoSensore stato)
     {
-        if (stato != StatoSensore.NonCollegato || !InCorso) return;
+        if (stato != StatoSensore.NonCollegato) return;
+        lock (_lock)
+        {
+            // uno scollegamento durante l'avvio lo segnala già AvviaAsync con un errore: niente serie interrotta vuota
+            if (!_inCorso || !_partita) return;
+        }
         var esito = Concludi(StatoSerie.Interrotta, out bool primaVolta);
         if (!primaVolta) return;
         RipetizioniAggiornate?.Invoke(this, esito.Ripetizioni);

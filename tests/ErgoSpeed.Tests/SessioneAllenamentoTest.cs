@@ -95,12 +95,39 @@ public sealed class SessioneAllenamentoTest : IDisposable
         _sensore.EmettiFinoA(Traiettoria.Squat(3).Campioni(), 2.68);
 
         _sensore.Scollega();
+        await sessione.AttendiSalvataggiAsync();
 
         Assert.NotNull(notificata);
         Assert.Equal(StatoSerie.Interrotta, notificata.Stato);
         Assert.Equal(StatoSerie.Interrotta, _db.Archivio.LeggiSerie(notificata.SerieId).Stato);
         Assert.Single(_db.Archivio.LeggiSerie(notificata.SerieId).Ripetizioni);
         Assert.False(sessione.SerieCorrente!.InCorso);
+        Assert.Equal(1, sessione.SerieSalvate);
+    }
+
+    [Fact]
+    public async Task ScollegamentoConDatabaseBloccato_IlSensoreNonAspettaIlSalvataggio()
+    {
+        var sessione = Crea();
+        ErroreSalvataggio? errore = null;
+        sessione.ErroreSalvataggio += (_, e) => errore = e;
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        using var blocco = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_db.Archivio.PercorsoDb};Pooling=False");
+        blocco.Open();
+        using (var cmd = blocco.CreateCommand())
+        {
+            cmd.CommandText = "BEGIN EXCLUSIVE";
+            cmd.ExecuteNonQuery();
+        }
+
+        var cronometro = System.Diagnostics.Stopwatch.StartNew();
+        _sensore.Scollega();
+        cronometro.Stop();
+        await sessione.AttendiSalvataggiAsync();
+
+        Assert.True(cronometro.Elapsed < TimeSpan.FromSeconds(1), $"Scollega ha aspettato {cronometro.Elapsed.TotalSeconds:0.0} s");
+        Assert.NotNull(errore?.PercorsoEmergenza);
     }
 
     [Fact]

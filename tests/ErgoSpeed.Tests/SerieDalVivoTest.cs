@@ -182,4 +182,19 @@ public class SerieDalVivoTest
         Assert.All(traccia, p => Assert.True(p.TempoS >= campioni[^1].TempoS - 1.0));
         Assert.Equal(campioni[^1].TempoS, traccia[^1].TempoS);
     }
+
+    [Fact]
+    public async Task ScollegamentoDuranteLAvvio_SoloLErroreNessunaSerieInterrotta()
+    {
+        var sensore = new SensoreFinto { ScollegaDuranteAvvio = true };
+        var serie = new SerieDalVivo(sensore, Impostazioni, () => _adesso);
+        EsitoSerie? interrotta = null;
+        serie.Interrotta += (_, e) => interrotta = e;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => serie.AvviaAsync());
+
+        Assert.Null(interrotta);
+        Assert.False(serie.InCorso);
+        Assert.Equal(0, sensore.Iscritti);
+    }
 }

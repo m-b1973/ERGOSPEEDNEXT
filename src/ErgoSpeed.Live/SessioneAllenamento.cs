@@ -46,8 +46,25 @@ public sealed class SessioneAllenamento
 
     public Atleta Atleta { get; }
     public double MassaCorporeaKg { get; }
-    public long? SessioneId { get; private set; }
-    public int SerieSalvate { get; private set; }
+    private long? _sessioneId;
+    private int _serieSalvate;
+    private Task _salvataggi = Task.CompletedTask;
+
+    public long? SessioneId
+    {
+        get { lock (_lock) return _sessioneId; }
+    }
+
+    public int SerieSalvate
+    {
+        get { lock (_lock) return _serieSalvate; }
+    }
+
+    /// <summary>Termina quando i salvataggi delle serie interrotte (fatti in background) sono conclusi.</summary>
+    public Task AttendiSalvataggiAsync()
+    {
+        lock (_lock) return _salvataggi;
+    }
     public SerieDalVivo? SerieCorrente { get; private set; }
 
     public event EventHandler<SerieRegistrata>? SerieSalvata;
@@ -65,7 +82,11 @@ public sealed class SessioneAllenamento
             caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica, new ImpostazioniPerdita(soglia));
 
         var serie = new SerieDalVivo(_sensore, impostazioni, _orologioSerie);
-        serie.Interrotta += (_, esito) => Salva(serie, esercizio, esito);
+        // dal thread del sensore, che tiene il suo lock: il salvataggio (anche 3 s con il database bloccato) va altrove
+        serie.Interrotta += (_, esito) =>
+        {
+            lock (_lock) _salvataggi = _salvataggi.ContinueWith(_ => Salva(serie, esercizio, esito), TaskScheduler.Default);
+        };
         await serie.AvviaAsync();
         SerieCorrente = serie;
         _esercizioCorrente = esercizio;
@@ -88,14 +109,14 @@ public sealed class SessioneAllenamento
             if (!_salvate.Add(serie)) return null;
             try
             {
-                SessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg);
+                _sessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg);
                 var imp = serie.Impostazioni;
                 string riferimento = esito.Ripetizioni.Any(r => r.Perdita?.Tipo == TipoRiferimento.Profilo) ? "profilo" : "serie";
-                long id = _archivio.SalvaSerie(new SerieDaSalvare(SessioneId.Value, esercizio.Id, imp.CaricoKg, esito.Stato,
+                long id = _archivio.SalvaSerie(new SerieDaSalvare(_sessioneId.Value, esercizio.Id, imp.CaricoKg, esito.Stato,
                     riferimento, imp.Perdita.Soglia, imp.Metrica, esito.Campioni,
                     esito.Ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList()));
-                SerieSalvate++;
-                registrata = new SerieRegistrata(id, SerieSalvate, esito.Stato, esito);
+                _serieSalvate++;
+                registrata = new SerieRegistrata(id, _serieSalvate, esito.Stato, esito);
             }
             catch (Exception e)
             {

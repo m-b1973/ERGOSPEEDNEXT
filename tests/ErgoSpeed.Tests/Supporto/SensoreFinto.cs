@@ -12,6 +12,9 @@ public sealed class SensoreFinto : ISensore
     public event EventHandler<IReadOnlyList<Campione>>? CampioniRicevuti;
 
     public Exception? ErroreAvvio { get; set; }
+
+    /// <summary>Simula il cavo staccato durante l'avvio: NonCollegato, poi l'errore di AvviaAsync.</summary>
+    public bool ScollegaDuranteAvvio { get; init; }
     public bool Avviato { get; private set; }
     public bool Fermato { get; private set; }
     public int Iscritti => (CampioniRicevuti?.GetInvocationList().Length ?? 0) + (StatoCambiato?.GetInvocationList().Length ?? 0);
@@ -19,6 +22,11 @@ public sealed class SensoreFinto : ISensore
     public Task AvviaAsync(CancellationToken ct = default)
     {
         if (ErroreAvvio is not null) throw ErroreAvvio;
+        if (ScollegaDuranteAvvio)
+        {
+            Cambia(StatoSensore.NonCollegato);
+            throw new InvalidOperationException("Sensore non collegato: scollegato durante l'avvio.");
+        }
         Avviato = true;
         Cambia(StatoSensore.Acquisizione);
         return Task.CompletedTask;
