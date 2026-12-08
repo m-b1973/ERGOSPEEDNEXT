@@ -51,13 +51,22 @@ internal static class Migrazioni
                ('Salto (CMJ)', 1, 1, 1.0, 0.30, 100),
                ('Trazioni alla sbarra', 1, 0, 1.0, 0.20, 100);
         """,
+        """
+        ALTER TABLE Serie ADD COLUMN Origine INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE Serie ADD COLUMN FileOrigine TEXT;
+        CREATE INDEX IX_Sessione_Atleta ON Sessione (AtletaId, DataOra);
+        CREATE INDEX IX_Serie_Sessione ON Serie (SessioneId);
+        CREATE INDEX IX_Serie_FileOrigine ON Serie (FileOrigine COLLATE NOCASE);
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;
 
-    public static void Applica(SqliteConnection connessione)
+    /// <summary>Applica i passi mancanti; finoA (solo per i test) si ferma a quella versione.</summary>
+    public static void Applica(SqliteConnection connessione, int? finoA = null)
     {
-        for (long v = Versione(connessione); v < Passi.Length; v++)
+        int ultima = Math.Min(finoA ?? Passi.Length, Passi.Length);
+        for (long v = Versione(connessione); v < ultima; v++)
         {
             using var transazione = connessione.BeginTransaction();
             using var comando = connessione.CreateCommand();

@@ -40,10 +40,11 @@ public sealed partial class Archivio
         long prossimo = (long)ordine.ExecuteScalar()!;
 
         using var serie = Comando(c, t,
-            "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica) " +
-            "VALUES ($s, $e, $c, $o, $st, $r, $so, $m) RETURNING Id",
+            "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica, " +
+            "Origine, FileOrigine) VALUES ($s, $e, $c, $o, $st, $r, $so, $m, $or, $f) RETURNING Id",
             ("$s", s.SessioneId), ("$e", s.EsercizioId), ("$c", s.CaricoKg), ("$o", prossimo), ("$st", (int)s.Stato),
-            ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica));
+            ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica), ("$or", (int)s.Origine),
+            ("$f", s.FileOrigine));
         long id = (long)serie.ExecuteScalar()!;
 
         using var campioni = Comando(c, t,
@@ -81,13 +82,16 @@ public sealed partial class Archivio
         using var c = Apri();
         using var cmd = Comando(c, null,
             "SELECT s.SessioneId, s.EsercizioId, s.CaricoKg, s.Ordine, s.Stato, s.Riferimento, s.SogliaUsata, s.Metrica, " +
-            "k.Dati, k.VersioneFormato FROM Serie s JOIN CampioniSerie k ON k.SerieId = s.Id WHERE s.Id = $id",
+            "k.Dati, k.VersioneFormato, s.Origine, s.FileOrigine " +
+            "FROM Serie s LEFT JOIN CampioniSerie k ON k.SerieId = s.Id WHERE s.Id = $id",
             ("$id", id));
         using var r = cmd.ExecuteReader();
         if (!r.Read()) throw new KeyNotFoundException($"Serie {id} non trovata.");
-        var campioni = CodificaCampioni.Decomprimi((byte[])r.GetValue(8), r.GetInt32(9));
+        IReadOnlyList<Analysis.Campione> campioni =
+            r.IsDBNull(8) ? [] : CodificaCampioni.Decomprimi((byte[])r.GetValue(8), r.GetInt32(9));
         return new SerieSalvata(id, r.GetInt64(0), r.GetInt64(1), r.GetDouble(2), r.GetInt32(3), (StatoSerie)r.GetInt32(4),
-            r.GetString(5), r.GetDouble(6), (MetricaPrincipale)r.GetInt32(7), campioni, LeggiRipetizioni(c, id));
+            r.GetString(5), r.GetDouble(6), (MetricaPrincipale)r.GetInt32(7), campioni, LeggiRipetizioni(c, id),
+            (OrigineSerie)r.GetInt32(10), r.IsDBNull(11) ? null : r.GetString(11));
     }
 
     public int NumeroSerie(long sessioneId)

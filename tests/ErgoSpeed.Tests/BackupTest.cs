@@ -44,4 +44,15 @@ public sealed class BackupTest : IDisposable
         Assert.Equal("ergospeed_20261103_090000.db", rimasti[0]);
         Assert.Equal("ergospeed_20261112_090000.db", rimasti[^1]);
     }
+
+    [Fact]
+    public void Crea_CopiaAncheSeLUltimaERecente()
+    {
+        Backup.SeNecessario(_db.Archivio, new DateTime(2026, 12, 7, 10, 0, 0));
+
+        string copia = Backup.Crea(_db.Archivio, new DateTime(2026, 12, 7, 10, 30, 0));
+
+        Assert.Equal(Path.Combine(CartellaBackup, "ergospeed_20261207_103000.db"), copia);
+        Assert.Equal(2, Directory.GetFiles(CartellaBackup).Length);
+    }
 }

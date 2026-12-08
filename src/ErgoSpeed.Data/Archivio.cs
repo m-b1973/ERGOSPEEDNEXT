@@ -127,20 +127,54 @@ public sealed partial class Archivio
 
     public void AggiornaEsercizio(Esercizio e)
     {
-        if (string.IsNullOrWhiteSpace(e.Nome)) throw new ArgumentException("Il nome dell'esercizio è obbligatorio.");
-        if (!(e.MvtMs > 0 && e.MvtMs < 2)) throw new ArgumentException("MVT non valida: inserire un valore tra 0 e 2 m/s.");
-        if (!(e.QuotaMassaCorporea >= 0 && e.QuotaMassaCorporea <= 1))
-            throw new ArgumentException("Quota di massa corporea non valida: inserire un valore tra 0% e 100%.");
-        if (!(e.AmpiezzaMinimaMm > 0)) throw new ArgumentException("L'ampiezza minima deve essere maggiore di zero.");
-        if (e.SogliaPerdita is { } s) ValidaSoglia(s);
+        ValidaEsercizio(e);
         using var c = Apri();
         using var cmd = Comando(c, null,
             "UPDATE Esercizio SET Nome = $n, ConcentricaVersoAlto = $cv, IniziaConEccentrica = $ie, " +
             "QuotaMassaCorporea = $q, MvtMs = $mvt, AmpiezzaMinimaMm = $amp, SogliaPerdita = $s WHERE Id = $id",
-            ("$n", e.Nome.Trim()), ("$cv", e.ConcentricaVersoAlto), ("$ie", e.IniziaConEccentrica),
-            ("$q", e.QuotaMassaCorporea), ("$mvt", e.MvtMs), ("$amp", e.AmpiezzaMinimaMm), ("$s", e.SogliaPerdita),
-            ("$id", e.Id));
-        cmd.ExecuteNonQuery();
+            ParametriEsercizio(e));
+        EseguiConNomeUnico(cmd);
+    }
+
+    /// <summary>Nuovo esercizio della libreria; l'Id del parametro viene ignorato.</summary>
+    public long CreaEsercizio(Esercizio e)
+    {
+        ValidaEsercizio(e);
+        using var c = Apri();
+        using var cmd = Comando(c, null,
+            "INSERT INTO Esercizio (Nome, ConcentricaVersoAlto, IniziaConEccentrica, QuotaMassaCorporea, MvtMs, " +
+            "AmpiezzaMinimaMm, SogliaPerdita) VALUES ($n, $cv, $ie, $q, $mvt, $amp, $s) RETURNING Id",
+            ParametriEsercizio(e));
+        return (long)EseguiConNomeUnico(cmd)!;
+    }
+
+    private static void ValidaEsercizio(Esercizio e)
+    {
+        if (string.IsNullOrWhiteSpace(e.Nome)) throw new ArgumentException("Il nome dell'esercizio è obbligatorio.");
+        if (!(e.MvtMs > 0 && e.MvtMs < 2)) throw new ArgumentException("MVT non valida: inserire un valore tra 0 e 2 m/s.");
+        if (!(e.QuotaMassaCorporea >= 0 && e.QuotaMassaCorporea <= 1))
+            throw new ArgumentException("Quota di massa corporea non valida: inserire un valore tra 0% e 100%.");
+        if (!(e.AmpiezzaMinimaMm >= 10 && e.AmpiezzaMinimaMm <= 2000))
+            throw new ArgumentException("Ampiezza minima non valida: inserire un valore tra 10 e 2000 mm.");
+        if (e.SogliaPerdita is { } s) ValidaSoglia(s);
+    }
+
+    private static (string, object?)[] ParametriEsercizio(Esercizio e) =>
+    [
+        ("$n", e.Nome.Trim()), ("$cv", e.ConcentricaVersoAlto), ("$ie", e.IniziaConEccentrica),
+        ("$q", e.QuotaMassaCorporea), ("$mvt", e.MvtMs), ("$amp", e.AmpiezzaMinimaMm), ("$s", e.SogliaPerdita), ("$id", e.Id),
+    ];
+
+    /// <summary>Il nome è UNIQUE ma confrontato senza maiuscole: si controlla prima, poi si esegue.</summary>
+    private static object? EseguiConNomeUnico(SqliteCommand cmd)
+    {
+        using (var verifica = Comando(cmd.Connection!, null,
+                   "SELECT COUNT(*) FROM Esercizio WHERE Nome = $n COLLATE NOCASE AND Id <> $id",
+                   ("$n", cmd.Parameters["$n"].Value), ("$id", cmd.Parameters["$id"].Value)))
+        {
+            if ((long)verifica.ExecuteScalar()! > 0) throw new ArgumentException("Esiste già un esercizio con questo nome.");
+        }
+        return cmd.ExecuteScalar();
     }
 
     /// <summary>Soglia di perdita per la coppia atleta-esercizio; null la toglie.</summary>
@@ -172,6 +206,48 @@ public sealed partial class Archivio
             ("$a", atletaId), ("$e", esercizio.Id));
         return cmd.ExecuteScalar() is double s ? s : esercizio.SogliaPerdita ?? sogliaGlobale;
     }
+
+    /// <summary>Soglia personale della coppia atleta-esercizio, null se non impostata.</summary>
+    public double? SogliaAtletaEsercizio(long atletaId, long esercizioId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null,
+            "SELECT Soglia FROM SogliaAtletaEsercizio WHERE AtletaId = $a AND EsercizioId = $e",
+            ("$a", atletaId), ("$e", esercizioId));
+        return cmd.ExecuteScalar() is double s ? s : null;
+    }
+
+    // ---- soglie di rilevamento (§7)
+
+    private const string ChiaveDurata = "Rilevamento.DurataMinimaS";
+    private const string ChiaveVelocita = "Rilevamento.SogliaVelocitaMs";
+    private const string ChiaveFermo = "Rilevamento.FermoFineFaseS";
+
+    public ImpostazioniRilevamento LeggiRilevamento()
+    {
+        var p = new ImpostazioniRilevamento();
+        return new ImpostazioniRilevamento(
+            LeggiNumero(ChiaveDurata, 0.05, 2) ?? p.DurataMinimaS,
+            LeggiNumero(ChiaveVelocita, 0.01, 0.5) ?? p.SogliaVelocitaMs,
+            LeggiNumero(ChiaveFermo, 0.02, 1) ?? p.FermoFineFaseS);
+    }
+
+    public void SalvaRilevamento(ImpostazioniRilevamento r)
+    {
+        if (!(r.DurataMinimaS >= 0.05 && r.DurataMinimaS <= 2))
+            throw new ArgumentException("Durata minima di una fase non valida: inserire un valore tra 0,05 e 2 s.");
+        if (!(r.SogliaVelocitaMs >= 0.01 && r.SogliaVelocitaMs <= 0.5))
+            throw new ArgumentException("Soglia di velocità non valida: inserire un valore tra 0,01 e 0,5 m/s.");
+        if (!(r.FermoFineFaseS >= 0.02 && r.FermoFineFaseS <= 1))
+            throw new ArgumentException("Fermo per fine fase non valido: inserire un valore tra 0,02 e 1 s.");
+        ScriviImpostazione(ChiaveDurata, r.DurataMinimaS.ToString("R", CultureInfo.InvariantCulture));
+        ScriviImpostazione(ChiaveVelocita, r.SogliaVelocitaMs.ToString("R", CultureInfo.InvariantCulture));
+        ScriviImpostazione(ChiaveFermo, r.FermoFineFaseS.ToString("R", CultureInfo.InvariantCulture));
+    }
+
+    private double? LeggiNumero(string chiave, double min, double max) =>
+        double.TryParse(LeggiImpostazione(chiave), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)
+        && v >= min && v <= max ? v : null;
 
     // ---- impostazioni
 

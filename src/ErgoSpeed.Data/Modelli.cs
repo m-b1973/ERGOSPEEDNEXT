@@ -23,11 +23,32 @@ public enum StatoSerie { Completa, Interrotta }
 /// <summary>Una ripetizione con il suo stato: Perdita come frazione, null se esclusa.</summary>
 public sealed record RipetizioneArchiviata(Ripetizione Misure, bool Esclusa, double? Perdita);
 
-/// <summary>Riferimento: "serie" oppure "profilo" (con l'id del profilo dal piano 4).</summary>
+/// <summary>Riferimento: "serie", "profilo" (piano 5) oppure "importato".</summary>
 public sealed record SerieDaSalvare(long SessioneId, long EsercizioId, double CaricoKg, StatoSerie Stato,
     string Riferimento, double SogliaUsata, MetricaPrincipale Metrica, IReadOnlyList<Campione> Campioni,
-    IReadOnlyList<RipetizioneArchiviata> Ripetizioni);
+    IReadOnlyList<RipetizioneArchiviata> Ripetizioni, OrigineSerie Origine = OrigineSerie.Acquisita,
+    string? FileOrigine = null);
 
 public sealed record SerieSalvata(long Id, long SessioneId, long EsercizioId, double CaricoKg, int Ordine,
     StatoSerie Stato, string Riferimento, double SogliaUsata, MetricaPrincipale Metrica,
-    IReadOnlyList<Campione> Campioni, IReadOnlyList<RipetizioneArchiviata> Ripetizioni);
+    IReadOnlyList<Campione> Campioni, IReadOnlyList<RipetizioneArchiviata> Ripetizioni,
+    OrigineSerie Origine = OrigineSerie.Acquisita, string? FileOrigine = null);
+
+/// <summary>Da dove viene una serie: acquisita dal sensore, rianalizzata da un file grezzo, copiata da un riepilogo.</summary>
+public enum OrigineSerie { Acquisita, ImportataGrezza, ImportataRiepilogo }
+
+/// <summary>Filtri dello storico; A comprende tutto il giorno indicato.</summary>
+public sealed record FiltroSessioni(long? AtletaId = null, long? EsercizioId = null, DateTime? Da = null, DateTime? A = null);
+
+public sealed record RiepilogoSessione(long Id, long AtletaId, string NomeAtleta, DateTime DataOra, double MassaCorporeaKg,
+    TipoSessione Tipo, string? Note, int NumeroSerie, string Esercizi, bool Importata);
+
+/// <summary>Migliore: valore più alto della metrica della serie tra le ripetizioni non escluse.</summary>
+public sealed record RiepilogoSerie(long Id, int Ordine, long EsercizioId, string NomeEsercizio, double CaricoKg,
+    StatoSerie Stato, OrigineSerie Origine, MetricaPrincipale Metrica, int RipetizioniValide, double? Migliore);
+
+public sealed record MisuraMassa(DateTime Data, double Kg);
+
+/// <summary>Soglie del rilevamento delle ripetizioni (§7) uguali per tutti gli esercizi.</summary>
+public sealed record ImpostazioniRilevamento(double DurataMinimaS = 0.15, double SogliaVelocitaMs = 0.05,
+    double FermoFineFaseS = 0.10);

@@ -13,20 +13,30 @@ public static class Backup
     public static string? SeNecessario(Archivio archivio, DateTime adesso)
     {
         if (!File.Exists(archivio.PercorsoDb)) return null;
-        string cartella = Path.Combine(Path.GetDirectoryName(archivio.PercorsoDb)!, "backup");
+        string cartella = Cartella(archivio);
+        var ultima = Directory.Exists(cartella)
+            ? Directory.GetFiles(cartella, Prefisso + "*.db").Order(StringComparer.Ordinal).LastOrDefault()
+            : null;
+        if (ultima is not null && DataDa(ultima) is { } data && adesso - data < TimeSpan.FromDays(1)) return null;
+        return Crea(archivio, adesso);
+    }
+
+    /// <summary>Crea subito una copia (backup manuale) e tiene le ultime DaConservare.</summary>
+    public static string Crea(Archivio archivio, DateTime adesso)
+    {
+        string cartella = Cartella(archivio);
         Directory.CreateDirectory(cartella);
-
-        var esistenti = Directory.GetFiles(cartella, Prefisso + "*.db").Order(StringComparer.Ordinal).ToList();
-        if (esistenti.Count > 0 && DataDa(esistenti[^1]) is { } ultima && adesso - ultima < TimeSpan.FromDays(1))
-            return null;
-
         string file = Path.Combine(cartella,
             Prefisso + adesso.ToString(FormatoNome, CultureInfo.InvariantCulture) + ".db");
+        if (File.Exists(file)) return file;
         archivio.CopiaIn(file);
-        esistenti.Add(file);
-        foreach (var vecchio in esistenti.Order(StringComparer.Ordinal).SkipLast(DaConservare)) File.Delete(vecchio);
+        var esistenti = Directory.GetFiles(cartella, Prefisso + "*.db").Order(StringComparer.Ordinal).ToList();
+        foreach (var vecchio in esistenti.SkipLast(DaConservare)) File.Delete(vecchio);
         return file;
     }
+
+    public static string Cartella(Archivio archivio) =>
+        Path.Combine(Path.GetDirectoryName(archivio.PercorsoDb)!, "backup");
 
     private static DateTime? DataDa(string percorso)
     {
