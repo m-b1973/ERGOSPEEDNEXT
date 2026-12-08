@@ -199,6 +199,37 @@ public class SerieDalVivoTest
     }
 
     [Fact]
+    public async Task IniziaConConcentrica_LaDiscesaArrivaQuandoSiChiudeSenzaSecondoBip()
+    {
+        // stacco: la ripetizione compare a fine salita senza eccentrica; la discesa che segue deve aggiornare la riga
+        var impostazioni = Impostazioni with
+        {
+            Parametri = new ParametriRilevamento() with { IniziaConEccentrica = false }
+        };
+        var serie = new SerieDalVivo(_sensore, impostazioni, () => _adesso);
+        var campioni = new Traiettoria(100).Fermo(0.5).VaiA(700, 0.6).Fermo(0.5).VaiA(100, 0.8).Fermo(0.8).Campioni();
+        IReadOnlyList<RipetizioneDalVivo>? ultimoAggiornamento = null;
+        int bip = 0;
+        serie.RipetizioniAggiornate += (_, r) => ultimoAggiornamento = r;
+        serie.NuovaRipetizione += (_, _) => bip++;
+        await serie.AvviaAsync();
+
+        double inviato = _sensore.EmettiFinoA(campioni, 1.6);
+        _adesso = 1.6;
+        serie.Aggiorna();
+        Assert.Single(ultimoAggiornamento!);
+        Assert.Null(ultimoAggiornamento![0].Misure.Eccentrica);
+
+        _sensore.EmettiFinoA(campioni, 3.2, inviato);
+        _adesso = 3.2;
+        serie.Aggiorna();
+
+        Assert.Single(ultimoAggiornamento!);
+        Assert.NotNull(ultimoAggiornamento![0].Misure.Eccentrica);
+        Assert.Equal(1, bip);
+    }
+
+    [Fact]
     public async Task RitardoDalVivo_RipetizioneVisibileEntro150msDallaFineDellaSalita()
     {
         // §3: valore mostrato entro 200 ms dalla fine della ripetizione; aggiornamento ogni 50 ms come nell'interfaccia

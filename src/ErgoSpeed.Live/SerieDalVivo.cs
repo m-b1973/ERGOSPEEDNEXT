@@ -89,7 +89,10 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             if (!_inCorso || _campioni.Count == 0) return;
             double adesso = Math.Max(orologio?.Invoke() ?? _cronometro.Elapsed.TotalSeconds, _campioni[^1].TempoS);
             var misure = AnalisiSerie.Analizza(_campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg, adesso);
-            if (misure.Count == _misure.Count) return;
+            // stesso numero di ripetizioni: si notifica solo se l'ultima ha appena chiuso la discesa (esercizi che
+            // iniziano in concentrica), senza segnalarla di nuovo come ripetizione nuova
+            if (misure.Count == _misure.Count
+                && (misure.Count == 0 || (misure[^1].Eccentrica is null) == (_misure[^1].Eccentrica is null))) return;
             int primaNuova = Math.Min(_misure.Count, misure.Count);
             _misure = misure;
             _ripetizioni = Valuta(misure);
