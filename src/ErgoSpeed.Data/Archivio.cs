@@ -16,6 +16,7 @@ public sealed partial class Archivio
     private const string ChiaveSoglia = "SogliaPerdita";
     private const string ChiaveSegnale = "SegnaleAcustico";
     private const string ChiaveSimulatore = "SimulatoreFile";
+    private const string ChiaveR2 = "R2Minimo";
 
     private readonly string _stringaConnessione;
 
@@ -90,6 +91,13 @@ public sealed partial class Archivio
     {
         if (!double.IsFinite(kg) || kg < 1 || kg > 400)
             throw new ArgumentException("Massa corporea non valida: inserire un valore tra 1 e 400 kg.");
+    }
+
+    /// <summary>Zona obiettivo in % 1RM (§10): 40 ≤ min &lt; max ≤ 100.</summary>
+    public static void ValidaZona(double minPercento, double maxPercento)
+    {
+        if (!(minPercento >= 40 && maxPercento <= 100 && minPercento < maxPercento))
+            throw new ArgumentException("Zona obiettivo non valida: indicare due percentuali dell'1RM tra 40 e 100, la prima più bassa.");
     }
 
     public void RegistraMassaCorporea(long atletaId, DateTime data, double kg)
@@ -286,17 +294,23 @@ public sealed partial class Archivio
             p = p with { SogliaPerdita = s };
         if (bool.TryParse(LeggiImpostazione(ChiaveSegnale), out var b)) p = p with { SegnaleAcustico = b };
         if (LeggiImpostazione(ChiaveSimulatore) is { Length: > 0 } file) p = p with { SimulatoreFile = file };
+        if (double.TryParse(LeggiImpostazione(ChiaveR2), NumberStyles.Float, CultureInfo.InvariantCulture, out var r2)
+            && r2 >= 0.5 && r2 <= 0.99)
+            p = p with { R2Minimo = r2 };
         return p;
     }
 
     public void SalvaPreferenze(Preferenze p)
     {
         ValidaSoglia(p.SogliaPerdita);
+        if (!(p.R2Minimo >= 0.5 && p.R2Minimo <= 0.99))
+            throw new ArgumentException("R² minimo dei profili non valido: inserire un valore tra 0,50 e 0,99.");
         ScriviImpostazione(ChiaveMetrica, p.Metrica.ToString());
         ScriviImpostazione(ChiaveSoglia, p.SogliaPerdita.ToString("R", CultureInfo.InvariantCulture));
         ScriviImpostazione(ChiaveSegnale, p.SegnaleAcustico.ToString());
         if (string.IsNullOrWhiteSpace(p.SimulatoreFile)) CancellaImpostazione(ChiaveSimulatore);
         else ScriviImpostazione(ChiaveSimulatore, p.SimulatoreFile.Trim());
+        ScriviImpostazione(ChiaveR2, p.R2Minimo.ToString("R", CultureInfo.InvariantCulture));
     }
 
     private static void ValidaSoglia(double soglia)

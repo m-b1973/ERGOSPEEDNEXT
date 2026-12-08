@@ -62,6 +62,23 @@ internal static class Migrazioni
         ALTER TABLE Serie ADD COLUMN ImprontaOrigine TEXT;
         CREATE INDEX IX_Serie_ImprontaOrigine ON Serie (ImprontaOrigine);
         """,
+        """
+        CREATE TABLE ProfiloCaricoVelocita (
+            Id INTEGER PRIMARY KEY,
+            AtletaId INTEGER NOT NULL REFERENCES Atleta(Id) ON DELETE CASCADE,
+            EsercizioId INTEGER NOT NULL REFERENCES Esercizio(Id) ON DELETE CASCADE,
+            Data TEXT NOT NULL,
+            SessioneId INTEGER REFERENCES Sessione(Id) ON DELETE SET NULL,
+            Metrica INTEGER NOT NULL, A REAL NOT NULL, B REAL NOT NULL, R2 REAL NOT NULL, MvtMs REAL NOT NULL,
+            UnoRmKg REAL NOT NULL, CaricoMinKg REAL NOT NULL, CaricoMaxKg REAL NOT NULL, Punti TEXT NOT NULL);
+        CREATE INDEX IX_ProfiloCaricoVelocita_Atleta ON ProfiloCaricoVelocita (AtletaId, EsercizioId, Data);
+        CREATE TABLE ProfiloForzaVelocita (
+            Id INTEGER PRIMARY KEY,
+            ProfiloCaricoVelocitaId INTEGER NOT NULL UNIQUE REFERENCES ProfiloCaricoVelocita(Id) ON DELETE CASCADE,
+            F0N REAL NOT NULL, V0Ms REAL NOT NULL, PmaxW REAL NOT NULL, Sfv REAL NOT NULL, R2 REAL NOT NULL,
+            MassaCorporeaKg REAL NOT NULL, CaricoOttimaleKg REAL, Punti TEXT NOT NULL);
+        ALTER TABLE Serie ADD COLUMN ProfiloId INTEGER REFERENCES ProfiloCaricoVelocita(Id) ON DELETE SET NULL;
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;

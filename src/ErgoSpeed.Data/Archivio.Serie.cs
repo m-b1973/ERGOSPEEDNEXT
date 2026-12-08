@@ -14,15 +14,24 @@ public sealed partial class Archivio
 
     /// <summary>Nuova sessione; la massa corporea viene registrata anche nello storico dell'atleta (§11).</summary>
     public long CreaSessione(long atletaId, DateTime dataOra, double massaCorporeaKg,
-        TipoSessione tipo = TipoSessione.Allenamento, string? note = null)
+        TipoSessione tipo = TipoSessione.Allenamento, string? note = null, double? zonaMinPercento = null,
+        double? zonaMaxPercento = null)
     {
         ValidaMassa(massaCorporeaKg);
+        if (zonaMinPercento is not null || zonaMaxPercento is not null)
+        {
+            if (zonaMinPercento is not { } zMin || zonaMaxPercento is not { } zMax)
+                throw new ArgumentException("Zona obiettivo incompleta: indicare sia il minimo sia il massimo.");
+            ValidaZona(zMin, zMax);
+        }
         using var c = Apri();
         using var t = c.BeginTransaction();
         using var cmd = Comando(c, t,
-            "INSERT INTO Sessione (AtletaId, DataOra, MassaCorporeaKg, Tipo, Note) VALUES ($a, $d, $m, $t, $n) RETURNING Id",
+            "INSERT INTO Sessione (AtletaId, DataOra, MassaCorporeaKg, Tipo, Note, ZonaMinPercento, ZonaMaxPercento) " +
+            "VALUES ($a, $d, $m, $t, $n, $zmin, $zmax) RETURNING Id",
             ("$a", atletaId), ("$d", dataOra.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
-            ("$m", massaCorporeaKg), ("$t", (int)tipo), ("$n", Vuoto(note)));
+            ("$m", massaCorporeaKg), ("$t", (int)tipo), ("$n", Vuoto(note)), ("$zmin", zonaMinPercento),
+            ("$zmax", zonaMaxPercento));
         long id = (long)cmd.ExecuteScalar()!;
         InserisciMassa(c, t, atletaId, dataOra, massaCorporeaKg);
         t.Commit();
@@ -41,10 +50,10 @@ public sealed partial class Archivio
 
         using var serie = Comando(c, t,
             "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica, " +
-            "Origine, FileOrigine, ImprontaOrigine) VALUES ($s, $e, $c, $o, $st, $r, $so, $m, $or, $f, $h) RETURNING Id",
+            "Origine, FileOrigine, ImprontaOrigine, ProfiloId) VALUES ($s, $e, $c, $o, $st, $r, $so, $m, $or, $f, $h, $p) RETURNING Id",
             ("$s", s.SessioneId), ("$e", s.EsercizioId), ("$c", s.CaricoKg), ("$o", prossimo), ("$st", (int)s.Stato),
             ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica), ("$or", (int)s.Origine),
-            ("$f", s.FileOrigine), ("$h", s.ImprontaOrigine));
+            ("$f", s.FileOrigine), ("$h", s.ImprontaOrigine), ("$p", s.ProfiloId));
         long id = (long)serie.ExecuteScalar()!;
 
         using var campioni = Comando(c, t,
@@ -82,7 +91,7 @@ public sealed partial class Archivio
         using var c = Apri();
         using var cmd = Comando(c, null,
             "SELECT s.SessioneId, s.EsercizioId, s.CaricoKg, s.Ordine, s.Stato, s.Riferimento, s.SogliaUsata, s.Metrica, " +
-            "k.Dati, k.VersioneFormato, s.Origine, s.FileOrigine " +
+            "k.Dati, k.VersioneFormato, s.Origine, s.FileOrigine, s.ProfiloId " +
             "FROM Serie s LEFT JOIN CampioniSerie k ON k.SerieId = s.Id WHERE s.Id = $id",
             ("$id", id));
         using var r = cmd.ExecuteReader();
@@ -91,7 +100,7 @@ public sealed partial class Archivio
             r.IsDBNull(8) ? [] : CodificaCampioni.Decomprimi((byte[])r.GetValue(8), r.GetInt32(9));
         return new SerieSalvata(id, r.GetInt64(0), r.GetInt64(1), r.GetDouble(2), r.GetInt32(3), (StatoSerie)r.GetInt32(4),
             r.GetString(5), r.GetDouble(6), (MetricaPrincipale)r.GetInt32(7), campioni, LeggiRipetizioni(c, id),
-            (OrigineSerie)r.GetInt32(10), r.IsDBNull(11) ? null : r.GetString(11));
+            (OrigineSerie)r.GetInt32(10), r.IsDBNull(11) ? null : r.GetString(11), r.IsDBNull(12) ? null : r.GetInt64(12));
     }
 
     public int NumeroSerie(long sessioneId)

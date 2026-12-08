@@ -12,9 +12,9 @@ public sealed record Atleta(long Id, string Nome, string Cognome, string? Squadr
 public sealed record Esercizio(long Id, string Nome, bool ConcentricaVersoAlto, bool IniziaConEccentrica,
     double QuotaMassaCorporea, double MvtMs, double AmpiezzaMinimaMm, double? SogliaPerdita);
 
-/// <summary>Impostazioni generali. SogliaPerdita come frazione (0,10 = 10%).</summary>
+/// <summary>Impostazioni generali. SogliaPerdita come frazione (0,10 = 10%); R2Minimo dei profili (§10, §18).</summary>
 public sealed record Preferenze(MetricaPrincipale Metrica = MetricaPrincipale.Mpv, double SogliaPerdita = 0.10,
-    bool SegnaleAcustico = true, string? SimulatoreFile = null);
+    bool SegnaleAcustico = true, string? SimulatoreFile = null, double R2Minimo = 0.9);
 
 public enum TipoSessione { Allenamento, Profilo }
 
@@ -27,21 +27,23 @@ public sealed record RipetizioneArchiviata(Ripetizione Misure, bool Esclusa, dou
 public sealed record SerieDaSalvare(long SessioneId, long EsercizioId, double CaricoKg, StatoSerie Stato,
     string Riferimento, double SogliaUsata, MetricaPrincipale Metrica, IReadOnlyList<Campione> Campioni,
     IReadOnlyList<RipetizioneArchiviata> Ripetizioni, OrigineSerie Origine = OrigineSerie.Acquisita,
-    string? FileOrigine = null, string? ImprontaOrigine = null);
+    string? FileOrigine = null, string? ImprontaOrigine = null, long? ProfiloId = null);
 
 public sealed record SerieSalvata(long Id, long SessioneId, long EsercizioId, double CaricoKg, int Ordine,
     StatoSerie Stato, string Riferimento, double SogliaUsata, MetricaPrincipale Metrica,
     IReadOnlyList<Campione> Campioni, IReadOnlyList<RipetizioneArchiviata> Ripetizioni,
-    OrigineSerie Origine = OrigineSerie.Acquisita, string? FileOrigine = null);
+    OrigineSerie Origine = OrigineSerie.Acquisita, string? FileOrigine = null, long? ProfiloId = null);
 
 /// <summary>Da dove viene una serie: acquisita dal sensore, rianalizzata da un file grezzo, copiata da un riepilogo.</summary>
 public enum OrigineSerie { Acquisita, ImportataGrezza, ImportataRiepilogo }
 
 /// <summary>Filtri dello storico; A comprende tutto il giorno indicato.</summary>
-public sealed record FiltroSessioni(long? AtletaId = null, long? EsercizioId = null, DateTime? Da = null, DateTime? A = null);
+public sealed record FiltroSessioni(long? AtletaId = null, long? EsercizioId = null, DateTime? Da = null, DateTime? A = null,
+    long? SessioneId = null);
 
 public sealed record RiepilogoSessione(long Id, long AtletaId, string NomeAtleta, DateTime DataOra, double MassaCorporeaKg,
-    TipoSessione Tipo, string? Note, int NumeroSerie, string Esercizi, bool Importata);
+    TipoSessione Tipo, string? Note, int NumeroSerie, string Esercizi, bool Importata, double? ZonaMinPercento = null,
+    double? ZonaMaxPercento = null);
 
 /// <summary>Migliore: valore più alto della metrica della serie tra le ripetizioni non escluse.</summary>
 public sealed record RiepilogoSerie(long Id, int Ordine, long EsercizioId, string NomeEsercizio, double CaricoKg,
@@ -52,3 +54,10 @@ public sealed record MisuraMassa(DateTime Data, double Kg);
 /// <summary>Soglie del rilevamento delle ripetizioni (§7) uguali per tutti gli esercizi.</summary>
 public sealed record ImpostazioniRilevamento(double DurataMinimaS = 0.15, double SogliaVelocitaMs = 0.05,
     double FermoFineFaseS = 0.10);
+
+/// <summary>Profilo carico-velocità con il forza-velocità ricavato dalla stessa sessione (se calcolabile). Data = misura.</summary>
+public sealed record ProfiloSalvato(long Id, long AtletaId, long EsercizioId, DateTime Data, long? SessioneId,
+    ErgoSpeed.Analysis.Profili.ProfiloCaricoVelocita CaricoVelocita, ErgoSpeed.Analysis.Profili.ProfiloForzaVelocita? ForzaVelocita);
+
+/// <summary>Sessione con abbastanza carichi distinti di un esercizio per crearne il profilo.</summary>
+public sealed record SessionePerProfilo(long SessioneId, DateTime DataOra, TipoSessione Tipo, int Carichi, bool ConProfilo);

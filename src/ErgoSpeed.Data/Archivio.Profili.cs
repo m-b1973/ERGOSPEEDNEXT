@@ -1,0 +1,120 @@
+using System.Globalization;
+using System.Text.Json;
+using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Ripetizioni;
+using Microsoft.Data.Sqlite;
+
+namespace ErgoSpeed.Data;
+
+public sealed partial class Archivio
+{
+    private const string SelezioneProfili =
+        "SELECT p.Id, p.AtletaId, p.EsercizioId, p.Data, p.SessioneId, p.Metrica, p.A, p.B, p.R2, p.MvtMs, p.UnoRmKg, " +
+        "p.CaricoMinKg, p.CaricoMaxKg, p.Punti, f.F0N, f.V0Ms, f.PmaxW, f.Sfv, f.R2, f.MassaCorporeaKg, " +
+        "f.CaricoOttimaleKg, f.Punti " +
+        "FROM ProfiloCaricoVelocita p LEFT JOIN ProfiloForzaVelocita f ON f.ProfiloCaricoVelocitaId = p.Id ";
+
+    /// <summary>Salva i due profili in una sola transazione; restituisce l'Id del profilo carico-velocità.</summary>
+    public long SalvaProfilo(long atletaId, long esercizioId, DateTime data, long? sessioneId,
+        ProfiloCaricoVelocita caricoVelocita, ProfiloForzaVelocita? forzaVelocita)
+    {
+        using var c = Apri();
+        using var t = c.BeginTransaction();
+        using var cv = Comando(c, t,
+            "INSERT INTO ProfiloCaricoVelocita (AtletaId, EsercizioId, Data, SessioneId, Metrica, A, B, R2, MvtMs, UnoRmKg, " +
+            "CaricoMinKg, CaricoMaxKg, Punti) VALUES ($a, $e, $d, $s, $m, $pa, $pb, $r2, $mvt, $rm, $min, $max, $punti) " +
+            "RETURNING Id",
+            ("$a", atletaId), ("$e", esercizioId), ("$d", data.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
+            ("$s", sessioneId), ("$m", (int)caricoVelocita.Metrica), ("$pa", caricoVelocita.A), ("$pb", caricoVelocita.B),
+            ("$r2", caricoVelocita.R2), ("$mvt", caricoVelocita.MvtMs), ("$rm", caricoVelocita.UnoRmKg),
+            ("$min", caricoVelocita.CaricoMinKg), ("$max", caricoVelocita.CaricoMaxKg),
+            ("$punti", JsonSerializer.Serialize(caricoVelocita.Punti)));
+        long id = (long)cv.ExecuteScalar()!;
+        if (forzaVelocita is { } fv)
+        {
+            using var f = Comando(c, t,
+                "INSERT INTO ProfiloForzaVelocita (ProfiloCaricoVelocitaId, F0N, V0Ms, PmaxW, Sfv, R2, MassaCorporeaKg, " +
+                "CaricoOttimaleKg, Punti) VALUES ($p, $f0, $v0, $pmax, $sfv, $r2, $mc, $ott, $punti)",
+                ("$p", id), ("$f0", fv.F0N), ("$v0", fv.V0Ms), ("$pmax", fv.PmaxW), ("$sfv", fv.Sfv), ("$r2", fv.R2),
+                ("$mc", fv.MassaCorporeaKg),
+                ("$ott", double.IsFinite(fv.CaricoOttimaleKg) ? fv.CaricoOttimaleKg : (double?)null),
+                ("$punti", JsonSerializer.Serialize(fv.Punti)));
+            f.ExecuteNonQuery();
+        }
+        t.Commit();
+        return id;
+    }
+
+    /// <summary>Profili dell'atleta per l'esercizio, dal più recente.</summary>
+    public IReadOnlyList<ProfiloSalvato> Profili(long atletaId, long esercizioId) =>
+        LeggiProfili("WHERE p.AtletaId = $a AND p.EsercizioId = $e ORDER BY p.Data DESC, p.Id DESC",
+            ("$a", atletaId), ("$e", esercizioId));
+
+    public ProfiloSalvato? UltimoProfilo(long atletaId, long esercizioId) =>
+        LeggiProfili("WHERE p.AtletaId = $a AND p.EsercizioId = $e ORDER BY p.Data DESC, p.Id DESC LIMIT 1",
+            ("$a", atletaId), ("$e", esercizioId)).SingleOrDefault();
+
+    /// <summary>L'ultimo profilo dell'atleta per ogni esercizio (confronto tra esercizi, scheda atleta).</summary>
+    public IReadOnlyList<ProfiloSalvato> UltimiProfili(long atletaId) =>
+        LeggiProfili(
+            "WHERE p.AtletaId = $a AND p.Id = (SELECT q.Id FROM ProfiloCaricoVelocita q WHERE q.AtletaId = p.AtletaId " +
+            "AND q.EsercizioId = p.EsercizioId ORDER BY q.Data DESC, q.Id DESC LIMIT 1) ORDER BY p.EsercizioId",
+            ("$a", atletaId));
+
+    /// <summary>Elimina il profilo e il suo forza-velocità; le serie che lo usavano restano con ProfiloId null.</summary>
+    public void EliminaProfilo(long profiloId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null, "DELETE FROM ProfiloCaricoVelocita WHERE Id = $id", ("$id", profiloId));
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Sessioni dell'atleta con almeno CarichiMinimi carichi distinti dell'esercizio, dalla più recente.</summary>
+    public IReadOnlyList<SessionePerProfilo> SessioniPerProfilo(long atletaId, long esercizioId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null,
+            """
+            SELECT se.Id, se.DataOra, se.Tipo, COUNT(DISTINCT ROUND(s.CaricoKg, 2)),
+                   EXISTS (SELECT 1 FROM ProfiloCaricoVelocita p WHERE p.SessioneId = se.Id AND p.EsercizioId = $e)
+            FROM Sessione se JOIN Serie s ON s.SessioneId = se.Id AND s.EsercizioId = $e
+            WHERE se.AtletaId = $a
+            GROUP BY se.Id
+            HAVING COUNT(DISTINCT ROUND(s.CaricoKg, 2)) >= $min
+            ORDER BY se.DataOra DESC, se.Id DESC
+            """,
+            ("$a", atletaId), ("$e", esercizioId), ("$min", CalcoloProfili.CarichiMinimi));
+        using var r = cmd.ExecuteReader();
+        var elenco = new List<SessionePerProfilo>();
+        while (r.Read())
+        {
+            elenco.Add(new SessionePerProfilo(r.GetInt64(0), LeggiDataOra(r.GetString(1)), (TipoSessione)r.GetInt32(2),
+                r.GetInt32(3), r.GetInt64(4) != 0));
+        }
+        return elenco;
+    }
+
+    private IReadOnlyList<ProfiloSalvato> LeggiProfili(string condizione, params (string, object?)[] parametri)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null, SelezioneProfili + condizione, parametri);
+        using var r = cmd.ExecuteReader();
+        var elenco = new List<ProfiloSalvato>();
+        while (r.Read()) elenco.Add(LeggiProfilo(r));
+        return elenco;
+    }
+
+    private static ProfiloSalvato LeggiProfilo(SqliteDataReader r)
+    {
+        var cv = new ProfiloCaricoVelocita((MetricaPrincipale)r.GetInt32(5), r.GetDouble(6), r.GetDouble(7), r.GetDouble(8),
+            r.GetDouble(9), r.GetDouble(10), r.GetDouble(11), r.GetDouble(12),
+            JsonSerializer.Deserialize<List<PuntoCaricoVelocita>>(r.GetString(13)) ?? []);
+        ProfiloForzaVelocita? fv = r.IsDBNull(14)
+            ? null
+            : new ProfiloForzaVelocita(r.GetDouble(14), r.GetDouble(15), r.GetDouble(16), r.GetDouble(17), r.GetDouble(18),
+                r.GetDouble(19), r.IsDBNull(20) ? double.NaN : r.GetDouble(20),
+                JsonSerializer.Deserialize<List<PuntoForzaVelocita>>(r.GetString(21)) ?? []);
+        return new ProfiloSalvato(r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), LeggiDataOra(r.GetString(3)),
+            r.IsDBNull(4) ? null : r.GetInt64(4), cv, fv);
+    }
+}

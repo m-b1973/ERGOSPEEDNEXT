@@ -58,9 +58,9 @@ public sealed partial class Archivio
                    (SELECT GROUP_CONCAT(Nome, ', ') FROM
                        (SELECT DISTINCT e.Nome FROM Serie s JOIN Esercizio e ON e.Id = s.EsercizioId
                         WHERE s.SessioneId = se.Id ORDER BY e.Nome COLLATE NOCASE)),
-                   EXISTS (SELECT 1 FROM Serie s WHERE s.SessioneId = se.Id AND s.Origine <> 0)
+                   EXISTS (SELECT 1 FROM Serie s WHERE s.SessioneId = se.Id AND s.Origine <> 0), se.ZonaMinPercento, se.ZonaMaxPercento
             FROM Sessione se JOIN Atleta a ON a.Id = se.AtletaId
-            WHERE ($a IS NULL OR se.AtletaId = $a)
+            WHERE ($a IS NULL OR se.AtletaId = $a) AND ($id IS NULL OR se.Id = $id)
               AND ($e IS NULL OR EXISTS (SELECT 1 FROM Serie s WHERE s.SessioneId = se.Id AND s.EsercizioId = $e))
               AND ($da IS NULL OR se.DataOra >= $da)
               AND ($fino IS NULL OR se.DataOra < $fino)
@@ -70,17 +70,21 @@ public sealed partial class Archivio
             ("$a", f.AtletaId), ("$e", f.EsercizioId),
             ("$da", f.Da?.Date.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
             ("$fino", f.A?.Date.AddDays(1).ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
-            ("$limite", limite ?? -1));
+            ("$limite", limite ?? -1), ("$id", f.SessioneId));
         using var r = cmd.ExecuteReader();
         var elenco = new List<RiepilogoSessione>();
         while (r.Read())
         {
             elenco.Add(new RiepilogoSessione(r.GetInt64(0), r.GetInt64(1), r.GetString(2), LeggiDataOra(r.GetString(3)),
                 r.GetDouble(4), (TipoSessione)r.GetInt32(5), Testo(r, 6), r.GetInt32(7), Testo(r, 8) ?? "",
-                r.GetInt64(9) != 0));
+                r.GetInt64(9) != 0, r.IsDBNull(10) ? null : r.GetDouble(10), r.IsDBNull(11) ? null : r.GetDouble(11)));
         }
         return elenco;
     }
+
+    public RiepilogoSessione LeggiSessione(long sessioneId) =>
+        Sessioni(new FiltroSessioni(SessioneId: sessioneId)).SingleOrDefault()
+        ?? throw new KeyNotFoundException($"Sessione {sessioneId} non trovata.");
 
     public IReadOnlyList<RiepilogoSerie> SerieDellaSessione(long sessioneId)
     {
