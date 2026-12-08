@@ -20,6 +20,8 @@ public partial class ProfiliView : UserControl
         InitializeComponent();
         Stile(GraficoCaricoVelocita.Plot, "Carico-velocità", "Carico (kg)", "m/s");
         Stile(GraficoForzaVelocita.Plot, "Forza-velocità", "Velocità (m/s)", "Forza (N)");
+        Stile(GraficoCaricoPotenza.Plot, "Carico-potenza", "Carico (kg)", "Potenza (W)");
+        Stile(GraficoPotenzaVelocita.Plot, "Potenza-velocità", "Velocità (m/s)", "Potenza (W)");
         Loaded += (_, _) => Attacca(DataContext as ProfiliViewModel);
         Unloaded += (_, _) => Attacca(null);
         DataContextChanged += (_, e) => { if (IsLoaded) Attacca(e.NewValue as ProfiliViewModel); };
@@ -52,8 +54,12 @@ public partial class ProfiliView : UserControl
     {
         var cv = GraficoCaricoVelocita.Plot;
         var fv = GraficoForzaVelocita.Plot;
+        var cp = GraficoCaricoPotenza.Plot;
+        var pv = GraficoPotenzaVelocita.Plot;
         cv.Clear();
         fv.Clear();
+        cp.Clear();
+        pv.Clear();
         if (dati.Selezionato is { } p)
         {
             for (int i = dati.Precedenti.Count - 1; i >= 0; i--)
@@ -88,10 +94,51 @@ public partial class ProfiliView : UserControl
                 puntiF.MarkerSize = 10;
                 puntiF.Color = Accento;
                 fv.Axes.SetLimits(0, f.V0Ms * 1.05, 0, f.F0N * 1.1);
+                DisegnaPotenza(cp, pv, f);
             }
         }
         GraficoCaricoVelocita.Refresh();
         GraficoForzaVelocita.Refresh();
+        GraficoCaricoPotenza.Refresh();
+        GraficoPotenzaVelocita.Refresh();
+    }
+
+    /// <summary>Curve carico-potenza e potenza-velocità (§11) con i punti misurati e Pmax in rosso.</summary>
+    private static void DisegnaPotenza(ScottPlot.Plot cp, ScottPlot.Plot pv, ProfiloForzaVelocita f)
+    {
+        var misurati = CurvePotenza.PuntiMisurati(f);
+        double massimoP = Math.Max(f.PmaxW, misurati.Select(m => m.PotenzaW).DefaultIfEmpty(0).Max());
+
+        var curvaCarico = CurvePotenza.CaricoPotenza(f);
+        if (curvaCarico.Count > 0)
+        {
+            Curva(cp, curvaCarico.Select(x => x.X).ToArray(), curvaCarico.Select(x => x.PotenzaW).ToArray());
+            Punti(cp, misurati.Select(m => m.CaricoKg).ToArray(), misurati.Select(m => m.PotenzaW).ToArray(), Accento, 10);
+            if (double.IsFinite(f.CaricoOttimaleKg)) Punti(cp, [f.CaricoOttimaleKg], [f.PmaxW], Rosso, 14);
+            cp.Axes.SetLimits(0, curvaCarico[^1].X * 1.05, 0, massimoP * 1.15);
+        }
+
+        var curvaVelocita = CurvePotenza.PotenzaVelocita(f);
+        Curva(pv, curvaVelocita.Select(x => x.X).ToArray(), curvaVelocita.Select(x => x.PotenzaW).ToArray());
+        Punti(pv, misurati.Select(m => m.VelocitaMs).ToArray(), misurati.Select(m => m.PotenzaW).ToArray(), Accento, 10);
+        Punti(pv, [f.V0Ms / 2], [f.PmaxW], Rosso, 14);
+        pv.Axes.SetLimits(0, f.V0Ms * 1.05, 0, massimoP * 1.15);
+    }
+
+    private static void Curva(ScottPlot.Plot plot, double[] x, double[] y)
+    {
+        var linea = plot.Add.Scatter(x, y);
+        linea.MarkerSize = 0;
+        linea.LineWidth = 2;
+        linea.Color = Accento;
+    }
+
+    private static void Punti(ScottPlot.Plot plot, double[] x, double[] y, ScottPlot.Color colore, float dimensione)
+    {
+        var punti = plot.Add.Scatter(x, y);
+        punti.LineWidth = 0;
+        punti.MarkerSize = dimensione;
+        punti.Color = colore;
     }
 
     /// <summary>Retta carico-velocità da carico 0 all'1RM, con la data in legenda.</summary>

@@ -100,9 +100,10 @@
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="230" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
+            <StackPanel Grid.Row="0" Grid.ColumnSpan="3">
                 <TextBlock Text="{Binding DettaglioCaricoVelocita}" FontSize="16" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding DettaglioForzaVelocita}" FontSize="16" TextWrapping="Wrap" Margin="0,4,0,0" />
                 <TextBlock Text="{Binding AvvisoProfilo}" FontSize="15" TextWrapping="Wrap" Foreground="{StaticResource Giallo}"
@@ -110,9 +111,11 @@
                 <CheckBox Content="Mostra i profili precedenti (confronto nel tempo)" IsChecked="{Binding MostraPrecedenti}"
                           FontSize="15" Margin="0,8,0,8" />
             </StackPanel>
-            <sp:WpfPlot x:Name="GraficoCaricoVelocita" Grid.Row="1" Grid.Column="0" Margin="0,0,0,8" />
-            <sp:WpfPlot x:Name="GraficoForzaVelocita" Grid.Row="2" Grid.Column="0" />
-            <DataGrid Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" ItemsSource="{Binding Zone}" Margin="12,0,0,0"
+            <sp:WpfPlot x:Name="GraficoCaricoVelocita" Grid.Row="1" Grid.Column="0" Margin="0,0,8,8" />
+            <sp:WpfPlot x:Name="GraficoForzaVelocita" Grid.Row="1" Grid.Column="1" Margin="0,0,0,8" />
+            <sp:WpfPlot x:Name="GraficoCaricoPotenza" Grid.Row="2" Grid.Column="0" Margin="0,0,8,0" />
+            <sp:WpfPlot x:Name="GraficoPotenzaVelocita" Grid.Row="2" Grid.Column="1" />
+            <DataGrid Grid.Row="1" Grid.RowSpan="2" Grid.Column="2" ItemsSource="{Binding Zone}" Margin="12,0,0,0"
                       SelectionMode="Single">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="% 1RM" Binding="{Binding Percentuale}" />
