@@ -27,7 +27,7 @@ public sealed record RipetizioneArchiviata(Ripetizione Misure, bool Esclusa, dou
 public sealed record SerieDaSalvare(long SessioneId, long EsercizioId, double CaricoKg, StatoSerie Stato,
     string Riferimento, double SogliaUsata, MetricaPrincipale Metrica, IReadOnlyList<Campione> Campioni,
     IReadOnlyList<RipetizioneArchiviata> Ripetizioni, OrigineSerie Origine = OrigineSerie.Acquisita,
-    string? FileOrigine = null);
+    string? FileOrigine = null, string? ImprontaOrigine = null);
 
 public sealed record SerieSalvata(long Id, long SessioneId, long EsercizioId, double CaricoKg, int Ordine,
     StatoSerie Stato, string Riferimento, double SogliaUsata, MetricaPrincipale Metrica,

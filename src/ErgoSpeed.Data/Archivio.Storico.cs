@@ -121,12 +121,24 @@ public sealed partial class Archivio
         cmd.ExecuteNonQuery();
     }
 
-    /// <summary>True se una serie è già stata importata da questo file (percorso completo, maiuscole ignorate).</summary>
-    public bool GiaImportato(string percorsoCompleto)
+    /// <summary>
+    /// True se una serie è già stata importata da questo file: stesso percorso completo (maiuscole ignorate) oppure
+    /// stessa impronta del contenuto, cioè lo stesso file copiato altrove.
+    /// </summary>
+    public bool GiaImportato(string percorsoCompleto, string? impronta = null)
     {
         using var c = Apri();
         using var cmd = Comando(c, null,
-            "SELECT EXISTS (SELECT 1 FROM Serie WHERE FileOrigine = $f COLLATE NOCASE)", ("$f", percorsoCompleto));
+            "SELECT EXISTS (SELECT 1 FROM Serie WHERE FileOrigine = $f COLLATE NOCASE) " +
+            "OR ($h IS NOT NULL AND EXISTS (SELECT 1 FROM Serie WHERE ImprontaOrigine = $h))",
+            ("$f", percorsoCompleto), ("$h", impronta));
+        return (long)cmd.ExecuteScalar()! != 0;
+    }
+
+    public bool EsisteSessione(long sessioneId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null, "SELECT EXISTS (SELECT 1 FROM Sessione WHERE Id = $id)", ("$id", sessioneId));
         return (long)cmd.ExecuteScalar()! != 0;
     }
 

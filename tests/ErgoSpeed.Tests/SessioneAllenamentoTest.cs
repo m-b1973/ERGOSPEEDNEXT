@@ -225,4 +225,24 @@ public sealed class SessioneAllenamentoTest : IDisposable
         var p = serie.Impostazioni.Parametri;
         Assert.Equal((0.3, 0.07, 0.2, false), (p.DurataMinimaS, p.SogliaVelocitaMs, p.FermoFineFaseS, p.IniziaConEccentrica));
     }
+
+    [Fact]
+    public async Task SessioneEliminataNelFrattempo_LaSerieSuccessivaNeApreUnaNuova()
+    {
+        var sessione = Crea();
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 100, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        await sessione.FermaSerieAsync();
+        _db.Archivio.EliminaSessione(sessione.SessioneId!.Value);
+
+        await sessione.AvviaSerieAsync(_db.Esercizio("Squat"), 110, new Preferenze());
+        _sensore.EmettiFinoA(Traiettoria.Squat(2).Campioni(), double.MaxValue);
+        var seconda = await sessione.FermaSerieAsync();
+
+        Assert.NotNull(seconda);
+        Assert.Equal(1, seconda.Numero);
+        var rimasta = Assert.Single(_db.Archivio.Sessioni(new FiltroSessioni()));
+        Assert.Equal(sessione.SessioneId, rimasta.Id);
+        Assert.Equal(110, _db.Archivio.LeggiSerie(seconda.SerieId).CaricoKg);
+    }
 }

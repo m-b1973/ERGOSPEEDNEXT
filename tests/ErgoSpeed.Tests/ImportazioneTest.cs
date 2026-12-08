@@ -145,4 +145,30 @@ public sealed class ImportazioneTest : IDisposable
 
         Assert.Empty(_db.Archivio.Sessioni(new FiltroSessioni()));
     }
+
+    [Fact]
+    public void StessoFileDaUnAltraCartella_RiconosciutoComeGiaImportato()
+    {
+        _importazione.ImportaGrezzo(_file, _atleta, 80, Squat, 10, Quando, new Preferenze());
+        string copia = Path.Combine(_db.Cartella, "copia dalla chiavetta.csv");
+        File.Copy(_file, copia);
+
+        Assert.True(_importazione.GiaImportato(copia));
+        var errore = Assert.Throws<InvalidOperationException>(
+            () => _importazione.ImportaGrezzo(copia, _atleta, 80, Squat, 10, Quando, new Preferenze()));
+        Assert.Equal(Importazione.GiaImportatoMessaggio, errore.Message);
+        Assert.Single(_db.Archivio.Sessioni(new FiltroSessioni()));
+    }
+
+    [Fact]
+    public void Riepilogo_DueSerieAlloStessoCarico_RestanoDistinte()
+    {
+        string file = Riepilogo("due.csv", Riga(10, 1, 1300), Riga(10, 2, 1200), Riga(10, 1, 1250), Riga(10, 2, 1100));
+
+        var esito = _importazione.ImportaRiepilogo(file, _atleta, 80, Squat, Quando, new Preferenze());
+
+        Assert.Equal(2, esito.Serie.Count);
+        Assert.All(esito.Serie.Select(_db.Archivio.LeggiSerie),
+            s => Assert.Equal(new[] { 1, 2 }, s.Ripetizioni.Select(r => r.Misure.Numero)));
+    }
 }

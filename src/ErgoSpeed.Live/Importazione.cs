@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ErgoSpeed.Analysis;
 using ErgoSpeed.Analysis.Formati;
@@ -43,7 +44,7 @@ public sealed partial class Importazione(Archivio archivio)
     {
         Archivio.ValidaMassa(massaCorporeaKg);
         if (!(caricoKg >= 0 && caricoKg <= 1000)) throw new ArgumentException("Carico non valido: inserire un valore tra 0 e 1000 kg.");
-        string completo = ControllaFile(percorso, ancheSeGiaImportato);
+        var (completo, impronta) = ControllaFile(percorso, ancheSeGiaImportato);
 
         var campioni = FormatoErgoSpeed.LeggiFileGrezzo(completo);
         var parametri = ParametriEsercizio.Da(esercizio, archivio.LeggiRilevamento());
@@ -56,7 +57,7 @@ public sealed partial class Importazione(Archivio archivio)
         var impostazioni = new ImpostazioniSerie(parametri, caricoKg, massaSistema, preferenze.Metrica, new ImpostazioniPerdita(soglia));
         var valutate = ValutazionePerdita.Valuta(misure, new HashSet<int>(), impostazioni);
         var serie = new SerieDaSalvare(0, esercizio.Id, caricoKg, StatoSerie.Completa, "serie", soglia, preferenze.Metrica,
-            campioni, Archiviate(valutate), OrigineSerie.ImportataGrezza, completo);
+            campioni, Archiviate(valutate), OrigineSerie.ImportataGrezza, completo, impronta);
         return Salva(completo, atleta, massaCorporeaKg, dataOra, [serie]);
     }
 
@@ -64,29 +65,61 @@ public sealed partial class Importazione(Archivio archivio)
         DateTime dataOra, Preferenze preferenze, bool ancheSeGiaImportato = false)
     {
         Archivio.ValidaMassa(massaCorporeaKg);
-        string completo = ControllaFile(percorso, ancheSeGiaImportato);
+        var (completo, impronta) = ControllaFile(percorso, ancheSeGiaImportato);
         var riepilogo = FormatoRiepilogo.LeggiFile(completo);
 
         double soglia = archivio.SogliaPerdita(atleta.Id, esercizio, preferenze.SogliaPerdita);
         const MetricaPrincipale metrica = MetricaPrincipale.VelocitaMedia;
         var elenco = new List<SerieDaSalvare>();
-        foreach (var gruppo in riepilogo.Righe.GroupBy(r => r.CaricoKg))
+        foreach (var gruppo in Serie(riepilogo.Righe))
         {
-            double massaSistema = gruppo.Key + esercizio.QuotaMassaCorporea * massaCorporeaKg;
-            var impostazioni = new ImpostazioniSerie(new ParametriRilevamento(), gruppo.Key, massaSistema, metrica,
+            double carico = gruppo[0].CaricoKg;
+            double massaSistema = carico + esercizio.QuotaMassaCorporea * massaCorporeaKg;
+            var impostazioni = new ImpostazioniSerie(new ParametriRilevamento(), carico, massaSistema, metrica,
                 new ImpostazioniPerdita(soglia));
             var valutate = ValutazionePerdita.Valuta(gruppo.Select(r => r.Misure).ToList(), new HashSet<int>(), impostazioni);
-            elenco.Add(new SerieDaSalvare(0, esercizio.Id, gruppo.Key, StatoSerie.Completa, "importato", soglia, metrica,
-                [], Archiviate(valutate), OrigineSerie.ImportataRiepilogo, completo));
+            elenco.Add(new SerieDaSalvare(0, esercizio.Id, carico, StatoSerie.Completa, "importato", soglia, metrica,
+                [], Archiviate(valutate), OrigineSerie.ImportataRiepilogo, completo, impronta));
         }
         return Salva(completo, atleta, massaCorporeaKg, dataOra, elenco);
     }
 
-    private string ControllaFile(string percorso, bool ancheSeGiaImportato)
+    /// <summary>True se questo file, o una sua copia con lo stesso contenuto, è già stato importato.</summary>
+    public bool GiaImportato(string percorso)
     {
         string completo = Path.GetFullPath(percorso);
-        if (!ancheSeGiaImportato && archivio.GiaImportato(completo)) throw new InvalidOperationException(GiaImportatoMessaggio);
-        return completo;
+        return archivio.GiaImportato(completo, Impronta(completo));
+    }
+
+    /// <summary>Una nuova serie comincia quando cambia il carico o quando il numero di ripetizione riparte.</summary>
+    private static List<List<RigaRiepilogo>> Serie(IReadOnlyList<RigaRiepilogo> righe)
+    {
+        var elenco = new List<List<RigaRiepilogo>>();
+        foreach (var riga in righe)
+        {
+            var ultima = elenco.Count > 0 ? elenco[^1] : null;
+            if (ultima is null || ultima[^1].CaricoKg != riga.CaricoKg || riga.Misure.Numero <= ultima[^1].Misure.Numero)
+                elenco.Add([riga]);
+            else
+                ultima.Add(riga);
+        }
+        return elenco;
+    }
+
+    private (string Completo, string Impronta) ControllaFile(string percorso, bool ancheSeGiaImportato)
+    {
+        string completo = Path.GetFullPath(percorso);
+        string impronta = Impronta(completo);
+        if (!ancheSeGiaImportato && archivio.GiaImportato(completo, impronta))
+            throw new InvalidOperationException(GiaImportatoMessaggio);
+        return (completo, impronta);
+    }
+
+    /// <summary>SHA-256 del contenuto: riconosce lo stesso file copiato in un'altra cartella. Solo lettura.</summary>
+    private static string Impronta(string percorso)
+    {
+        using var flusso = new FileStream(percorso, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(flusso));
     }
 
     /// <summary>Sessione e serie; se una serie non si salva, la sessione appena creata viene tolta.</summary>

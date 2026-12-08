@@ -254,8 +254,15 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
             SogliaPersonaleTesto = "";
             return;
         }
-        double? soglia = _servizi.Archivio.SogliaAtletaEsercizio(atleta.Id, esercizio.Id);
-        SogliaPersonaleTesto = soglia is { } s ? Formato.Num(s * 100, "0.#") : "";
+        try
+        {
+            double? soglia = _servizi.Archivio.SogliaAtletaEsercizio(atleta.Id, esercizio.Id);
+            SogliaPersonaleTesto = soglia is { } s ? Formato.Num(s * 100, "0.#") : "";
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Archivio non disponibile: {e.Message}", errore: true);
+        }
     }
 
     private void Mostra(string testo, bool errore)

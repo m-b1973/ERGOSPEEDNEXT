@@ -44,6 +44,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private bool _segnaleAcustico;
     private int _tick;
     private volatile ErroreSalvataggio? _ultimoErrore;
+    private double? _massaLetta;
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
     [ObservableProperty] private Esercizio? _esercizioSelezionato;
@@ -92,10 +93,10 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     public event EventHandler<DatiBarre>? BarreAggiornate;
     public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
 
-    /// <summary>Alla chiusura: ferma e salva la serie; se il salvataggio non riesce lo dice prima di uscire.</summary>
     /// <summary>Serie in corso o salvataggi di serie interrotte non ancora conclusi: alla chiusura si aspetta.</summary>
     public bool DaConcludere => SerieInCorso || _sessione?.AttendiSalvataggiAsync().IsCompleted == false;
 
+    /// <summary>Alla chiusura: ferma e salva la serie; se il salvataggio non riesce lo dice prima di uscire.</summary>
     public async Task FermaSeInCorsoAsync()
     {
         _ultimoErrore = null;
@@ -118,13 +119,15 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         {
             long? atleta = AtletaSelezionato?.Id, esercizio = EsercizioSelezionato?.Id;
             string massa = MassaCorporeaTesto;
+            double? letta = _massaLetta;
             Atleti.Clear();
             foreach (var a in _servizi.Archivio.Atleti()) Atleti.Add(a);
             Esercizi.Clear();
             foreach (var e in _servizi.Archivio.Esercizi()) Esercizi.Add(e);
             AtletaSelezionato = Atleti.FirstOrDefault(a => a.Id == atleta);
             EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.FirstOrDefault();
-            if (AtletaSelezionato is not null) MassaCorporeaTesto = massa;
+            // il testo scritto resta, a meno che nel frattempo sia stata registrata una massa nuova (scheda Atleti)
+            if (AtletaSelezionato is not null && _massaLetta == letta) MassaCorporeaTesto = massa;
             // atleta modificato o eliminato: la prossima serie apre una sessione nuova con i dati aggiornati
             if (_sessione is not null && _sessione.Atleta != AtletaSelezionato) _sessione = null;
         }
@@ -137,8 +140,15 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     partial void OnAtletaSelezionatoChanged(Atleta? value)
     {
         if (value is null) return;
-        double? massa = _servizi.Archivio.UltimaMassaCorporea(value.Id);
-        MassaCorporeaTesto = massa is { } m ? m.ToString("0.#", CultureInfo.CurrentCulture) : "";
+        try
+        {
+            _massaLetta = _servizi.Archivio.UltimaMassaCorporea(value.Id);
+            MassaCorporeaTesto = _massaLetta is { } m ? m.ToString("0.#", CultureInfo.CurrentCulture) : "";
+        }
+        catch (SqliteException e)
+        {
+            MostraMessaggio($"Archivio non disponibile: {e.Message}", errore: true);
+        }
     }
 
     [RelayCommand]
@@ -208,10 +218,29 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             MostraMessaggio("Inserisci il carico in kg (0 se a corpo libero).", errore: true);
             return;
         }
+        try
+        {
+            // atleta ed esercizio possono essere stati modificati o eliminati in un'altra schermata durante la serie precedente
+            var atletaAttuale = _servizi.Archivio.Atleti().FirstOrDefault(a => a.Id == atleta.Id);
+            var esercizioAttuale = _servizi.Archivio.Esercizi().FirstOrDefault(e => e.Id == esercizio.Id);
+            if (atletaAttuale is null || esercizioAttuale is null)
+            {
+                Attivata();
+                MostraMessaggio("L'atleta o l'esercizio scelto non è più nell'archivio: scegline un altro.", errore: true);
+                return;
+            }
+            atleta = atletaAttuale;
+            esercizio = esercizioAttuale;
+        }
+        catch (SqliteException e)
+        {
+            MostraMessaggio($"Archivio non disponibile: {e.Message}", errore: true);
+            return;
+        }
 
         try
         {
-            if (_sessione is null || _sessione.Atleta.Id != atleta.Id || _sessione.MassaCorporeaKg != massa)
+            if (_sessione is null || _sessione.Atleta != atleta || _sessione.MassaCorporeaKg != massa)
             {
                 var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa, log: _servizi.Log);
                 sessione.SerieSalvata += (_, r) => SulThreadGrafico(() => AlSalvataggio(sessione, r));

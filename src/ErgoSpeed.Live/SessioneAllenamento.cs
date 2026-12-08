@@ -109,6 +109,12 @@ public sealed class SessioneAllenamento
             if (!_salvate.Add(serie)) return null;
             try
             {
+                // sessione eliminata dallo storico nel frattempo: se ne apre una nuova invece di perdere la serie
+                if (_sessioneId is { } esistente && !_archivio.EsisteSessione(esistente))
+                {
+                    _sessioneId = null;
+                    _serieSalvate = 0;
+                }
                 _sessioneId ??= _archivio.CreaSessione(Atleta.Id, _adesso(), MassaCorporeaKg);
                 var imp = serie.Impostazioni;
                 string riferimento = esito.Ripetizioni.Any(r => r.Perdita?.Tipo == TipoRiferimento.Profilo) ? "profilo" : "serie";

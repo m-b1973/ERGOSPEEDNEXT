@@ -99,6 +99,9 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     /// <summary>Per i grafici della vista; null = nessuna serie selezionata.</summary>
     public event EventHandler<SerieSalvata?>? SerieCaricata;
 
+    /// <summary>Serie disegnata adesso: la vista, ricreata a ogni apertura della sezione, la ridisegna quando si collega.</summary>
+    public SerieSalvata? SerieMostrata { get; private set; }
+
     public void Attivata()
     {
         try
@@ -134,7 +137,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         Serie.Clear();
         Ripetizioni.Clear();
-        SerieCaricata?.Invoke(this, null);
+        MostraSerie(null);
         NoteSessione = value?.Note ?? "";
         if (value is null) return;
         try
@@ -153,14 +156,14 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         Ripetizioni.Clear();
         if (value is null)
         {
-            SerieCaricata?.Invoke(this, null);
+            MostraSerie(null);
             return;
         }
         try
         {
             var serie = _servizi.Archivio.LeggiSerie(value.Id);
             foreach (var r in serie.Ripetizioni) Ripetizioni.Add(new RigaRipetizioneStorico(r, serie.Metrica));
-            SerieCaricata?.Invoke(this, serie);
+            MostraSerie(serie);
         }
         catch (Exception e) when (e is SqliteException or KeyNotFoundException or NotSupportedException)
         {
@@ -226,7 +229,16 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
             Filter = "File di ErgoSpeed (*.csv)|*.csv|Tutti i file (*.*)|*.*",
         };
         if (dialogo.ShowDialog() != true) return;
-        var vm = new ImportaViewModel(_servizi, dialogo.FileName);
+        ImportaViewModel vm;
+        try
+        {
+            vm = new ImportaViewModel(_servizi, dialogo.FileName);
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Archivio non disponibile: {e.Message}", errore: true);
+            return;
+        }
         var finestra = new Views.ImportaWindow(vm) { Owner = Application.Current.MainWindow };
         if (finestra.ShowDialog() != true || vm.Esito is not { } esito) return;
         Attivata();
@@ -253,6 +265,12 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         {
             Mostra($"Archivio non disponibile: {e.Message}", errore: true);
         }
+    }
+
+    private void MostraSerie(SerieSalvata? serie)
+    {
+        SerieMostrata = serie;
+        SerieCaricata?.Invoke(this, serie);
     }
 
     private void Mostra(string testo, bool errore)

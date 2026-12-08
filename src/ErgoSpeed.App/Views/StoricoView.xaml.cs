@@ -25,7 +25,9 @@ public partial class StoricoView : UserControl
     {
         if (_vm is not null) _vm.SerieCaricata -= Disegna;
         _vm = vm;
-        if (_vm is not null) _vm.SerieCaricata += Disegna;
+        if (_vm is null) return;
+        _vm.SerieCaricata += Disegna;
+        Disegna(this, _vm.SerieMostrata);
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)

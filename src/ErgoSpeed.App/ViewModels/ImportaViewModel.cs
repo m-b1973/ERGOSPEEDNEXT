@@ -70,7 +70,16 @@ public sealed partial class ImportaViewModel : ObservableObject
         }
         _dataOraTesto = data?.ToString("dd/MM/yyyy HH:mm", Italiano) ?? "";
         _esercizioSelezionato ??= Esercizi.FirstOrDefault();
-        GiaImportato = Tipo != TipoFileVecchio.Sconosciuto && servizi.Archivio.GiaImportato(Path.GetFullPath(percorso));
+        try
+        {
+            // anche una copia dello stesso file in un'altra cartella risulta già importata
+            GiaImportato = Tipo != TipoFileVecchio.Sconosciuto && new Importazione(servizi.Archivio).GiaImportato(percorso);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Tipo = TipoFileVecchio.Sconosciuto;
+            Descrizione = $"Il file non si può leggere: {e.Message}";
+        }
     }
 
     public string Percorso { get; }
@@ -89,8 +98,15 @@ public sealed partial class ImportaViewModel : ObservableObject
 
     partial void OnAtletaSelezionatoChanged(Atleta? value)
     {
-        if (value is not null && _servizi.Archivio.UltimaMassaCorporea(value.Id) is { } kg)
-            MassaTesto = Formato.Num(kg, "0.#");
+        try
+        {
+            if (value is not null && _servizi.Archivio.UltimaMassaCorporea(value.Id) is { } kg)
+                MassaTesto = Formato.Num(kg, "0.#");
+        }
+        catch (SqliteException e)
+        {
+            Errore($"Archivio non disponibile: {e.Message}");
+        }
     }
 
     [RelayCommand]

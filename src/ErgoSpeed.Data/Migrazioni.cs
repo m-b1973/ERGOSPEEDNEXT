@@ -58,6 +58,10 @@ internal static class Migrazioni
         CREATE INDEX IX_Serie_Sessione ON Serie (SessioneId);
         CREATE INDEX IX_Serie_FileOrigine ON Serie (FileOrigine COLLATE NOCASE);
         """,
+        """
+        ALTER TABLE Serie ADD COLUMN ImprontaOrigine TEXT;
+        CREATE INDEX IX_Serie_ImprontaOrigine ON Serie (ImprontaOrigine);
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;
