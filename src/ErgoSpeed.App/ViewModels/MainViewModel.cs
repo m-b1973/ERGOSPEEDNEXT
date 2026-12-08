@@ -31,8 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new Sezione("Allenamento", Live),
             new Sezione("Atleti", new AtletiViewModel(servizi)),
-            new Sezione("Profili", new SegnapostoViewModel("Profili",
-                "Profili carico-velocità e forza-velocità, 1RM stimato e zone: arrivano con il prossimo aggiornamento.")),
+            new Sezione("Profili", new ProfiliViewModel(servizi)),
             new Sezione("Storico e report", new StoricoViewModel(servizi)),
             new Sezione("Impostazioni", Impostazioni),
         ];
