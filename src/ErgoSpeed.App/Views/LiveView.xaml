@@ -96,6 +96,8 @@
                                Foreground="{StaticResource TestoSuColore}" />
                     <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="20" HorizontalAlignment="Center"
                                Foreground="{StaticResource TestoSuColore}" />
+                    <TextBlock Text="{Binding DiscesaTesto}" FontSize="20" HorizontalAlignment="Center"
+                               Foreground="{StaticResource TestoSuColore}" />
                     <TextBlock Text="{Binding PerditaTesto}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center"
                                Margin="0,10,0,0" Foreground="{StaticResource TestoSuColore}" />
                     <TextBlock Text="{Binding RiferimentoTesto}" FontSize="16" HorizontalAlignment="Center"
@@ -137,6 +139,10 @@
                     <DataGridTextColumn Header="Durata (s)" Binding="{Binding Durata}" />
                     <DataGridTextColumn Header="Propulsiva (s)" Binding="{Binding DurataPropulsiva}" />
                     <DataGridTextColumn Header="Potenza (W)" Binding="{Binding Potenza}" />
+                    <DataGridTextColumn Header="Ecc. durata (s)" Binding="{Binding EccDurata}" />
+                    <DataGridTextColumn Header="Ecc. V media (m/s)" Binding="{Binding EccVelocitaMedia}" />
+                    <DataGridTextColumn Header="Ecc. V picco (m/s)" Binding="{Binding EccVelocitaPicco}" />
+                    <DataGridTextColumn Header="Ecc./Conc." Binding="{Binding RapportoTempi}" />
                     <DataGridTextColumn Header="Perdita" Binding="{Binding Perdita}" />
                 </DataGrid.Columns>
             </DataGrid>

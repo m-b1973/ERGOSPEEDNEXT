@@ -103,6 +103,10 @@
                         <DataGridTextColumn Header="Durata" Binding="{Binding Durata}" />
                         <DataGridTextColumn Header="Propulsiva" Binding="{Binding DurataPropulsiva}" />
                         <DataGridTextColumn Header="Potenza" Binding="{Binding Potenza}" />
+                        <DataGridTextColumn Header="Ecc. durata" Binding="{Binding EccDurata}" />
+                        <DataGridTextColumn Header="Ecc. V media" Binding="{Binding EccVelocitaMedia}" />
+                        <DataGridTextColumn Header="Ecc. V picco" Binding="{Binding EccVelocitaPicco}" />
+                        <DataGridTextColumn Header="Ecc./Conc." Binding="{Binding RapportoTempi}" />
                         <DataGridTextColumn Header="Perdita" Binding="{Binding Perdita}" />
                     </DataGrid.Columns>
                 </DataGrid>

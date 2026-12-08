@@ -28,6 +28,10 @@ public sealed class RigaRipetizione(RipetizioneDalVivo r, MetricaPrincipale metr
     public string Durata => r.Misure.Concentrica.DurataS.ToString("0.00", CultureInfo.CurrentCulture);
     public string DurataPropulsiva => r.Misure.Propulsiva.DurataPropulsivaS.ToString("0.00", CultureInfo.CurrentCulture);
     public string Potenza => r.Misure.Propulsiva.PotenzaMediaW.ToString("0", CultureInfo.CurrentCulture);
+    public string EccDurata => TestiEccentrica.Durata(r.Misure);
+    public string EccVelocitaMedia => TestiEccentrica.VelocitaMedia(r.Misure);
+    public string EccVelocitaPicco => TestiEccentrica.VelocitaPicco(r.Misure);
+    public string RapportoTempi => TestiEccentrica.Rapporto(r.Misure);
     public string Perdita => r.Esclusa ? "esclusa"
         : r.Perdita is { } p ? Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture) : "";
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
@@ -63,6 +67,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     [ObservableProperty] private string _valoreGrande = "–";
     [ObservableProperty] private Brush _coloreGrande;
     [ObservableProperty] private string _dettaglioRipetizione = "";
+    [ObservableProperty] private string _discesaTesto = "";
     [ObservableProperty] private string _perditaTesto = "";
     [ObservableProperty] private string _riferimentoTesto = "";
     [ObservableProperty] private string _intestazione = "Scegli atleta, esercizio e carico, poi premi AVVIA SERIE o la barra spaziatrice.";
@@ -369,13 +374,14 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         {
             ValoreGrande = "–";
             ColoreGrande = Colori.Accento;
-            DettaglioRipetizione = PerditaTesto = RiferimentoTesto = "";
+            DettaglioRipetizione = DiscesaTesto = PerditaTesto = RiferimentoTesto = "";
         }
         else
         {
             ValoreGrande = ultima.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
             ColoreGrande = Colori.Zona(ultima.Perdita?.Colore);
             DettaglioRipetizione = $"Ripetizione {ultima.Numero} · {(metrica == MetricaPrincipale.Mpv ? "MPV" : "velocità media")} m/s";
+            DiscesaTesto = TestiEccentrica.Discesa(ultima.Misure);
             PerditaTesto = ultima.Perdita is { } p
                 ? $"Perdita {Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture)}" : "";
             RiferimentoTesto = ultima.Perdita?.Tipo == TipoRiferimento.Profilo

@@ -8,13 +8,14 @@ public partial class StoricoView : UserControl
 {
     private static readonly ScottPlot.Color Accento = ScottPlot.Color.FromHex("#2D9CDB");
     private static readonly ScottPlot.Color Grigio = ScottPlot.Color.FromHex("#5F6368");
+    private static readonly ScottPlot.Color Arancione = ScottPlot.Color.FromHex("#F2994A");
 
     private StoricoViewModel? _vm;
 
     public StoricoView()
     {
         InitializeComponent();
-        Stile(GraficoBarre.Plot, "Ripetizioni", "m/s");
+        Stile(GraficoBarre.Plot, "Ripetizioni: concentrica (blu) ed eccentrica (arancione)", "m/s");
         Stile(GraficoTraccia.Plot, "Posizione", "mm");
         Loaded += (_, _) => Attacca(DataContext as StoricoViewModel);
         Unloaded += (_, _) => Attacca(null);
@@ -48,16 +49,33 @@ public partial class StoricoView : UserControl
         traccia.Clear();
         if (serie is not null && serie.Ripetizioni.Count > 0)
         {
-            var valori = serie.Ripetizioni.Select(r => r.Misure.Valore(serie.Metrica)).ToArray();
-            var grafico = barre.Add.Bars(valori.Select(v => double.IsFinite(v) ? v : 0).ToArray());
-            for (int i = 0; i < grafico.Bars.Count; i++)
+            var elenco = new List<ScottPlot.Bar>();
+            double massimo = 0;
+            for (int i = 0; i < serie.Ripetizioni.Count; i++)
             {
-                grafico.Bars[i].Position = i + 1;
-                grafico.Bars[i].FillColor = serie.Ripetizioni[i].Esclusa ? Grigio : Accento;
+                var r = serie.Ripetizioni[i];
+                double concentrica = r.Misure.Valore(serie.Metrica);
+                double eccentrica = r.Misure.Eccentrica?.VelocitaMediaMs ?? double.NaN;
+                if (double.IsFinite(concentrica))
+                {
+                    elenco.Add(new ScottPlot.Bar
+                    {
+                        Position = i + 1 - 0.2, Value = concentrica, Size = 0.38, FillColor = r.Esclusa ? Grigio : Accento,
+                    });
+                    massimo = Math.Max(massimo, concentrica);
+                }
+                if (double.IsFinite(eccentrica))
+                {
+                    elenco.Add(new ScottPlot.Bar
+                    {
+                        Position = i + 1 + 0.2, Value = eccentrica, Size = 0.38, FillColor = r.Esclusa ? Grigio : Arancione,
+                    });
+                    massimo = Math.Max(massimo, eccentrica);
+                }
             }
-            double massimo = valori.Where(double.IsFinite).DefaultIfEmpty(0).Max();
-            barre.Axes.SetLimits(0.4, valori.Length + 0.6, 0, massimo * 1.15 + 0.05);
-            barre.Axes.Bottom.TickGenerator = LiveView.TacchePerRipetizione(valori.Length);
+            if (elenco.Count > 0) barre.Add.Bars(elenco);
+            barre.Axes.SetLimits(0.4, serie.Ripetizioni.Count + 0.6, 0, massimo * 1.15 + 0.05);
+            barre.Axes.Bottom.TickGenerator = LiveView.TacchePerRipetizione(serie.Ripetizioni.Count);
         }
         if (serie is { Campioni.Count: > 1 })
         {

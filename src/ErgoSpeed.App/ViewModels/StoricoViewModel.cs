@@ -56,6 +56,10 @@ public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, MetricaPrinc
     public string Durata => Formato.Num(r.Misure.Concentrica.DurataS, "0.00");
     public string DurataPropulsiva => Formato.Num(r.Misure.Propulsiva.DurataPropulsivaS, "0.00");
     public string Potenza => Formato.Num(r.Misure.Propulsiva.PotenzaMediaW, "0");
+    public string EccDurata => TestiEccentrica.Durata(r.Misure);
+    public string EccVelocitaMedia => TestiEccentrica.VelocitaMedia(r.Misure);
+    public string EccVelocitaPicco => TestiEccentrica.VelocitaPicco(r.Misure);
+    public string RapportoTempi => TestiEccentrica.Rapporto(r.Misure);
     public string Perdita => r.Esclusa ? "esclusa" : r.Perdita is { } p ? Formato.Num(Math.Max(0, p) * 100, "0") + "%" : "";
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Testo;
 }
