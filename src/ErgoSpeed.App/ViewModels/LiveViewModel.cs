@@ -52,6 +52,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     [ObservableProperty] private string _nuovoCognome = "";
     [ObservableProperty] private string _massaCorporeaTesto = "";
     [ObservableProperty] private string _caricoTesto = "";
+    [ObservableProperty] private bool _sessioneProfilo;
+    [ObservableProperty] private string _zonaMinTesto = "";
+    [ObservableProperty] private string _zonaMaxTesto = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TestoAvviaFerma), nameof(ConfigurazioneModificabile))]
@@ -218,6 +221,18 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             MostraMessaggio("Inserisci il carico in kg (0 se a corpo libero).", errore: true);
             return;
         }
+        (double MinPercento, double MaxPercento)? zona = null;
+        if (!string.IsNullOrWhiteSpace(ZonaMinTesto) || !string.IsNullOrWhiteSpace(ZonaMaxTesto))
+        {
+            if (!Numeri.ProvaLeggi(ZonaMinTesto, out double zonaMin) || !Numeri.ProvaLeggi(ZonaMaxTesto, out double zonaMax))
+            {
+                MostraMessaggio("Zona obiettivo: scrivi due percentuali dell'1RM, ad esempio 70 e 80, oppure lasciale vuote.",
+                    errore: true);
+                return;
+            }
+            zona = (zonaMin, zonaMax);
+        }
+        var tipo = SessioneProfilo ? TipoSessione.Profilo : TipoSessione.Allenamento;
         try
         {
             // atleta ed esercizio possono essere stati modificati o eliminati in un'altra schermata durante la serie precedente
@@ -240,9 +255,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
         try
         {
-            if (_sessione is null || _sessione.Atleta != atleta || _sessione.MassaCorporeaKg != massa)
+            if (_sessione is null || _sessione.Atleta != atleta || _sessione.MassaCorporeaKg != massa
+                || _sessione.Tipo != tipo || _sessione.ZonaObiettivoPercento != zona)
             {
-                var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa, log: _servizi.Log);
+                var sessione = new SessioneAllenamento(_servizi.Archivio, _servizi.Sensore, atleta, massa, log: _servizi.Log,
+                    tipo: tipo, zonaObiettivo: zona);
                 sessione.SerieSalvata += (_, r) => SulThreadGrafico(() => AlSalvataggio(sessione, r));
                 sessione.ErroreSalvataggio += (_, err) =>
                 {
@@ -263,10 +280,17 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             serie.NuovaRipetizione += (_, r) => AlNuovaRipetizione(r);
 
             MostraRipetizioni([]);
+            string zonaTesto = zona is { } zp && serie.Impostazioni.ZonaObiettivo is { } zv
+                ? $" · zona {Formato.Num(zp.MinPercento, "0")}–{Formato.Num(zp.MaxPercento, "0")}% 1RM = " +
+                  $"{Formato.Num(zv.MinMs, "0.00")}–{Formato.Num(zv.MaxMs, "0.00")} m/s"
+                : "";
             Intestazione = $"{atleta.NomeCompleto} · {esercizio.Nome} · {carico.ToString("0.#", CultureInfo.CurrentCulture)} kg · " +
-                           $"serie {_sessione.SerieSalvate + 1}";
+                           $"serie {_sessione.SerieSalvate + 1}{zonaTesto}" +
+                           (tipo == TipoSessione.Profilo ? " · sessione di profilo" : "");
             SerieInCorso = true;
-            MostraMessaggio("Serie in corso: premi FERMA SERIE o la barra spaziatrice alla fine.", errore: false);
+            MostraMessaggio(zona is not null && serie.Impostazioni.ZonaObiettivo is null
+                    ? "Zona obiettivo non applicata: serve un profilo carico-velocità valido per questo esercizio (schermata Profili)."
+                    : "Serie in corso: premi FERMA SERIE o la barra spaziatrice alla fine.", errore: false);
             _tick = 0;
             _timer.Start();
         }
@@ -354,7 +378,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             DettaglioRipetizione = $"Ripetizione {ultima.Numero} · {(metrica == MetricaPrincipale.Mpv ? "MPV" : "velocità media")} m/s";
             PerditaTesto = ultima.Perdita is { } p
                 ? $"Perdita {Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture)}" : "";
-            RiferimentoTesto = ultima.Perdita?.Tipo == TipoRiferimento.Profilo ? "rif. profilo" : "rif. serie";
+            RiferimentoTesto = ultima.Perdita?.Tipo == TipoRiferimento.Profilo
+                ? $"rif. profilo {_sessione?.ProfiloSerieCorrente?.Data.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture)}"
+                : "rif. serie";
         }
 
         double? linea = ultima?.Perdita is { } q && _serie is not null

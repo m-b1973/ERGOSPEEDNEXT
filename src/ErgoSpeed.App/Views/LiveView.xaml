@@ -68,6 +68,16 @@
                     <TextBlock Style="{StaticResource Etichetta}" Text="Carico (kg)" />
                     <TextBox Width="120" Text="{Binding CaricoTesto, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Zona obiettivo (% 1RM, facoltativa)" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="70" Text="{Binding ZonaMinTesto, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="–" FontSize="18" VerticalAlignment="Center" Margin="6,0,6,0" />
+                        <TextBox Width="70" Text="{Binding ZonaMaxTesto, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </StackPanel>
+                <CheckBox Content="Sessione di profilo (carichi crescenti)" IsChecked="{Binding SessioneProfilo}"
+                          FontSize="16" VerticalAlignment="Bottom" Margin="0,0,18,18" />
             </WrapPanel>
         </DockPanel>
 

@@ -123,9 +123,22 @@
                         <Button Content="Rimuovi" Command="{Binding RimuoviSogliaCommand}" />
                     </StackPanel>
 
-                    <TextBlock Style="{StaticResource Titolo}" Text="1RM e profili" />
-                    <TextBlock FontSize="16" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap"
-                               Text="1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo, arrivano con i profili nel prossimo aggiornamento." />
+                    <TextBlock Style="{StaticResource Titolo}" Text="1RM e profili (ultimo per esercizio)" />
+                    <TextBlock Style="{StaticResource Etichetta}"
+                               Text="Andamento nel tempo, grafici e creazione dei profili: schermata Profili. ⚠ = R² sotto il minimo." />
+                    <DataGrid ItemsSource="{Binding ProfiliAtleta}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+                              HeadersVisibility="Column" MaxHeight="260">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Esercizio" Binding="{Binding Esercizio}" />
+                            <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
+                            <DataGridTextColumn Header="Metrica" Binding="{Binding Metrica}" />
+                            <DataGridTextColumn Header="1RM stimato" Binding="{Binding UnoRm}" />
+                            <DataGridTextColumn Header="R²" Binding="{Binding R2}" />
+                            <DataGridTextColumn Header="F0" Binding="{Binding F0}" />
+                            <DataGridTextColumn Header="V0" Binding="{Binding V0}" />
+                            <DataGridTextColumn Header="Pmax" Binding="{Binding Pmax}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

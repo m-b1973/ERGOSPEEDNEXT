@@ -51,6 +51,7 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
     public ObservableCollection<RigaMassa> StoricoMassa { get; } = [];
     public ObservableCollection<RigaSessioneAtleta> UltimeSessioni { get; } = [];
     public ObservableCollection<Esercizio> Esercizi { get; } = [];
+    public ObservableCollection<RigaProfilo> ProfiliAtleta { get; } = [];
 
     public bool SchedaVisibile => AtletaSelezionato is not null || _nuovo;
     public bool AtletaEsistente => AtletaSelezionato is not null;
@@ -232,6 +233,7 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
     {
         StoricoMassa.Clear();
         UltimeSessioni.Clear();
+        ProfiliAtleta.Clear();
         if (AtletaSelezionato is not { } atleta) return;
         try
         {
@@ -239,6 +241,9 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
                 StoricoMassa.Add(new RigaMassa(m.Data.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture), Formato.Kg(m.Kg)));
             foreach (var s in _servizi.Archivio.Sessioni(new FiltroSessioni(AtletaId: atleta.Id), limite: 10))
                 UltimeSessioni.Add(new RigaSessioneAtleta(Formato.Data(s.DataOra), s.Esercizi, $"{s.NumeroSerie} serie", s.Note ?? ""));
+            double r2Minimo = _servizi.Archivio.LeggiPreferenze().R2Minimo;
+            var nomi = _servizi.Archivio.Esercizi().ToDictionary(e => e.Id, e => e.Nome);
+            foreach (var p in _servizi.Archivio.UltimiProfili(atleta.Id)) ProfiliAtleta.Add(new RigaProfilo(p, r2Minimo, nomi));
             CaricaSogliaPersonale();
         }
         catch (SqliteException e)

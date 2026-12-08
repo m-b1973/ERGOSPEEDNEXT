@@ -46,6 +46,9 @@
                           ItemsSource="{Binding Metriche}" SelectedItem="{Binding Metrica}" DisplayMemberPath="Nome" />
                 <TextBlock Style="{StaticResource Etichetta}" Text="Soglia generale di perdita di velocità (%)" />
                 <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding SogliaPercentuale, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Style="{StaticResource Etichetta}"
+                           Text="R² minimo dei profili (sotto questo valore il profilo non si usa come riferimento)" />
+                <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding R2MinimoTesto, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox Content="Segnale acustico quando la perdita raggiunge la soglia" IsChecked="{Binding SegnaleAcustico}" />
 
                 <TextBlock Style="{StaticResource Titolo}" Text="Rilevamento delle ripetizioni" />

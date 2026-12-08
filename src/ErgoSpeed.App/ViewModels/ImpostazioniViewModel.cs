@@ -21,6 +21,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
 
     [ObservableProperty] private OpzioneMetrica _metrica;
     [ObservableProperty] private string _sogliaPercentuale = "";
+    [ObservableProperty] private string _r2MinimoTesto = "";
     [ObservableProperty] private bool _segnaleAcustico;
     [ObservableProperty] private string _fileSimulatore = "";
     [ObservableProperty] private string _durataMinimaTesto = "";
@@ -64,6 +65,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
             var p = _servizi.Archivio.LeggiPreferenze();
             Metrica = Metriche.Single(m => m.Valore == p.Metrica);
             SogliaPercentuale = Formato.Num(p.SogliaPerdita * 100, "0.#");
+            R2MinimoTesto = Formato.Num(p.R2Minimo, "0.00");
             SegnaleAcustico = p.SegnaleAcustico;
             FileSimulatore = p.SimulatoreFile ?? "";
             var r = _servizi.Archivio.LeggiRilevamento();
@@ -98,6 +100,11 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
             Mostra("Soglia di perdita non valida: inserire un valore tra 1 e 99 (%).", errore: true);
             return;
         }
+        if (!Numeri.ProvaLeggi(R2MinimoTesto, out double r2Minimo))
+        {
+            Mostra("R² minimo dei profili: scrivi un numero tra 0,50 e 0,99, ad esempio 0,90.", errore: true);
+            return;
+        }
         if (!Numeri.ProvaLeggi(DurataMinimaTesto, out double durata) || !Numeri.ProvaLeggi(SogliaVelocitaTesto, out double velocita)
             || !Numeri.ProvaLeggi(FermoTesto, out double fermo))
         {
@@ -116,7 +123,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
             var prima = _servizi.Archivio.LeggiPreferenze();
             // prima il rilevamento, che controlla i suoi valori: se sono sbagliati non si scrive niente
             _servizi.Archivio.SalvaRilevamento(rilevamento);
-            _servizi.Archivio.SalvaPreferenze(new Preferenze(Metrica.Valore, percentuale / 100, SegnaleAcustico, file));
+            _servizi.Archivio.SalvaPreferenze(new Preferenze(Metrica.Valore, percentuale / 100, SegnaleAcustico, file, r2Minimo));
             Mostra(prima.SimulatoreFile == file
                 ? "Impostazioni salvate: valgono dalla prossima serie."
                 : "Impostazioni salvate. Il cambio di sensore vale dal prossimo avvio del programma.", errore: false);
