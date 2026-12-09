@@ -12,6 +12,10 @@ public sealed partial class Archivio
         "EccInizioS, EccAmpiezzaMm, EccDurataS, EccVelocitaMediaMs, EccVelocitaPiccoMs, EccTempoAlPiccoS, EccPosizionePiccoMm, " +
         "PropDurataS, PropPercentuale, MpvMs, ForzaMediaN, PotenzaMediaW, PotenzaPiccoW";
 
+    /// <summary>Le 30 colonne delle misure da accelerazione (migrazione 5), salita poi discesa, nell'ordine di MisureDinamiche.</summary>
+    private static readonly string ColonneDinamica = string.Join(", ",
+        new[] { "Con", "Ecc" }.SelectMany(f => MisureDinamiche.Nomi.Select(n => f + n)));
+
     /// <summary>Nuova sessione; la massa corporea viene registrata anche nello storico dell'atleta (§11).</summary>
     public long CreaSessione(long atletaId, DateTime dataOra, double massaCorporeaKg,
         TipoSessione tipo = TipoSessione.Allenamento, string? note = null, double? zonaMinPercento = null,
@@ -62,7 +66,7 @@ public sealed partial class Archivio
             ("$id", id), ("$d", CodificaCampioni.Comprimi(s.Campioni)), ("$v", CodificaCampioni.Versione));
         campioni.ExecuteNonQuery();
 
-        string segnaposti = string.Join(", ", Enumerable.Range(0, 23).Select(i => "$p" + i));
+        string segnaposti = string.Join(", ", Enumerable.Range(0, 54).Select(i => "$p" + i));
         foreach (var r in s.Ripetizioni)
         {
             var m = r.Misure;
@@ -76,9 +80,11 @@ public sealed partial class Archivio
                 ecc?.TempoAlPiccoS, ecc?.PosizionePiccoMm,
                 m.Propulsiva.DurataPropulsivaS, m.Propulsiva.PercentualePropulsiva, m.Propulsiva.MpvMs,
                 m.Propulsiva.ForzaMediaN, m.Propulsiva.PotenzaMediaW, m.Propulsiva.PotenzaPiccoW,
+                .. Dinamica(m.DinamicaConcentrica), .. Dinamica(m.DinamicaEccentrica),
+                m.DinamicaConcentrica is null ? 0 : 1,
             ];
             using var rip = Comando(c, t,
-                $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}) VALUES ($id, {segnaposti})",
+                $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}, {ColonneDinamica}, DinamicaCalcolata) VALUES ($id, {segnaposti})",
                 [("$id", id), .. valori.Select((v, i) => ("$p" + i, Finito(v)))]);
             rip.ExecuteNonQuery();
         }
@@ -118,7 +124,7 @@ public sealed partial class Archivio
 
     private static List<RipetizioneArchiviata> LeggiRipetizioni(SqliteConnection c, long serieId)
     {
-        using var cmd = Comando(c, null, $"SELECT {ColonneRipetizione} FROM Ripetizione WHERE SerieId = $id ORDER BY Numero",
+        using var cmd = Comando(c, null, $"SELECT {ColonneRipetizione}, {ColonneDinamica}, DinamicaCalcolata FROM Ripetizione WHERE SerieId = $id ORDER BY Numero",
             ("$id", serieId));
         using var r = cmd.ExecuteReader();
         var elenco = new List<RipetizioneArchiviata>();
@@ -128,11 +134,27 @@ public sealed partial class Archivio
             MisureFase? eccentrica = r.IsDBNull(10) ? null
                 : new MisureFase(VersoFase.Eccentrica, D(r, 10), D(r, 11), D(r, 12), D(r, 13), D(r, 14), D(r, 15), D(r, 16));
             var propulsiva = new MisurePropulsive(D(r, 17), D(r, 18), D(r, 19), D(r, 20), D(r, 21), D(r, 22));
-            elenco.Add(new RipetizioneArchiviata(new Ripetizione(r.GetInt32(0), concentrica, propulsiva, eccentrica),
-                r.GetInt64(1) != 0, r.IsDBNull(2) ? null : r.GetDouble(2)));
+            // Una fase è calcolata se la ripetizione è segnata e il suo lavoro non è NULL: le serie senza campioni vengono
+            // segnate con tutte le colonne NULL e devono restare senza misure.
+            bool segnata = r.GetInt64(53) != 0;
+            MisureDinamiche? LeggiDinamica(int da) =>
+                segnata && !r.IsDBNull(da + IndiceLavoro)
+                    ? MisureDinamiche.DaOrdine(Enumerable.Range(da, 15).Select(i => D(r, i)).ToList())
+                    : null;
+            var ripetizione = new Ripetizione(r.GetInt32(0), concentrica, propulsiva, eccentrica)
+            {
+                DinamicaConcentrica = LeggiDinamica(23),
+                DinamicaEccentrica = eccentrica is null ? null : LeggiDinamica(38),
+            };
+            elenco.Add(new RipetizioneArchiviata(ripetizione, r.GetInt64(1) != 0, r.IsDBNull(2) ? null : r.GetDouble(2)));
         }
         return elenco;
     }
+
+    private static readonly int IndiceLavoro = MisureDinamiche.Nomi.ToList().IndexOf(nameof(MisureDinamiche.LavoroJ));
+
+    /// <summary>I 15 valori di una fase da salvare (tutti NULL se la fase non ha misure da accelerazione).</summary>
+    private static object?[] Dinamica(MisureDinamiche? d) => d is null ? new object?[15] : d.InOrdine().Cast<object?>().ToArray();
 
     /// <summary>I valori non finiti diventano NULL e si rileggono come NaN.</summary>
     private static object? Finito(object? valore) => valore is double d && !double.IsFinite(d) ? null : valore;

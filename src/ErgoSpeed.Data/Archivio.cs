@@ -44,8 +44,8 @@ public sealed partial class Archivio
     public void Inizializza()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PercorsoDb)!);
-        using var c = Apri();
-        Migrazioni.Applica(c);
+        using (var c = Apri()) Migrazioni.Applica(c);
+        RicalcolaMetricheEstese();
     }
 
     /// <summary>Copia coerente del database in un nuovo file (che non deve esistere).</summary>
