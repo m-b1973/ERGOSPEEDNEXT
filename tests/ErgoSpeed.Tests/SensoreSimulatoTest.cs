@@ -36,7 +36,9 @@ public class SensoreSimulatoTest
         sensore.CampioniRicevuti += (_, lotto) => Interlocked.Add(ref quanti, lotto.Count);
 
         await sensore.AvviaAsync();
-        await Task.Delay(200);
+        // aspetta i primi campioni invece di un tempo fisso: con la suite in parallelo 200 ms a volte non bastavano
+        var limite = DateTime.UtcNow.AddSeconds(5);
+        while (Volatile.Read(ref quanti) == 0 && DateTime.UtcNow < limite) await Task.Delay(20);
         await sensore.FermaAsync();
         int dopoFerma = quanti;
         await Task.Delay(100);
