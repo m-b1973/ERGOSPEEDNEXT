@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:ErgoSpeed.App.ViewModels"
         xmlns:v="clr-namespace:ErgoSpeed.App.Views"
+        Icon="pack://application:,,,/Risorse/ErgoSpeedNext.ico"
         Title="ErgoSpeed Next" Width="1440" Height="900" MinWidth="1100" MinHeight="700"
         WindowState="Maximized" Background="{StaticResource Sfondo}">
     <Window.Resources>

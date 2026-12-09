@@ -1,6 +1,7 @@
 <Window x:Class="ErgoSpeed.App.Views.ImportaWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/Risorse/ErgoSpeedNext.ico"
         Title="Importa file del vecchio ErgoSpeed" Width="720" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="{StaticResource Sfondo}">

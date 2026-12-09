@@ -13,12 +13,17 @@
     <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Risorse\ErgoSpeedNext.ico" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>ErgoSpeedNext</AssemblyName>
     <RootNamespace>ErgoSpeed.App</RootNamespace>
+    <ApplicationIcon>Risorse\ErgoSpeedNext.ico</ApplicationIcon>
     <!-- ThemeMode (tema Fluent scuro) è ancora segnato come sperimentale -->
     <!-- NU1701: SkiaSharp.Views.WPF (usato da ScottPlot.WPF) dichiara solo .NET Framework ma funziona su .NET -->
     <NoWarn>$(NoWarn);WPF0001;NU1701</NoWarn>
