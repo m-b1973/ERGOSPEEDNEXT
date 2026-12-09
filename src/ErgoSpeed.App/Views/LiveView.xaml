@@ -123,7 +123,7 @@
                 <Button Content="Annulla ultima (Ctrl+Z)" Command="{Binding AnnullaUltimaCommand}" Margin="0,0,0,8" />
                 <Button Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" />
             </StackPanel>
-            <DataGrid ItemsSource="{Binding Righe}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+            <DataGrid ItemsSource="{Binding Righe}" SelectedItem="{Binding RipetizioneSelezionata}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
                       HeadersVisibility="Column" CanUserSortColumns="False" SelectionMode="Single">
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">

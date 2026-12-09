@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using ErgoSpeed.Analysis.Profili;
+using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Analysis.Segnale;
 using ErgoSpeed.App.ViewModels;
 
@@ -21,6 +22,11 @@ public partial class LiveView : UserControl
         InitializeComponent();
         Stile(GraficoBarre.Plot, "Ripetizioni", "m/s");
         Stile(GraficoTraccia.Plot, "Traccia dal vivo", "posizione (mm)");
+        InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
+        InterazioneGrafici.Prepara(GraficoTraccia, spostabile: true);
+        GraficoBarre.MouseLeftButtonUp += (_, e) =>
+            _vm?.SelezionaRipetizione((int)Math.Round(InterazioneGrafici.XCliccato(GraficoBarre, e)) - 1);
+        GraficoTraccia.MouseLeftButtonUp += (_, e) => _vm?.SelezionaAlTempo(InterazioneGrafici.XCliccato(GraficoTraccia, e));
         Loaded += (_, _) => Attacca(DataContext as LiveViewModel);
         Unloaded += (_, _) => Attacca(null);
         DataContextChanged += (_, e) => { if (IsLoaded) Attacca(e.NewValue as LiveViewModel); };
@@ -32,12 +38,14 @@ public partial class LiveView : UserControl
         {
             _vm.BarreAggiornate -= DisegnaBarre;
             _vm.TracciaAggiornata -= DisegnaTraccia;
+            _vm.SelezioneCambiata -= AllaSelezione;
         }
         _vm = vm;
         if (_vm is not null)
         {
             _vm.BarreAggiornate += DisegnaBarre;
             _vm.TracciaAggiornata += DisegnaTraccia;
+            _vm.SelezioneCambiata += AllaSelezione;
             if (_vm.UltimeBarre is { } barre) DisegnaBarre(_vm, barre);
             if (_vm.UltimaTraccia is { } traccia) DisegnaTraccia(_vm, traccia);
         }
@@ -53,12 +61,23 @@ public partial class LiveView : UserControl
         plot.YLabel(asseY);
     }
 
+    /// <summary>A serie finita la traccia mostra tutta la serie, così si vede anche una ripetizione vecchia.</summary>
+    private void AllaSelezione(object? sender, EventArgs e)
+    {
+        if (_vm is null) return;
+        if (_vm.UltimeBarre is { } barre) DisegnaBarre(_vm, barre);
+        var traccia = _vm.SerieInCorso ? _vm.UltimaTraccia : _vm.TracciaSerie();
+        if (traccia is not null) DisegnaTraccia(_vm, traccia);
+    }
+
     private void DisegnaBarre(object? sender, DatiBarre dati)
     {
         var plot = GraficoBarre.Plot;
         plot.Clear();
         if (dati.Valori.Count > 0)
         {
+            int scelta = _vm?.IndiceSelezionato ?? -1;
+            if (scelta >= 0 && scelta < dati.Valori.Count) InterazioneGrafici.Evidenzia(plot, scelta + 0.5, scelta + 1.5);
             var barre = plot.Add.Bars(dati.Valori.ToArray());
             for (int i = 0; i < barre.Bars.Count; i++)
             {
@@ -91,6 +110,11 @@ public partial class LiveView : UserControl
         plot.Clear();
         if (traccia.Count > 1)
         {
+            if (_vm?.RipetizioneSelezionata is { } scelta)
+            {
+                var (da, a) = IntervalloRipetizione.Di(scelta.Misure);
+                if (a >= traccia[0].TempoS && da <= traccia[^1].TempoS) InterazioneGrafici.Evidenzia(plot, da, a);
+            }
             double offset = _vm?.OffsetPosizioneMm ?? 0;
             double[] tempi = traccia.Select(p => p.TempoS).ToArray();
             var posizione = plot.Add.Scatter(tempi, traccia.Select(p => p.PosizioneMm - offset).ToArray());

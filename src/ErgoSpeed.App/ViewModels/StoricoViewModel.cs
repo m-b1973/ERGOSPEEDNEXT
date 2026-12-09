@@ -50,6 +50,7 @@ public sealed class RigaSerie(RiepilogoSerie s)
 public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, MetricaPrincipale metrica)
 {
     public int Numero => r.Misure.Numero;
+    public Ripetizione Misure => r.Misure;
     public string Metrica => Formato.Num(r.Misure.Valore(metrica), "0.00");
     public string Mpv => Formato.Num(r.Misure.Propulsiva.MpvMs, "0.00");
     public string VelocitaMedia => Formato.Num(r.Misure.Concentrica.VelocitaMediaMs, "0.00");
@@ -104,6 +105,25 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
 
     /// <summary>Per i grafici della vista; null = nessuna serie selezionata.</summary>
     public event EventHandler<SerieSalvata?>? SerieCaricata;
+
+    /// <summary>Ripetizione scelta nella tabella o con un clic sui grafici: i grafici la evidenziano.</summary>
+    [ObservableProperty] private RigaRipetizioneStorico? _ripetizioneSelezionata;
+
+    public event EventHandler? SelezioneCambiata;
+
+    partial void OnRipetizioneSelezionataChanged(RigaRipetizioneStorico? value) => SelezioneCambiata?.Invoke(this, EventArgs.Empty);
+
+    public int IndiceSelezionato => RipetizioneSelezionata is { } r ? Ripetizioni.IndexOf(r) : -1;
+
+    public void SelezionaRipetizione(int indice)
+    {
+        if (indice >= 0 && indice < Ripetizioni.Count) RipetizioneSelezionata = Ripetizioni[indice];
+    }
+
+    public void SelezionaAlTempo(double tempoS)
+    {
+        if (IntervalloRipetizione.AlTempo(Ripetizioni.Select(r => r.Misure).ToList(), tempoS) is { } i) SelezionaRipetizione(i);
+    }
 
     /// <summary>Serie disegnata adesso: la vista, ricreata a ogni apertura della sezione, la ridisegna quando si collega.</summary>
     public SerieSalvata? SerieMostrata { get; private set; }

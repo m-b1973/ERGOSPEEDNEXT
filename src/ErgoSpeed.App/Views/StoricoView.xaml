@@ -26,7 +26,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" />
+            <RowDefinition Height="*" MinHeight="140" />
             <RowDefinition Height="3*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -98,7 +98,7 @@
                         <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid ItemsSource="{Binding Ripetizioni}" Margin="0,8,0,0">
+                <DataGrid ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}" Margin="0,8,0,0">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="Foreground" Value="{Binding Colore}" />
