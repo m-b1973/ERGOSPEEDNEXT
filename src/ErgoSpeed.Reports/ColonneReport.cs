@@ -1,3 +1,4 @@
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 
@@ -7,12 +8,13 @@ namespace ErgoSpeed.Reports;
 public sealed record Colonna<T>(string Intestazione, Func<T, object> Valore);
 
 /// <summary>Una ripetizione con la sua serie e la sua sessione.</summary>
-public sealed record RigaEsportata(DatiSessione Sessione, SerieReport Serie, RipetizioneArchiviata Ripetizione)
+public sealed record RigaEsportata(DatiSessione Sessione, SerieReport Serie, RipetizioneArchiviata Ripetizione,
+    ContestoMetrica Contesto)
 {
     public Ripetizione Misure => Ripetizione.Misure;
 }
 
-/// <summary>Colonne comuni a CSV ed Excel (§14): concentriche, propulsive ed eccentriche.</summary>
+/// <summary>Colonne comuni a CSV ed Excel (§14): identità della ripetizione e tutte le metriche dell'elenco unico (§8).</summary>
 public static class ColonneReport
 {
     public static IReadOnlyList<Colonna<RigaEsportata>> Ripetizioni { get; } =
@@ -24,20 +26,7 @@ public static class ColonneReport
         new("Carico (kg)", r => r.Serie.Serie.CaricoKg),
         new("Rip.", r => (double)r.Misure.Numero),
         new("Esclusa", r => r.Ripetizione.Esclusa ? "sì" : "no"),
-        new("MPV (m/s)", r => r.Misure.Propulsiva.MpvMs),
-        new("V media (m/s)", r => r.Misure.Concentrica.VelocitaMediaMs),
-        new("V picco (m/s)", r => r.Misure.Concentrica.VelocitaPiccoMs),
-        new("Ampiezza (mm)", r => r.Misure.Concentrica.AmpiezzaMm),
-        new("Durata (s)", r => r.Misure.Concentrica.DurataS),
-        new("Propulsiva (s)", r => r.Misure.Propulsiva.DurataPropulsivaS),
-        new("Forza media (N)", r => r.Misure.Propulsiva.ForzaMediaN),
-        new("Potenza media (W)", r => r.Misure.Propulsiva.PotenzaMediaW),
-        new("Potenza picco (W)", r => r.Misure.Propulsiva.PotenzaPiccoW),
-        new("Perdita (%)", r => r.Ripetizione.Perdita is { } p ? Math.Max(0, p) * 100 : double.NaN),
-        new("Ecc. durata (s)", r => r.Misure.Eccentrica?.DurataS ?? double.NaN),
-        new("Ecc. V media (m/s)", r => r.Misure.Eccentrica?.VelocitaMediaMs ?? double.NaN),
-        new("Ecc. V picco (m/s)", r => r.Misure.Eccentrica?.VelocitaPiccoMs ?? double.NaN),
-        new("Ecc./Conc.", r => MisureEccentriche.RapportoTempi(r.Misure)),
+        .. CatalogoMetriche.DiRipetizione.Select(m => new Colonna<RigaEsportata>(m.Intestazione, r => m.Valore!(r.Contesto))),
     ];
 
     public static IReadOnlyList<Colonna<RigaProfiloReport>> Profili { get; } =
@@ -64,6 +53,6 @@ public static class ColonneReport
     public static IEnumerable<RigaEsportata> Righe(IEnumerable<DatiSessione> sessioni) =>
         from s in sessioni
         from serie in s.Serie
-        from r in serie.Serie.Ripetizioni
-        select new RigaEsportata(s, serie, r);
+        from x in serie.Serie.Ripetizioni.Select((r, i) => (r, i))
+        select new RigaEsportata(s, serie, x.r, serie.Contesti[x.i]);
 }

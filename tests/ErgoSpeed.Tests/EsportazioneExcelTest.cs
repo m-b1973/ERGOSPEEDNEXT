@@ -82,4 +82,14 @@ public sealed class EsportazioneExcelTest : IDisposable
         var sessioni = LetturaReport.Sessioni(_db.Archivio, new FiltroSessioni(AtletaId: _atleta));
         Assert.ThrowsAny<IOException>(() => EsportazioneExcel.Salva(sessioni, [], percorso));
     }
+
+    // EsportazioneExcelTest
+    [Fact]
+    public void Ripetizioni_TutteLeMetricheDellElenco()
+    {
+        var intestazioni = ColonneReport.Ripetizioni.Select(c => c.Intestazione).ToList();
+        Assert.All(ErgoSpeed.Analysis.Metriche.CatalogoMetriche.DiRipetizione, m => Assert.Contains(m.Intestazione, intestazioni));
+        Assert.Contains("Potenza media di spinta (W)", intestazioni);
+        Assert.Equal(intestazioni.Count, intestazioni.Distinct().Count());
+    }
 }
