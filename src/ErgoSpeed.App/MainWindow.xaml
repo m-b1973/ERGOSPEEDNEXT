@@ -9,6 +9,9 @@
         <DataTemplate DataType="{x:Type vm:ImpostazioniViewModel}">
             <v:ImpostazioniView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GuidaViewModel}">
+            <v:GuidaView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ProfiliViewModel}">
             <v:ProfiliView />
         </DataTemplate>

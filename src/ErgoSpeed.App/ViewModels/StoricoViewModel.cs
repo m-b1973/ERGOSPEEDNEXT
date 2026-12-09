@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 using ErgoSpeed.Reports;
@@ -47,24 +48,23 @@ public sealed class RigaSerie(RiepilogoSerie s)
         ? $"{Formato.Num(v, "0.00")} m/s ({(s.Metrica == MetricaPrincipale.Mpv ? "MPV" : "V media")})" : "–";
 }
 
-public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, MetricaPrincipale metrica)
+/// <summary>Una ripetizione nella tabella dello Storico: i testi delle metriche dell'elenco unico per Id.</summary>
+public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, ContestoMetrica c)
 {
     public int Numero => r.Misure.Numero;
     public Ripetizione Misure => r.Misure;
-    public string Metrica => Formato.Num(r.Misure.Valore(metrica), "0.00");
-    public string Mpv => Formato.Num(r.Misure.Propulsiva.MpvMs, "0.00");
-    public string VelocitaMedia => Formato.Num(r.Misure.Concentrica.VelocitaMediaMs, "0.00");
-    public string VelocitaPicco => Formato.Num(r.Misure.Concentrica.VelocitaPiccoMs, "0.00");
-    public string Ampiezza => Formato.Num(r.Misure.Concentrica.AmpiezzaMm, "0");
-    public string Durata => Formato.Num(r.Misure.Concentrica.DurataS, "0.00");
-    public string DurataPropulsiva => Formato.Num(r.Misure.Propulsiva.DurataPropulsivaS, "0.00");
-    public string Potenza => Formato.Num(r.Misure.Propulsiva.PotenzaMediaW, "0");
-    public string EccDurata => TestiEccentrica.Durata(r.Misure);
-    public string EccVelocitaMedia => TestiEccentrica.VelocitaMedia(r.Misure);
-    public string EccVelocitaPicco => TestiEccentrica.VelocitaPicco(r.Misure);
-    public string RapportoTempi => TestiEccentrica.Rapporto(r.Misure);
-    public string Perdita => r.Esclusa ? "esclusa" : r.Perdita is { } p ? Formato.Num(Math.Max(0, p) * 100, "0") + "%" : "";
+    public IReadOnlyDictionary<string, string> Testi { get; } = CatalogoMetriche.DiRipetizione
+        .ToDictionary(m => m.Id, m => Formato.Num(m.Valore!(c), m.Formato));
+    public string Perdita => r.Esclusa ? "esclusa" : Testi["perdita"] is var p && p != "–" ? p + "%" : "";
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Testo;
+}
+
+/// <summary>Un gruppo di colonne della tabella delle ripetizioni che si può mostrare o nascondere.</summary>
+public sealed partial class GruppoVisibile(GruppoMetrica gruppo, bool visibile) : ObservableObject
+{
+    public GruppoMetrica Gruppo => gruppo;
+    public string Nome => CatalogoMetriche.NomeGruppo(gruppo);
+    [ObservableProperty] private bool _visibile = visibile;
 }
 
 public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivabile
@@ -93,6 +93,33 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         _servizi = servizi;
         _coloreMessaggio = Colori.TestoSecondario;
+        IReadOnlySet<GruppoMetrica> visibili;
+        try
+        {
+            visibili = GruppiColonne.Leggi(_servizi.Archivio.LeggiImpostazione(GruppiColonne.Chiave));
+        }
+        catch (SqliteException)
+        {
+            visibili = GruppiColonne.Predefiniti;
+        }
+        Gruppi = GruppiColonne.Tutti.Select(g => new GruppoVisibile(g, visibili.Contains(g))).ToList();
+        foreach (var g in Gruppi) g.PropertyChanged += (_, _) => SalvaGruppi();
+    }
+
+    /// <summary>Gruppi di colonne della tabella delle ripetizioni; la scelta viene ricordata (§8).</summary>
+    public IReadOnlyList<GruppoVisibile> Gruppi { get; }
+
+    private void SalvaGruppi()
+    {
+        try
+        {
+            _servizi.Archivio.ScriviImpostazione(GruppiColonne.Chiave,
+                GruppiColonne.Scrivi(Gruppi.Where(g => g.Visibile).Select(g => g.Gruppo)));
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Scelta delle colonne non salvata: {e.Message}", errore: true);
+        }
     }
 
     public ObservableCollection<Voce> FiltriAtleta { get; } = [];
@@ -188,7 +215,14 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         try
         {
             var serie = _servizi.Archivio.LeggiSerie(value.Id);
-            foreach (var r in serie.Ripetizioni) Ripetizioni.Add(new RigaRipetizioneStorico(r, serie.Metrica));
+            var sessione = SessioneSelezionata?.Dati;
+            var esercizio = _servizi.Archivio.Esercizi().FirstOrDefault(e => e.Id == serie.EsercizioId);
+            var profilo = sessione is null ? null
+                : _servizi.Archivio.UltimoProfilo(sessione.AtletaId, serie.EsercizioId)?.CaricoVelocita;
+            var contesti = ContestiMetriche.DellaSerie(serie, sessione?.MassaCorporeaKg ?? double.NaN, profilo,
+                esercizio?.MvtMs ?? double.NaN);
+            for (int i = 0; i < serie.Ripetizioni.Count; i++)
+                Ripetizioni.Add(new RigaRipetizioneStorico(serie.Ripetizioni[i], contesti[i]));
             MostraSerie(serie);
         }
         catch (Exception e) when (e is SqliteException or KeyNotFoundException or NotSupportedException)

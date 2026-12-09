@@ -1,3 +1,4 @@
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 using ErgoSpeed.Reports;
@@ -84,4 +85,13 @@ public sealed class PdfSessioneTest : IDisposable
     /// <summary>Conta gli oggetti pagina del PDF ("/Type /Page" non seguito da "s").</summary>
     private static int Pagine(byte[] pdf) =>
         System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(pdf), @"/Type\s*/Page(?!s)").Count;
+
+    [Fact]
+    public void Colonne_NumeroPoiPrincipaliDiSalitaPoiDiDiscesa()
+    {
+        var discesa = CatalogoMetriche.Principali.Where(m => m.Id.EndsWith("_ecc", StringComparison.Ordinal) || m.Id == "rapporto_ecc_conc");
+        var salita = CatalogoMetriche.Principali.Except(discesa);
+
+        Assert.Equal(["N°", .. salita.Select(m => m.Intestazione), .. discesa.Select(m => m.Intestazione)], PdfSessione.Colonne);
+    }
 }

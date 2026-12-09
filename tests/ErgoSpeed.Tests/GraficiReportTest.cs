@@ -10,9 +10,11 @@ public class GraficiReportTest
 {
     private static readonly byte[] FirmaPng = [0x89, 0x50, 0x4E, 0x47];
 
-    private static SerieReport SerieProva(params RipetizioneArchiviata[] ripetizioni) =>
-        new(new SerieSalvata(1, 1, 1, 60, 1, StatoSerie.Completa, "serie", 0.1, MetricaPrincipale.Mpv, [], ripetizioni),
-            "Squat");
+    private static SerieReport SerieProva(params RipetizioneArchiviata[] ripetizioni)
+    {
+        var serie = new SerieSalvata(1, 1, 1, 60, 1, StatoSerie.Completa, "serie", 0.1, MetricaPrincipale.Mpv, [], ripetizioni);
+        return new(serie, "Squat", ContestiMetriche.DellaSerie(serie, 80, null, 0.3));
+    }
 
     private static ProfiloForzaVelocita Fv(double caricoOttimale = 60) =>
         new(2000, 2, 1000, -1000, 1, 80, caricoOttimale,

@@ -1,10 +1,11 @@
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 
 namespace ErgoSpeed.Reports;
 
 /// <summary>Una serie salvata con il nome dell'esercizio e i valori riassuntivi dei report.</summary>
-public sealed record SerieReport(SerieSalvata Serie, string Esercizio)
+public sealed record SerieReport(SerieSalvata Serie, string Esercizio, IReadOnlyList<ContestoMetrica> Contesti)
 {
     public IEnumerable<Ripetizione> Valide => Serie.Ripetizioni.Where(r => !r.Esclusa).Select(r => r.Misure);
 
@@ -49,18 +50,26 @@ public static class LetturaReport
     /// </summary>
     public static DatiSessione Sessione(Archivio archivio, long sessioneId, long? esercizioId = null)
     {
+        var sessione = archivio.LeggiSessione(sessioneId);
+        var esercizi = archivio.Esercizi().ToDictionary(e => e.Id);
         var serie = archivio.SerieDellaSessione(sessioneId)
             .Where(s => esercizioId is null || s.EsercizioId == esercizioId)
             .OrderBy(s => s.Ordine)
-            .Select(s => new SerieReport(archivio.LeggiSerie(s.Id, conCampioni: false), s.NomeEsercizio))
+            .Select(s =>
+            {
+                var salvata = archivio.LeggiSerie(s.Id, conCampioni: false);
+                var profilo = archivio.UltimoProfilo(sessione.AtletaId, s.EsercizioId)?.CaricoVelocita;
+                double mvt = esercizi.TryGetValue(s.EsercizioId, out var e) ? e.MvtMs : double.NaN;
+                return new SerieReport(salvata, s.NomeEsercizio,
+                    ContestiMetriche.DellaSerie(salvata, sessione.MassaCorporeaKg, profilo, mvt));
+            })
             .ToList();
-        var esercizi = archivio.Esercizi().ToDictionary(e => e.Id);
         var profili = archivio.ProfiliDellaSessione(sessioneId)
             .Where(p => esercizioId is null || p.EsercizioId == esercizioId)
             .Select(p => Storia(archivio, p, esercizi))
             .OfType<ProfiliEsercizio>()
             .ToList();
-        return new DatiSessione(archivio.LeggiSessione(sessioneId), serie, profili);
+        return new DatiSessione(sessione, serie, profili);
     }
 
     /// <summary>Il profilo con la storia dell'atleta per quell'esercizio fino a lui compreso; KeyNotFoundException se manca.</summary>

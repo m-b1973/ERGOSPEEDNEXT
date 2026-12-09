@@ -34,6 +34,7 @@ public sealed partial class MainViewModel : ObservableObject
             new Sezione("Profili", new ProfiliViewModel(servizi)),
             new Sezione("Storico e report", new StoricoViewModel(servizi)),
             new Sezione("Impostazioni", Impostazioni),
+            new Sezione("Guida alle metriche", new GuidaViewModel()),
         ];
         _sezioneSelezionata = Sezioni[0];
         servizi.Sensore.StatoCambiato += (_, stato) => Application.Current.Dispatcher.InvokeAsync(() => AggiornaStato(stato));

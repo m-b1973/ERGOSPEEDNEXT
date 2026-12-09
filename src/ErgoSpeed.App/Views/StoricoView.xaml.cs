@@ -1,4 +1,6 @@
 using System.Windows.Controls;
+using System.Windows;
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.App.ViewModels;
 using ErgoSpeed.Data;
@@ -13,10 +15,24 @@ public partial class StoricoView : UserControl
 
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
+    private readonly List<(DataGridColumn Colonna, GruppoMetrica Gruppo)> _colonne = [];
 
     public StoricoView()
     {
         InitializeComponent();
+        int posizione = 1; // dopo "N°"
+        foreach (var m in CatalogoMetriche.DiRipetizione.Where(m => m.Id != "perdita"))
+        {
+            var colonna = new DataGridTextColumn
+            {
+                Header = m.Intestazione,
+                Binding = new System.Windows.Data.Binding($"Testi[{m.Id}]"),
+                Visibility = Visibility.Collapsed,
+            };
+            TabellaRipetizioni.Columns.Insert(posizione++, colonna);
+            _colonne.Add((colonna, m.Gruppo));
+        }
+        _colonne.Add((ColonnaPerdita, GruppoMetrica.Ripetizione));
         Stile(GraficoBarre.Plot, "Ripetizioni: concentrica (blu) ed eccentrica (arancione)", "m/s");
         Stile(GraficoTraccia.Plot, "Posizione", "mm");
         InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
@@ -35,12 +51,28 @@ public partial class StoricoView : UserControl
         {
             _vm.SerieCaricata -= Disegna;
             _vm.SelezioneCambiata -= AllaSelezione;
+            foreach (var g in _vm.Gruppi) g.PropertyChanged -= GruppoCambiato;
         }
         _vm = vm;
         if (_vm is null) return;
         _vm.SerieCaricata += Disegna;
         _vm.SelezioneCambiata += AllaSelezione;
+        foreach (var g in _vm.Gruppi) g.PropertyChanged += GruppoCambiato;
+        AggiornaColonne();
         Disegna(this, _vm.SerieMostrata);
+    }
+
+    private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
+
+    private void GruppoCambiato(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => AggiornaColonne();
+
+    /// <summary>Mostra le colonne dei gruppi spuntati e nasconde le altre.</summary>
+    private void AggiornaColonne()
+    {
+        if (_vm is null) return;
+        var visibili = _vm.Gruppi.Where(g => g.Visibile).Select(g => g.Gruppo).ToHashSet();
+        foreach (var (colonna, gruppo) in _colonne)
+            colonna.Visibility = visibili.Contains(gruppo) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)

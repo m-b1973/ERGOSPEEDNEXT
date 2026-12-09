@@ -27,9 +27,12 @@ internal static class StilePdf
             t.TotalPages();
         });
 
-    /// <summary>Tabella con intestazione grigia; le righe attenuate (ripetizioni escluse) sono in grigio.</summary>
+    /// <summary>
+    /// Tabella con intestazione grigia; le righe attenuate (ripetizioni escluse) sono in grigio. Con molte colonne
+    /// dimensioneIntestazione (pt) rimpicciolisce le intestazioni perché non vadano a capo a metà parola.
+    /// </summary>
     public static void Tabella(IContainer contenitore, IReadOnlyList<string> intestazioni,
-        IEnumerable<(IReadOnlyList<string> Valori, bool Attenuata)> righe) =>
+        IEnumerable<(IReadOnlyList<string> Valori, bool Attenuata)> righe, float? dimensioneIntestazione = null) =>
         contenitore.Table(t =>
         {
             t.ColumnsDefinition(d =>
@@ -38,7 +41,11 @@ internal static class StilePdf
             });
             t.Header(h =>
             {
-                foreach (var testo in intestazioni) h.Cell().Element(CellaIntestazione).Text(testo).SemiBold();
+                foreach (var testo in intestazioni)
+                {
+                    var t = h.Cell().Element(CellaIntestazione).Text(testo).SemiBold();
+                    if (dimensioneIntestazione is { } d) t.FontSize(d);
+                }
             });
             foreach (var (valori, attenuata) in righe)
             {

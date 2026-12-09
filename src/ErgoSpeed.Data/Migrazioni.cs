@@ -1,3 +1,4 @@
+using ErgoSpeed.Analysis.Ripetizioni;
 using Microsoft.Data.Sqlite;
 
 namespace ErgoSpeed.Data;
@@ -79,6 +80,9 @@ internal static class Migrazioni
             MassaCorporeaKg REAL NOT NULL, CaricoOttimaleKg REAL, Punti TEXT NOT NULL);
         ALTER TABLE Serie ADD COLUMN ProfiloId INTEGER REFERENCES ProfiloCaricoVelocita(Id) ON DELETE SET NULL;
         """,
+        string.Concat(new[] { "Con", "Ecc" }.SelectMany(fase => MisureDinamiche.Nomi.Select(n =>
+            $"ALTER TABLE Ripetizione ADD COLUMN {fase}{n} REAL;\n"))) +
+        "ALTER TABLE Ripetizione ADD COLUMN DinamicaCalcolata INTEGER NOT NULL DEFAULT 0;\n",
     ];
 
     public static int VersioneCorrente => Passi.Length;

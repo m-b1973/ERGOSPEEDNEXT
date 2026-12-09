@@ -35,17 +35,20 @@ public sealed class EsportazioneCsvTest : IDisposable
         var righe = Righe(testo.ToString());
         Assert.Equal(3, righe.Length);
         Assert.Equal(string.Join(';', ColonneReport.Ripetizioni.Select(c => c.Intestazione)), righe[0]);
-        Assert.StartsWith("Data;Atleta;Esercizio;Serie;Carico (kg);Rip.;Esclusa;MPV (m/s)", righe[0]);
-        Assert.EndsWith("Ecc. durata (s);Ecc. V media (m/s);Ecc. V picco (m/s);Ecc./Conc.", righe[0]);
+        Assert.StartsWith("Data;Atleta;Esercizio;Serie;Carico (kg);Rip.;Esclusa;", righe[0]);
+        var intestazioni = righe[0].Split(';').ToList();
+        int Col(string nome) => intestazioni.IndexOf(nome) is var i and >= 0 ? i : throw new KeyNotFoundException(nome);
+        string[] eccentriche = ["Ecc. durata (s)", "Ecc. V media (m/s)", "Ecc. V picco (m/s)", "Ecc./Conc."];
         var prima = righe[1].Split(';');
-        Assert.Equal(new[] { "01/12/2026 18:00", "Mario Rossi", "Squat", "1", "62,5", "1", "no", "0,95" }, prima[..8]);
-        Assert.Equal("10", prima[16]);
-        Assert.Equal(new[] { "0,8", "0,6", "0,9", "1,6" }, prima[17..]);
+        Assert.Equal(new[] { "01/12/2026 18:00", "Mario Rossi", "Squat", "1", "62,5", "1", "no" }, prima[..7]);
+        Assert.Equal("0,95", prima[Col("MPV (m/s)")]);
+        Assert.Equal("10", prima[Col("Perdita (%)")]);
+        Assert.Equal(new[] { "0,8", "0,6", "0,9", "1,6" }, eccentriche.Select(n => prima[Col(n)]));
         var seconda = righe[2].Split(';');
         Assert.Equal("sì", seconda[6]);
-        Assert.Equal("", seconda[7]);
-        Assert.Equal("", seconda[16]);
-        Assert.Equal(new[] { "", "", "", "" }, seconda[17..]);
+        Assert.Equal("", seconda[Col("MPV (m/s)")]);
+        Assert.Equal("", seconda[Col("Perdita (%)")]);
+        Assert.Equal(new[] { "", "", "", "" }, eccentriche.Select(n => seconda[Col(n)]));
     }
 
     [Theory]
@@ -112,5 +115,18 @@ public sealed class EsportazioneCsvTest : IDisposable
         }));
 
         Assert.False(File.Exists(percorso));
+    }
+
+    [Fact]
+    public void Intestazioni_NonRiusanoNomiDiPrimaConUnAltroSignificato()
+    {
+        // fino al piano 7 "Forza media (N)" e "Potenza media (W)" erano della fase di spinta: ora quelle si chiamano
+        // "… di spinta", e le medie su tutta la fase hanno un nome diverso, così un foglio vecchio non mescola i valori
+        var intestazioni = ColonneReport.Ripetizioni.Select(c => c.Intestazione).ToList();
+
+        Assert.DoesNotContain("Forza media (N)", intestazioni);
+        Assert.DoesNotContain("Potenza media (W)", intestazioni);
+        Assert.Contains("Forza media di spinta (N)", intestazioni);
+        Assert.Contains("Potenza media di spinta (W)", intestazioni);
     }
 }

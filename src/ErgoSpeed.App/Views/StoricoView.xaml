@@ -86,6 +86,8 @@
                     <Button Content="CSV ripetizioni" Command="{Binding CsvRipetizioniCommand}" />
                     <Button Content="CSV campioni della serie" Command="{Binding CsvCampioniCommand}"
                             ToolTip="Campioni grezzi (tempo, posizione) della serie scelta nella tabella" />
+                    <Button x:Name="PulsanteColonne" Content="Colonne…" Click="MostraColonne"
+                            ToolTip="Scegli quali gruppi di metriche mostrare nella tabella delle ripetizioni" />
                 </WrapPanel>
                 <DataGrid DockPanel.Dock="Top" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="180">
                     <DataGrid.Columns>
@@ -98,7 +100,27 @@
                         <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}" Margin="0,8,0,0">
+                <!-- gruppi di colonne della tabella delle ripetizioni: in un riquadro a comparsa per non togliere spazio -->
+                <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
+                            CornerRadius="6" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock Text="Colonne della tabella delle ripetizioni" Foreground="{StaticResource TestoSecondario}"
+                                       Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding Gruppi}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Margin="0,2"
+                                                  Foreground="{StaticResource Testo}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <DataGrid x:Name="TabellaRipetizioni" ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}"
+                          HorizontalScrollBarVisibility="Auto" Margin="0,4,0,0">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="Foreground" Value="{Binding Colore}" />
@@ -108,19 +130,8 @@
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
-                        <DataGridTextColumn Header="Metrica" Binding="{Binding Metrica}" />
-                        <DataGridTextColumn Header="MPV" Binding="{Binding Mpv}" />
-                        <DataGridTextColumn Header="V media" Binding="{Binding VelocitaMedia}" />
-                        <DataGridTextColumn Header="V picco" Binding="{Binding VelocitaPicco}" />
-                        <DataGridTextColumn Header="Ampiezza" Binding="{Binding Ampiezza}" />
-                        <DataGridTextColumn Header="Durata" Binding="{Binding Durata}" />
-                        <DataGridTextColumn Header="Propulsiva" Binding="{Binding DurataPropulsiva}" />
-                        <DataGridTextColumn Header="Potenza" Binding="{Binding Potenza}" />
-                        <DataGridTextColumn Header="Ecc. durata" Binding="{Binding EccDurata}" />
-                        <DataGridTextColumn Header="Ecc. V media" Binding="{Binding EccVelocitaMedia}" />
-                        <DataGridTextColumn Header="Ecc. V picco" Binding="{Binding EccVelocitaPicco}" />
-                        <DataGridTextColumn Header="Ecc./Conc." Binding="{Binding RapportoTempi}" />
-                        <DataGridTextColumn Header="Perdita" Binding="{Binding Perdita}" />
+                        <!-- le colonne delle metriche si aggiungono dal codice, dall'elenco unico (§8) -->
+                        <DataGridTextColumn x:Name="ColonnaPerdita" Header="Perdita" Binding="{Binding Perdita}" />
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>
