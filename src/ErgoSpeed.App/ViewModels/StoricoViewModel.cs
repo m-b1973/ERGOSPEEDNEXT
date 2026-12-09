@@ -318,25 +318,31 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     [RelayCommand]
     private void ExcelPeriodo()
     {
-        IReadOnlyList<DatiSessione> dati;
+        var filtro = new FiltroSessioni(AtletaFiltro?.Id, EsercizioFiltro?.Id, Da, A);
+        int numero;
         try
         {
-            dati = LetturaReport.Sessioni(_servizi.Archivio, new FiltroSessioni(AtletaFiltro?.Id, EsercizioFiltro?.Id, Da, A));
+            numero = _servizi.Archivio.Sessioni(filtro).Count;
         }
         catch (SqliteException e)
         {
             Mostra($"Archivio non disponibile: {e.Message}", errore: true);
             return;
         }
-        if (dati.Count == 0)
+        if (numero == 0)
         {
             Mostra("Nessuna sessione da esportare con i filtri attuali.", errore: true);
             return;
         }
         string? atleta = AtletaFiltro is { Id: not null } voce ? voce.Nome : null;
-        Mostra(Esportazione.Salva($"Excel di {dati.Count} sessioni", Esportazione.FiltroExcel,
+        // la lettura delle serie avviene dopo la scelta del file: annullando la finestra non si legge nulla
+        Mostra(Esportazione.Salva($"Excel di {numero} sessioni", Esportazione.FiltroExcel,
             NomeFile.Periodo(atleta, Da, A, ".xlsx"),
-            percorso => EsportazioneExcel.Salva(dati, LetturaReport.Profili(_servizi.Archivio, dati), percorso), apri: false));
+            percorso =>
+            {
+                var dati = LetturaReport.Sessioni(_servizi.Archivio, filtro);
+                EsportazioneExcel.Salva(dati, LetturaReport.Profili(_servizi.Archivio, dati), percorso);
+            }, apri: false));
     }
 
     private void Mostra((string Testo, bool Errore)? esito)

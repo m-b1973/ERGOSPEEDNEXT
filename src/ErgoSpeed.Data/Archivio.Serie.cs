@@ -87,13 +87,18 @@ public sealed partial class Archivio
         return id;
     }
 
-    public SerieSalvata LeggiSerie(long id)
+    public SerieSalvata LeggiSerie(long id) => LeggiSerie(id, conCampioni: true);
+
+    /// <summary>La serie con le ripetizioni; senza conCampioni non decomprime i campioni grezzi (Campioni vuoto).</summary>
+    public SerieSalvata LeggiSerie(long id, bool conCampioni)
     {
+        string colonneCampioni = conCampioni ? "k.Dati, k.VersioneFormato" : "NULL, 0";
+        string join = conCampioni ? "LEFT JOIN CampioniSerie k ON k.SerieId = s.Id " : "";
         using var c = Apri();
         using var cmd = Comando(c, null,
             "SELECT s.SessioneId, s.EsercizioId, s.CaricoKg, s.Ordine, s.Stato, s.Riferimento, s.SogliaUsata, s.Metrica, " +
-            "k.Dati, k.VersioneFormato, s.Origine, s.FileOrigine, s.ProfiloId " +
-            "FROM Serie s LEFT JOIN CampioniSerie k ON k.SerieId = s.Id WHERE s.Id = $id",
+            $"{colonneCampioni}, s.Origine, s.FileOrigine, s.ProfiloId " +
+            $"FROM Serie s {join}WHERE s.Id = $id",
             ("$id", id));
         using var r = cmd.ExecuteReader();
         if (!r.Read()) throw new KeyNotFoundException($"Serie {id} non trovata.");

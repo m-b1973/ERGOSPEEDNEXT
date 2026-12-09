@@ -39,13 +39,16 @@ public sealed record RigaProfiloReport(string Atleta, string Esercizio, ProfiloS
 /// <summary>Legge dall'archivio i dati dei report (§14).</summary>
 public static class LetturaReport
 {
-    /// <summary>La sessione con le serie in ordine; con esercizioId solo le serie di quell'esercizio.</summary>
+    /// <summary>
+    /// La sessione con le serie in ordine (senza i campioni grezzi, che i report non usano); con esercizioId solo le serie
+    /// di quell'esercizio.
+    /// </summary>
     public static DatiSessione Sessione(Archivio archivio, long sessioneId, long? esercizioId = null)
     {
         var serie = archivio.SerieDellaSessione(sessioneId)
             .Where(s => esercizioId is null || s.EsercizioId == esercizioId)
             .OrderBy(s => s.Ordine)
-            .Select(s => new SerieReport(archivio.LeggiSerie(s.Id), s.NomeEsercizio))
+            .Select(s => new SerieReport(archivio.LeggiSerie(s.Id, conCampioni: false), s.NomeEsercizio))
             .ToList();
         return new DatiSessione(archivio.LeggiSessione(sessioneId), serie);
     }

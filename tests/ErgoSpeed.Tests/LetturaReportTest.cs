@@ -43,6 +43,18 @@ public sealed class LetturaReportTest : IDisposable
     }
 
     [Fact]
+    public void Sessione_NonCaricaICampioniGrezzi()
+    {
+        long id = Serie(_db.Archivio, _sessione, Squat, 60, (Rip(1, 1.0, 0.9), false, 0.0));
+
+        var serie = LetturaReport.Sessione(_db.Archivio, _sessione).Serie.Single();
+
+        Assert.Empty(serie.Serie.Campioni);
+        Assert.Single(serie.Serie.Ripetizioni);
+        Assert.Equal(2, _db.Archivio.LeggiSerie(id).Campioni.Count);
+    }
+
+    [Fact]
     public void Sessione_SenzaMpv_MiglioreNaN()
     {
         Serie(_db.Archivio, _sessione, Squat, 60, (RipDaRiepilogo(1, 0.9), false, null));
