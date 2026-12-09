@@ -29,7 +29,7 @@ public sealed class PdfSessioneTest : IDisposable
         Serie(_db.Archivio, _sessione, _db.Esercizio("Stacco da terra").Id, 100, (Rip(1, 0.7, 0.6, discesaMs: null), false, 0.0));
         _db.Archivio.AggiornaNoteSessione(_sessione, "Buona sessione; gambe stanche");
 
-        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione)));
+        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9));
     }
 
     [Fact]
@@ -40,11 +40,11 @@ public sealed class PdfSessioneTest : IDisposable
             [new RipetizioneArchiviata(RipDaRiepilogo(1, 0.8), false, null), new RipetizioneArchiviata(RipDaRiepilogo(2, 0.75), false, null)],
             OrigineSerie.ImportataRiepilogo));
 
-        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione)));
+        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9));
     }
 
     [Fact]
-    public void SessioneSenzaSerie_Pdf() => AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione)));
+    public void SessioneSenzaSerie_Pdf() => AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9));
 
     [Fact]
     public void MolteSerie_PiuPagine_Pdf()
@@ -53,7 +53,7 @@ public sealed class PdfSessioneTest : IDisposable
             Serie(_db.Archivio, _sessione, _db.Esercizio("Squat").Id, 40 + 5 * i,
                 Enumerable.Range(1, 8).Select(n => (Rip(n, 1.0 - 0.02 * n, 0.9), false, (double?)(0.02 * n))).ToArray());
 
-        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione)));
+        AssertPdf(PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9));
     }
 
     [Fact]
@@ -61,8 +61,27 @@ public sealed class PdfSessioneTest : IDisposable
     {
         string percorso = Path.Combine(_db.Cartella, "sessione.pdf");
 
-        PdfSessione.Salva(LetturaReport.Sessione(_db.Archivio, _sessione), percorso);
+        PdfSessione.Salva(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9, percorso);
 
         AssertPdf(File.ReadAllBytes(percorso));
     }
+
+    [Fact]
+    public void SessioneDiProfilo_ConDueProfili_PiuPagineDiQuellaSenza()
+    {
+        long atleta = _db.Archivio.Sessioni(new FiltroSessioni()).Single(s => s.Id == _sessione).AtletaId;
+        Serie(_db.Archivio, _sessione, _db.Esercizio("Squat").Id, 60, (Rip(1, 1.0, 0.9), false, 0.0));
+        byte[] senza = PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9);
+        Profilo(_db.Archivio, atleta, _db.Esercizio("Squat").Id, new DateTime(2026, 12, 1), sessione: _sessione);
+        Profilo(_db.Archivio, atleta, _db.Esercizio("Panca piana").Id, new DateTime(2026, 12, 1), sessione: _sessione);
+
+        byte[] con = PdfSessione.Crea(LetturaReport.Sessione(_db.Archivio, _sessione), 0.9);
+
+        AssertPdf(con);
+        Assert.True(Pagine(con) >= Pagine(senza) + 2, $"pagine con profili {Pagine(con)}, senza {Pagine(senza)}");
+    }
+
+    /// <summary>Conta gli oggetti pagina del PDF ("/Type /Page" non seguito da "s").</summary>
+    private static int Pagine(byte[] pdf) =>
+        System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(pdf), @"/Type\s*/Page(?!s)").Count;
 }

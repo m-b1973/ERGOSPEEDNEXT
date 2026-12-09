@@ -285,7 +285,8 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         if (SessioneSelezionata is not { } s) return;
         Mostra(Esportazione.Salva("Report PDF della sessione", Esportazione.FiltroPdf, NomeFile.Sessione(s.Dati, ".pdf"),
-            percorso => PdfSessione.Salva(LetturaReport.Sessione(_servizi.Archivio, s.Id), percorso), apri: true));
+            percorso => PdfSessione.Salva(LetturaReport.Sessione(_servizi.Archivio, s.Id),
+                _servizi.Archivio.LeggiPreferenze().R2Minimo, percorso), apri: true));
     }
 
     [RelayCommand]

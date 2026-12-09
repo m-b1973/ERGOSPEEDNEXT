@@ -27,27 +27,47 @@ public static class PdfSessione
         "Perdita", "Ecc. durata (s)", "Ecc. V media", "Ecc. V picco", "Ecc./Conc.",
     ];
 
-    public static byte[] Crea(DatiSessione dati)
+    public static byte[] Crea(DatiSessione dati, double r2Minimo)
     {
         Licenza.Imposta();
-        return Document.Create(documento => documento.Page(pagina =>
+        return Document.Create(documento =>
         {
-            StilePdf.Pagina(pagina, PageSizes.A4.Landscape());
-            pagina.Header().Element(c => Intestazione(c, dati.Sessione));
-            pagina.Content().PaddingVertical(8).Column(colonna =>
+            documento.Page(pagina =>
             {
-                colonna.Spacing(12);
-                colonna.Item().Text("In breve").Style(StilePdf.Titolo);
-                if (dati.Serie.Count == 0) colonna.Item().Text("Nessuna serie in questa sessione.");
-                else colonna.Item().Element(c => Riassunto(c, dati));
-                foreach (var serie in dati.Serie) colonna.Item().EnsureSpace(220).Element(c => Serie(c, serie));
-                colonna.Item().EnsureSpace(130).Element(c => StilePdf.Glossario(c, Termini));
+                StilePdf.Pagina(pagina, PageSizes.A4.Landscape());
+                pagina.Header().Element(c => Intestazione(c, dati.Sessione));
+                pagina.Content().PaddingVertical(8).Column(colonna =>
+                {
+                    colonna.Spacing(12);
+                    colonna.Item().Text("In breve").Style(StilePdf.Titolo);
+                    if (dati.Serie.Count == 0) colonna.Item().Text("Nessuna serie in questa sessione.");
+                    else colonna.Item().Element(c => Riassunto(c, dati));
+                    foreach (var serie in dati.Serie) colonna.Item().EnsureSpace(220).Element(c => Serie(c, serie));
+                    colonna.Item().EnsureSpace(130).Element(c => StilePdf.Glossario(c, Termini));
+                });
+                StilePdf.PiePagina(pagina);
             });
-            StilePdf.PiePagina(pagina);
-        })).GeneratePdf();
+            // in fondo, in verticale, la sezione di ogni profilo creato da questa sessione (§14)
+            foreach (var profilo in dati.Profili)
+            {
+                documento.Page(pagina =>
+                {
+                    StilePdf.Pagina(pagina, PageSizes.A4);
+                    pagina.Header().Text($"Profilo creato da questa sessione · {dati.Sessione.NomeAtleta}").FontSize(14).SemiBold();
+                    pagina.Content().PaddingVertical(8).Column(colonna =>
+                    {
+                        colonna.Spacing(10);
+                        colonna.Item().Element(c => SezioneProfilo.Componi(c, profilo, r2Minimo));
+                        colonna.Item().EnsureSpace(130).Element(c => StilePdf.Glossario(c, SezioneProfilo.Termini));
+                    });
+                    StilePdf.PiePagina(pagina);
+                });
+            }
+        }).GeneratePdf();
     }
 
-    public static void Salva(DatiSessione dati, string percorso) => File.WriteAllBytes(percorso, Crea(dati));
+    public static void Salva(DatiSessione dati, double r2Minimo, string percorso) =>
+        File.WriteAllBytes(percorso, Crea(dati, r2Minimo));
 
     private static void Intestazione(IContainer contenitore, RiepilogoSessione s) => contenitore.Column(c =>
     {

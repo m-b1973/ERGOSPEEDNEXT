@@ -20,6 +20,9 @@ public static class NomeFile
     public static string Atleta(Atleta a, DateTime giorno, string coda) =>
         Pulito($"{a.NomeCompleto} profili {Giorno(giorno)}") + coda;
 
+    public static string Profilo(Atleta a, string esercizio, DateTime data, string coda) =>
+        Pulito($"{a.NomeCompleto} profilo {esercizio} {Giorno(data)}") + coda;
+
     public static string Periodo(string? atleta, DateTime? da, DateTime? a, string coda) =>
         Pulito($"sessioni {atleta ?? "tutti gli atleti"}" + (da is { } d ? $" dal {Giorno(d)}" : "") +
                (a is { } fine ? $" al {Giorno(fine)}" : "")) + coda;

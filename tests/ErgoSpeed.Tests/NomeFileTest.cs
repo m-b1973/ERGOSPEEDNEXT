@@ -36,4 +36,9 @@ public class NomeFileTest
         Assert.Equal("sessioni Mario Rossi dal 2026-11-01 al 2026-11-30.xlsx",
             NomeFile.Periodo("Mario Rossi", new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), ".xlsx"));
     }
+
+    [Fact]
+    public void Profilo_NomeEsercizioEData() =>
+        Assert.Equal("Mario Rossi profilo Squat 2026-12-01.pdf",
+            NomeFile.Profilo(new Atleta(1, "Mario", "Rossi", null, null, null), "Squat", new DateTime(2026, 12, 1, 18, 30, 0), ".pdf"));
 }
