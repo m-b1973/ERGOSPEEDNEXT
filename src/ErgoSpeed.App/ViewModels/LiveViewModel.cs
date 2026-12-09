@@ -101,6 +101,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     public event EventHandler<DatiBarre>? BarreAggiornate;
     public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
 
+    /// <summary>Ultimi dati dei grafici: la schermata li ridisegna quando viene ricreata (cambio di sezione).</summary>
+    public DatiBarre? UltimeBarre { get; private set; }
+
+    public IReadOnlyList<PuntoTraccia>? UltimaTraccia { get; private set; }
+
     /// <summary>Serie in corso o salvataggi di serie interrotte non ancora conclusi: alla chiusura si aspetta.</summary>
     public bool DaConcludere => SerieInCorso || _sessione?.AttendiSalvataggiAsync().IsCompleted == false;
 
@@ -328,7 +333,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     {
         if (_serie is not { InCorso: true } serie) return;
         serie.Aggiorna();
-        if (++_tick % 2 == 0) TracciaAggiornata?.Invoke(this, serie.Traccia(SecondiTraccia));
+        if (++_tick % 2 == 0)
+        {
+            UltimaTraccia = serie.Traccia(SecondiTraccia);
+            TracciaAggiornata?.Invoke(this, UltimaTraccia);
+        }
     }
 
     private void AlNuovaRipetizione(RipetizioneDalVivo r)
@@ -391,10 +400,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
         double? linea = ultima?.Perdita is { } q && _serie is not null
             ? q.RiferimentoMs * (1 - _serie.Impostazioni.Perdita.Soglia) : null;
-        BarreAggiornate?.Invoke(this, new DatiBarre(
+        UltimeBarre = new DatiBarre(
             ripetizioni.Select(r => r.Misure.Valore(metrica)).ToList(),
             ripetizioni.Select(r => r.Esclusa ? (ColoreZona?)null : r.Perdita?.Colore ?? ColoreZona.Verde).ToList(),
-            linea));
+            linea);
+        BarreAggiornate?.Invoke(this, UltimeBarre);
     }
 
     private void MostraMessaggio(string testo, bool errore)

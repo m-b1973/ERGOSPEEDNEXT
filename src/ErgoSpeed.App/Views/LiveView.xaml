@@ -31,8 +31,8 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="230" />
+            <RowDefinition Height="2*" MinHeight="280" />
+            <RowDefinition Height="*" MinHeight="150" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -90,7 +90,9 @@
                 <ColumnDefinition Width="440" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,16,0">
+            <Border Grid.Column="0" CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,16,0" Padding="12,8">
+                <!-- il contenuto si rimpicciolisce (mai ingrandisce) per stare sempre tutto dentro il riquadro -->
+                <Viewbox StretchDirection="DownOnly" Stretch="Uniform">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding ValoreGrande}" FontSize="160" FontWeight="Bold" HorizontalAlignment="Center"
                                Foreground="{StaticResource TestoSuColore}" />
@@ -103,6 +105,7 @@
                     <TextBlock Text="{Binding RiferimentoTesto}" FontSize="16" HorizontalAlignment="Center"
                                Foreground="{StaticResource TestoSuColore}" />
                 </StackPanel>
+                </Viewbox>
             </Border>
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>

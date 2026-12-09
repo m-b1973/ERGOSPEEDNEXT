@@ -38,6 +38,8 @@ public partial class LiveView : UserControl
         {
             _vm.BarreAggiornate += DisegnaBarre;
             _vm.TracciaAggiornata += DisegnaTraccia;
+            if (_vm.UltimeBarre is { } barre) DisegnaBarre(_vm, barre);
+            if (_vm.UltimaTraccia is { } traccia) DisegnaTraccia(_vm, traccia);
         }
     }
 
