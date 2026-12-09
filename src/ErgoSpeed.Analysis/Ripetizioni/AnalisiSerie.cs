@@ -8,6 +8,12 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
 {
     public double Valore(MetricaPrincipale metrica) =>
         metrica == MetricaPrincipale.Mpv ? Propulsiva.MpvMs : Concentrica.VelocitaMediaMs;
+
+    /// <summary>Misure da accelerazione della salita; null nelle serie importate da riepilogo.</summary>
+    public MisureDinamiche? DinamicaConcentrica { get; init; }
+
+    /// <summary>Misure da accelerazione della discesa; null senza discesa o nelle serie importate.</summary>
+    public MisureDinamiche? DinamicaEccentrica { get; init; }
 }
 
 public static class AnalisiSerie
@@ -42,7 +48,11 @@ public static class AnalisiSerie
                 ripetizioni.Count + 1,
                 CalcoloMisure.MisuraFase(segnale, fasi[k], p),
                 CalcoloMisure.MisuraPropulsiva(segnale, fasi[k], p, massaSistemaKg),
-                eccentrica is null ? null : CalcoloMisure.MisuraFase(segnale, eccentrica, p)));
+                eccentrica is null ? null : CalcoloMisure.MisuraFase(segnale, eccentrica, p))
+            {
+                DinamicaConcentrica = CalcoloDinamica.Misura(segnale, fasi[k], p, massaSistemaKg),
+                DinamicaEccentrica = eccentrica is null ? null : CalcoloDinamica.Misura(segnale, eccentrica, p, massaSistemaKg),
+            });
         }
         return ripetizioni;
     }
