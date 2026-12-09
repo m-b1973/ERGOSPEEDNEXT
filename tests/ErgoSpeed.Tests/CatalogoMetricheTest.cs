@@ -31,7 +31,7 @@ public sealed class CatalogoMetricheTest
 
         Assert.Equal(Squat.Propulsiva.MpvMs, Valore("mpv", c));
         Assert.Equal(Squat.DinamicaConcentrica!.ForzaMaxN, Valore("forza_max", c));
-        Assert.Equal(Squat.DinamicaEccentrica!.LavoroJ, Valore("lavoro_ecc", c));
+        Assert.Equal(Squat.DinamicaEccentrica!.ForzaMaxN, Valore("forza_max_ecc", c));
         Assert.Equal(Squat.DinamicaConcentrica.PotenzaMaxW / 80, Valore("potenza_max_kg", c), 9);
         Assert.Equal(12, Valore("perdita", c), 9);
         Assert.Equal(55, Valore("percentuale_1rm", c));
@@ -46,7 +46,7 @@ public sealed class CatalogoMetricheTest
 
         Assert.True(double.IsNaN(Valore("v_media_ecc", c)));
         Assert.True(double.IsNaN(Valore("forza_max", c)));
-        Assert.True(double.IsNaN(Valore("forza_media_kg", new ContestoMetrica(Squat, 0, null, double.NaN, double.NaN))));
+        Assert.True(double.IsNaN(Valore("forza_max_kg", new ContestoMetrica(Squat, 0, null, double.NaN, double.NaN))));
         Assert.True(double.IsNaN(Valore("perdita", c)));
     }
 
@@ -68,4 +68,38 @@ public sealed class CatalogoMetricheTest
         Assert.Contains(CatalogoMetriche.Cerca("velocita"), m => m.Id == "v_media");
         Assert.Equal(CatalogoMetriche.Tutte.Count, CatalogoMetriche.Cerca("  ").Count());
     }
+
+    [Fact]
+    public void Ridondanti_NonCiSono()
+    {
+        // verificate su dati veri: forza media della fase = peso del carico, lavoro = peso × ampiezza,
+        // potenza media della fase = peso × V media, impulso = peso × durata, potenza di picco di spinta = potenza massima,
+        // media di accelerazione = V picco ÷ tempo al picco
+        string[] tolte = ["forza_media", "potenza_media", "lavoro", "impulso", "acc_media", "potenza_picco_spinta",
+                          "forza_media_kg", "potenza_media_kg", "lavoro_kg"];
+        var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
+
+        Assert.All(tolte, t => { Assert.DoesNotContain(t, id); Assert.DoesNotContain(t + "_ecc", id); });
+    }
+
+    [Fact]
+    public void TestiDiSalitaEDiscesa_ParlanoDellaFaseGiusta()
+    {
+        foreach (var m in CatalogoMetriche.Tutte)
+        {
+            bool discesa = m.Id.EndsWith("_ecc", StringComparison.Ordinal);
+            string testo = m.Spiegazione + " " + m.ComeLeggere;
+            if (discesa)
+            {
+                Assert.DoesNotContain("in salita", testo, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("partenza", testo, StringComparison.OrdinalIgnoreCase);
+            }
+            else if (m.Spiegazione.StartsWith("Salita", StringComparison.Ordinal))
+                Assert.DoesNotContain("in discesa", testo, StringComparison.OrdinalIgnoreCase);
+        }
+        // l'accelerazione si misura nel verso della fase: in discesa è la caduta, non la frenata
+        Assert.All(CatalogoMetriche.Tutte.Where(m => m.Gruppo == GruppoMetrica.Accelerazione),
+            m => Assert.DoesNotContain("frenata", m.Spiegazione, StringComparison.OrdinalIgnoreCase));
+    }
 }
+

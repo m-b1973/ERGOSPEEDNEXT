@@ -28,4 +28,15 @@ public sealed class StimeProfiloTest
         Assert.Equal(0, StimeProfilo.RipetizioniRimaste(v, 4, 0.3), 9);          // sotto MVT → 0
         Assert.True(double.IsNaN(StimeProfilo.RipetizioniRimaste([0.8, 0.9, 1.0], 2, 0.3))); // nessun calo
     }
+
+    [Fact]
+    public void PercentualeUnoRm_FuoriDaZeroACentocinquanta_Assente()
+    {
+        // 1,5 m/s è sopra l'intercetta della retta: il carico previsto sarebbe negativo
+        Assert.True(double.IsNaN(StimeProfilo.PercentualeUnoRm(Profilo, 1.5)));
+        // 0 m/s → 260 kg = 130%: lento, ma ancora plausibile
+        Assert.Equal(130, StimeProfilo.PercentualeUnoRm(Profilo, 0), 6);
+        // −0,2 m/s → 300 kg = 150% è il limite; oltre non ha senso
+        Assert.True(double.IsNaN(StimeProfilo.PercentualeUnoRm(Profilo, -0.3)));
+    }
 }

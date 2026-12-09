@@ -17,11 +17,10 @@ namespace ErgoSpeed.App.ViewModels;
 /// <summary>Dati del grafico a barre: un colore per ripetizione (null = esclusa) e la linea della soglia.</summary>
 public sealed record DatiBarre(IReadOnlyList<double> Valori, IReadOnlyList<ColoreZona?> Colori, double? LineaSoglia);
 
-public sealed class RigaRipetizione(RipetizioneDalVivo r, MetricaPrincipale metrica)
+public sealed class RigaRipetizione(RipetizioneDalVivo r)
 {
     public int Numero => r.Numero;
     public Ripetizione Misure => r.Misure;
-    public string Metrica => r.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
     public string Mpv => r.Misure.Propulsiva.MpvMs.ToString("0.00", CultureInfo.CurrentCulture);
     public string VelocitaMedia => r.Misure.Concentrica.VelocitaMediaMs.ToString("0.00", CultureInfo.CurrentCulture);
     public string VelocitaPicco => r.Misure.Concentrica.VelocitaPiccoMs.ToString("0.00", CultureInfo.CurrentCulture);
@@ -399,7 +398,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     {
         var metrica = _serie?.Impostazioni.Metrica ?? MetricaPrincipale.Mpv;
         Righe.Clear();
-        foreach (var r in ripetizioni) Righe.Add(new RigaRipetizione(r, metrica));
+        foreach (var r in ripetizioni) Righe.Add(new RigaRipetizione(r));
 
         var ultima = ripetizioni.LastOrDefault(r => !r.Esclusa);
         if (ultima is null)
