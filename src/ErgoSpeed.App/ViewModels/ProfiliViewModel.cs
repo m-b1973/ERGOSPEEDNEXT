@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErgoSpeed.Data;
 using ErgoSpeed.Live;
+using ErgoSpeed.Reports;
 using Microsoft.Data.Sqlite;
 
 namespace ErgoSpeed.App.ViewModels;
@@ -36,6 +37,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProfiloAperto), nameof(TitoloProfilo))]
+    [NotifyCanExecuteChangedFor(nameof(ReportPdfProfiloCommand))]
     private RigaProfilo? _profiloSelezionato;
 
     [ObservableProperty]
@@ -165,6 +167,18 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         {
             Mostra(e.Message, errore: true);
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(ProfiloAperto))]
+    private void ReportPdfProfilo()
+    {
+        if (ProfiloSelezionato is not { } riga || AtletaSelezionato is not { } atleta) return;
+        var esito = Esportazione.Salva("Report PDF del profilo", Esportazione.FiltroPdf,
+            NomeFile.Profilo(atleta, riga.Esercizio, riga.Dati.Data, ".pdf"),
+            percorso => PdfProfilo.Salva(LetturaReport.Profilo(_servizi.Archivio, riga.Dati.Id, DateTime.Now), _r2Minimo,
+                percorso),
+            apri: true);
+        if (esito is { } e) Mostra(e.Testo, e.Errore);
     }
 
     private void Carica(long? daSelezionare)
