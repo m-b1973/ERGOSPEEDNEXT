@@ -254,6 +254,11 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 - **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici (comprese le curve carico-potenza e potenza-velocità), andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
 - **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni (colonne concentriche ed eccentriche) e uno di profili.
 - **CSV.** Ripetizioni di una sessione (con le colonne eccentriche), con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
+- **Decisioni del 9 dicembre 2026 sui report.**
+  - **Lettori:** i PDF servono sia all'atleta sia all'allenatore. Per questo si apre con un riassunto leggibile (numeri chiave, grafici grandi) e si chiude con le tabelle complete e una breve spiegazione dei termini.
+  - **Excel per periodo:** contiene le sessioni che corrispondono ai filtri dello Storico (atleta, esercizio, dal–al), senza il limite di 500 dell'elenco. Se è scelto un esercizio, entrano solo le sue serie.
+  - **Licenza:** il programma è per uso personale, quindi si usa QuestPDF con la licenza Community.
+  - **Valori mancanti:** nei PDF si scrive "–"; nei CSV e in Excel la cella resta vuota.
 - **Importazione dei vecchi CSV di ErgoSpeed.**
   - Il file grezzo (intestazione `Ergo01;`, colonne Tempo, Posizione, Velocità, dt, codifica Windows-1252) diventa una serie: l'utente sceglie atleta, esercizio e carico, e la serie viene rianalizzata con il nuovo algoritmo.
   - Il file di riepilogo (intestazione `Nome;Esercizio;Carico;N°Rip;...`) si importa solo come storico, con le misure del vecchio programma marcate "importato" e non ricalcolate.
