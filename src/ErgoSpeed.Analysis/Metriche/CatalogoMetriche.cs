@@ -121,7 +121,7 @@ public static class CatalogoMetriche
             "Dice in che punto del movimento si spinge di più.", "0", false, d => d.SpazioAccelerazioneMaxMm);
 
         // Forza
-        Dinamica("forza_media", "Forza media", "N", GruppoMetrica.Forza,
+        Dinamica("forza_media", "Forza media della fase", "N", GruppoMetrica.Forza,
             "forza media esercitata sul carico su tutta la fase.",
             "F = m · (a + g) istante per istante, con m = carico + quota della massa corporea e a nel verso della salita; poi la media",
             "A parità di carico, più alta = più accelerazione impressa.", "0", false, d => d.ForzaMediaN);
@@ -136,7 +136,7 @@ public static class CatalogoMetriche
             "Dice in che punto del movimento si esprime più forza.", "0", false, d => d.SpazioForzaMaxMm);
 
         // Potenza
-        Dinamica("potenza_media", "Potenza media", "W", GruppoMetrica.Potenza,
+        Dinamica("potenza_media", "Potenza media della fase", "W", GruppoMetrica.Potenza,
             "potenza media su tutta la fase.", "P = F · v istante per istante, poi la media",
             "Diversa dalla potenza media di spinta, che si ferma alla fine della spinta.", "0", false, d => d.PotenzaMediaW);
         Dinamica("potenza_max", "Potenza massima", "W", GruppoMetrica.Potenza,
@@ -218,9 +218,9 @@ public static class CatalogoMetriche
                 $"{base_} della salita divisa per la massa corporea della sessione.", $"{base_} ÷ massa corporea", DoveRip,
                 Derivata, "Permette di confrontare atleti di peso diverso.", "0.0", false,
                 c => c.Ripetizione.DinamicaConcentrica is { } d ? SuMassa(valore(d), c.MassaCorporeaKg) : double.NaN));
-        Relativa("forza_media_kg", "Forza media relativa", "N/kg", "Forza media", d => d.ForzaMediaN);
+        Relativa("forza_media_kg", "Forza media relativa", "N/kg", "Forza media della fase", d => d.ForzaMediaN);
         Relativa("forza_max_kg", "Forza massima relativa", "N/kg", "Forza massima", d => d.ForzaMaxN);
-        Relativa("potenza_media_kg", "Potenza media relativa", "W/kg", "Potenza media", d => d.PotenzaMediaW);
+        Relativa("potenza_media_kg", "Potenza media relativa", "W/kg", "Potenza media della fase", d => d.PotenzaMediaW);
         Relativa("potenza_max_kg", "Potenza massima relativa", "W/kg", "Potenza massima", d => d.PotenzaMaxW);
         Relativa("lavoro_kg", "Lavoro relativo", "J/kg", "Lavoro", d => d.LavoroJ);
 

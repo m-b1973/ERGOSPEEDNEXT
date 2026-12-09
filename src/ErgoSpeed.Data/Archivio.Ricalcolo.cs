@@ -6,7 +6,10 @@ public sealed partial class Archivio
 {
     /// <summary>
     /// Calcola le metriche estese delle serie salvate prima della migrazione 5, ricostruendo le fasi dai campioni grezzi.
-    /// Le serie senza campioni (importate da riepilogo) vengono solo segnate. Restituisce il numero di serie ricalcolate.
+    /// Le serie senza campioni (importate da riepilogo) o con campioni illeggibili vengono solo segnate, così l'avvio non
+    /// si blocca e la serie resta con "–". Usa la direzione e la quota di massa corporea attuali dell'esercizio: se sono
+    /// cambiate dopo la registrazione, le forze ricalcolate non corrispondono a quelle di allora. Restituisce il numero di
+    /// serie ricalcolate.
     /// </summary>
     public int RicalcolaMetricheEstese()
     {
@@ -21,16 +24,28 @@ public sealed partial class Archivio
         int ricalcolate = 0;
         foreach (long id in daFare)
         {
-            var serie = LeggiSerie(id);
-            var sessione = LeggiSessione(serie.SessioneId);
             var misure = new List<(MisureDinamiche?, MisureDinamiche?)>();
-            if (esercizi.TryGetValue(serie.EsercizioId, out var esercizio))
+            IReadOnlyList<RipetizioneArchiviata> ripetizioni;
+            try
             {
-                double massa = serie.CaricoKg + esercizio.QuotaMassaCorporea * sessione.MassaCorporeaKg;
-                misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni,
-                    serie.Ripetizioni.Select(x => x.Misure).ToList(), esercizio.ConcentricaVersoAlto, massa));
+                var serie = LeggiSerie(id);
+                ripetizioni = serie.Ripetizioni;
+                var sessione = LeggiSessione(serie.SessioneId);
+                if (esercizi.TryGetValue(serie.EsercizioId, out var esercizio))
+                {
+                    double massa = serie.CaricoKg + esercizio.QuotaMassaCorporea * sessione.MassaCorporeaKg;
+                    misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni,
+                        serie.Ripetizioni.Select(x => x.Misure).ToList(), esercizio.ConcentricaVersoAlto, massa));
+                }
             }
-            ScriviDinamiche(id, serie.Ripetizioni, misure);
+            catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException
+                                          or ArgumentException or IndexOutOfRangeException)
+            {
+                // campioni illeggibili: la serie resta senza metriche estese, ma viene segnata per non riprovarci a ogni avvio
+                misure.Clear();
+                ripetizioni = LeggiSerie(id, conCampioni: false).Ripetizioni;
+            }
+            ScriviDinamiche(id, ripetizioni, misure);
             if (misure.Any(m => m.Item1 is not null)) ricalcolate++;
         }
         return ricalcolate;

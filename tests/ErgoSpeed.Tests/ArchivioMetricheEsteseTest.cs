@@ -74,4 +74,19 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
         Assert.Null(_db.Archivio.LeggiSerie(id).Ripetizioni[0].Misure.DinamicaConcentrica);
         Assert.Equal(0, _db.Archivio.RicalcolaMetricheEstese());
     }
+
+    [Fact]
+    public void CampioniIllegibili_AvvioNonFallisce_SerieSegnataSenzaMetriche()
+    {
+        long rovinata = SalvaSquat();
+        long buona = SalvaSquat();
+        Esegui("UPDATE Ripetizione SET DinamicaCalcolata = 0, ConLavoroJ = NULL");
+        Esegui($"UPDATE CampioniSerie SET Dati = X'FF00' WHERE SerieId = {rovinata}");
+
+        _db.Archivio.Inizializza();
+
+        Assert.NotNull(_db.Archivio.LeggiSerie(buona).Ripetizioni[0].Misure.DinamicaConcentrica);
+        Assert.Null(_db.Archivio.LeggiSerie(rovinata, conCampioni: false).Ripetizioni[0].Misure.DinamicaConcentrica);
+        Assert.Equal(0, _db.Archivio.RicalcolaMetricheEstese());
+    }
 }

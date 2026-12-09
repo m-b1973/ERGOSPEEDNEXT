@@ -116,4 +116,17 @@ public sealed class EsportazioneCsvTest : IDisposable
 
         Assert.False(File.Exists(percorso));
     }
+
+    [Fact]
+    public void Intestazioni_NonRiusanoNomiDiPrimaConUnAltroSignificato()
+    {
+        // fino al piano 7 "Forza media (N)" e "Potenza media (W)" erano della fase di spinta: ora quelle si chiamano
+        // "… di spinta", e le medie su tutta la fase hanno un nome diverso, così un foglio vecchio non mescola i valori
+        var intestazioni = ColonneReport.Ripetizioni.Select(c => c.Intestazione).ToList();
+
+        Assert.DoesNotContain("Forza media (N)", intestazioni);
+        Assert.DoesNotContain("Potenza media (W)", intestazioni);
+        Assert.Contains("Forza media di spinta (N)", intestazioni);
+        Assert.Contains("Potenza media di spinta (W)", intestazioni);
+    }
 }
