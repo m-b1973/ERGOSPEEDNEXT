@@ -1,3 +1,4 @@
+using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
 using QuestPDF.Fluent;
@@ -10,22 +11,23 @@ namespace ErgoSpeed.Reports;
 /// <summary>PDF di una sessione (§14): riassunto per l'atleta, poi grafici e tabelle complete per l'allenatore.</summary>
 public static class PdfSessione
 {
+    /// <summary>Colonne principali dell'elenco unico (§8): prima quelle della salita, poi quelle della discesa.</summary>
+    private static readonly IReadOnlyList<DefinizioneMetrica> Principali =
+    [
+        .. CatalogoMetriche.Principali.Where(m => !DiDiscesa(m)),
+        .. CatalogoMetriche.Principali.Where(DiDiscesa),
+    ];
+
+    public static IReadOnlyList<string> Colonne { get; } = ["N°", .. Principali.Select(m => m.Intestazione)];
+
     private static readonly IReadOnlyList<(string, string)> Termini =
     [
-        ("MPV", "velocità media della parte di spinta della salita, in m/s: più è alta, più veloce è stato mosso il carico"),
-        ("V media e V picco", "velocità media e massima di tutta la salita"),
-        ("Perdita", "quanto la ripetizione è più lenta della migliore di riferimento; oltre la soglia conviene fermare la serie"),
-        ("Ecc. (discesa)", "la fase eccentrica, cioè la discesa: durata, velocità media e massima. Ecc./Conc. è il tempo " +
-                           "di discesa diviso il tempo di salita"),
-        ("Potenza", "forza per velocità durante la spinta, in watt"),
+        .. Principali.Select(m => (m.Intestazione, m.Spiegazione)),
         ("Ripetizioni escluse", "scritte in grigio: non contano né per la migliore né per la perdita"),
     ];
 
-    private static readonly IReadOnlyList<string> ColonneRipetizioni =
-    [
-        "N°", "MPV (m/s)", "V media", "V picco", "Ampiezza (mm)", "Durata (s)", "Propulsiva (s)", "Potenza (W)",
-        "Perdita", "Ecc. durata (s)", "Ecc. V media", "Ecc. V picco", "Ecc./Conc.",
-    ];
+    private static bool DiDiscesa(DefinizioneMetrica m) =>
+        m.Id.EndsWith("_ecc", StringComparison.Ordinal) || m.Id == "rapporto_ecc_conc";
 
     public static byte[] Crea(DatiSessione dati, double r2Minimo)
     {
@@ -116,24 +118,15 @@ public static class PdfSessione
             return;
         }
         c.Item().Height(150).Image(GraficiReport.Ripetizioni(s)).FitArea();
-        c.Item().Element(x => StilePdf.Tabella(x, ColonneRipetizioni, s.Serie.Ripetizioni.Select(r => (Valori(r), r.Esclusa))));
+        c.Item().Element(x => StilePdf.Tabella(x, Colonne, s.Serie.Ripetizioni.Select((r, i) => (Valori(r, s.Contesti[i]), r.Esclusa)),
+            dimensioneIntestazione: 7.5f));
     });
 
-    private static IReadOnlyList<string> Valori(RipetizioneArchiviata r)
-    {
-        var m = r.Misure;
-        var e = m.Eccentrica;
-        return
-        [
-            m.Numero.ToString(Italiano) + (r.Esclusa ? " (esclusa)" : ""),
-            Num(m.Propulsiva.MpvMs, "0.00"), Num(m.Concentrica.VelocitaMediaMs, "0.00"), Num(m.Concentrica.VelocitaPiccoMs, "0.00"),
-            Num(m.Concentrica.AmpiezzaMm, "0"), Num(m.Concentrica.DurataS, "0.00"), Num(m.Propulsiva.DurataPropulsivaS, "0.00"),
-            Num(m.Propulsiva.PotenzaMediaW, "0"),
-            r.Esclusa ? "–" : Percento(r.Perdita is { } p ? Math.Max(0, p) : double.NaN),
-            Num(e?.DurataS ?? double.NaN, "0.00"), Num(e?.VelocitaMediaMs ?? double.NaN, "0.00"),
-            Num(e?.VelocitaPiccoMs ?? double.NaN, "0.00"), Num(MisureEccentriche.RapportoTempi(m), "0.0"),
-        ];
-    }
+    private static IReadOnlyList<string> Valori(RipetizioneArchiviata r, ContestoMetrica contesto) =>
+    [
+        r.Misure.Numero.ToString(Italiano) + (r.Esclusa ? " (esclusa)" : ""),
+        .. Principali.Select(m => r.Esclusa && m.Id == "perdita" ? "–" : Num(m.Valore!(contesto), m.Formato)),
+    ];
 
     private static string Metrica(SerieReport s) => s.Serie.Metrica == MetricaPrincipale.Mpv ? "MPV" : "V media";
 
