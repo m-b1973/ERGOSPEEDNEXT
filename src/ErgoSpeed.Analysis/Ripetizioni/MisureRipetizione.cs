@@ -12,6 +12,9 @@ public static class MisureRipetizione
     /// <summary>Discesa + pausa + salita; senza discesa solo la salita.</summary>
     public static double TempoSottoTensione(Ripetizione r)
     {
+        // importate da riepilogo: senza gli istanti delle fasi non si sa quanto durino insieme
+        if (r.Eccentrica is { } e && !(double.IsFinite(e.InizioS) && double.IsFinite(r.Concentrica.InizioS)))
+            return double.NaN;
         double pausa = Pausa(r);
         return r.Concentrica.DurataS + (r.Eccentrica?.DurataS ?? 0) + (double.IsFinite(pausa) ? pausa : 0);
     }

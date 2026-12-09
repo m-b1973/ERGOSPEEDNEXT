@@ -3,7 +3,7 @@ using ErgoSpeed.Analysis.Ripetizioni;
 
 namespace ErgoSpeed.Analysis.Metriche;
 
-public enum GruppoMetrica { Velocita, Accelerazione, Forza, Potenza, LavoroImpulso, Spinta, Ripetizione, RelativePeso, Stime, Profili }
+public enum GruppoMetrica { Velocita, Accelerazione, Forza, Potenza, Spinta, Ripetizione, RelativePeso, Stime, Profili }
 
 /// <summary>Quello che serve per leggere il valore di una metrica di ripetizione.</summary>
 public sealed record ContestoMetrica(Ripetizione Ripetizione, double MassaCorporeaKg, double? Perdita,
@@ -37,7 +37,6 @@ public static class CatalogoMetriche
         GruppoMetrica.Accelerazione => "Accelerazione",
         GruppoMetrica.Forza => "Forza",
         GruppoMetrica.Potenza => "Potenza",
-        GruppoMetrica.LavoroImpulso => "Lavoro e impulso",
         GruppoMetrica.Spinta => "Spinta",
         GruppoMetrica.Ripetizione => "Ripetizione",
         GruppoMetrica.RelativePeso => "Relative al peso",
@@ -65,97 +64,95 @@ public static class CatalogoMetriche
     {
         var l = new List<DefinizioneMetrica>();
 
-        // Misura di fase, salita e discesa una accanto all'altra.
+        // Misura di fase, salita e discesa una accanto all'altra. leggereDiscesa: come leggerla in discesa, se diverso.
         void Fase(string id, string nome, string unita, GruppoMetrica g, string spiegazione, string formula, string leggere,
-            string formato, bool principaleSalita, bool principaleDiscesa, Func<MisureFase, double> valore)
+            string formato, bool principaleSalita, bool principaleDiscesa, Func<MisureFase, double> valore,
+            string? leggereDiscesa = null)
         {
             l.Add(new(id, nome, unita, g, $"Salita (concentrica): {spiegazione}", formula, principaleSalita ? DovePdf : DoveRip,
                 null, leggere, formato, principaleSalita, c => valore(c.Ripetizione.Concentrica)));
             l.Add(new(id + "_ecc", Discesa(nome), unita, g, $"Discesa (eccentrica): {spiegazione}", formula,
-                principaleDiscesa ? DovePdf : DoveRip, null, leggere, formato, principaleDiscesa,
+                principaleDiscesa ? DovePdf : DoveRip, null, leggereDiscesa ?? leggere, formato, principaleDiscesa,
                 c => c.Ripetizione.Eccentrica is { } e ? valore(e) : double.NaN));
         }
 
-        // Misura da accelerazione, salita e discesa.
+        // Misura da accelerazione, salita e discesa. frenata: in discesa la grandezza è quella con cui si frena il carico
+        // (forza e potenza); l'accelerazione invece è nel verso della fase, cioè verso il basso.
         void Dinamica(string id, string nome, string unita, GruppoMetrica g, string spiegazione, string formula,
-            string leggere, string formato, bool principaleSalita, Func<MisureDinamiche, double> valore)
+            string leggere, string formato, bool principaleSalita, Func<MisureDinamiche, double> valore,
+            string leggereDiscesa, bool frenata = true)
         {
             l.Add(new(id, nome, unita, g, $"Salita (concentrica): {spiegazione}", formula, principaleSalita ? DovePdf : DoveRip,
                 Derivata, leggere, formato, principaleSalita,
                 c => c.Ripetizione.DinamicaConcentrica is { } d ? valore(d) : double.NaN));
             l.Add(new(id + "_ecc", Discesa(nome), unita, g,
-                $"Discesa (eccentrica), in frenata: {spiegazione}", formula, DoveRip, Derivata, leggere, formato, false,
+                $"Discesa (eccentrica){(frenata ? ", in frenata" : "")}: {spiegazione}", formula, DoveRip, Derivata,
+                leggereDiscesa, formato, false,
                 c => c.Ripetizione.DinamicaEccentrica is { } d ? valore(d) : double.NaN));
         }
 
         // Velocità
         Fase("v_media", "V media", "m/s", GruppoMetrica.Velocita, "velocità media su tutta la fase.",
             "media della velocità istante per istante dall'inizio alla fine della fase",
-            "Più alta = più veloce. In salita cala quando il carico sale o arriva la fatica.", "0.00", true, true,
-            f => f.VelocitaMediaMs);
+            "Più alta = più veloce. Cala quando il carico sale o arriva la fatica.", "0.00", true, true,
+            f => f.VelocitaMediaMs, leggereDiscesa: "Più bassa = discesa più lenta e controllata.");
         Fase("v_picco", "V picco", "m/s", GruppoMetrica.Velocita, "velocità più alta raggiunta nella fase.",
             "massimo della velocità nella fase", "Indica l'esplosività; è più variabile della media.", "0.00", true, true,
-            f => f.VelocitaPiccoMs);
+            f => f.VelocitaPiccoMs, leggereDiscesa: "Molto più alta della media = carico lasciato cadere e poi frenato di colpo.");
         Fase("tempo_picco_v", "Tempo al picco di V", "s", GruppoMetrica.Velocita,
             "quanto tempo dopo l'inizio della fase si raggiunge la velocità più alta.",
             "istante del picco di velocità − inizio della fase",
-            "Più breve = si arriva prima alla massima velocità.", "0.00", true, false, f => f.TempoAlPiccoS);
+            "Più breve = si arriva prima alla massima velocità.", "0.00", true, false, f => f.TempoAlPiccoS,
+            leggereDiscesa: "Dice quando la discesa smette di accelerare e si comincia a frenare.");
         Fase("spazio_picco_v", "Spazio al picco di V", "mm", GruppoMetrica.Velocita,
             "quanta strada si è fatta quando si raggiunge la velocità più alta.",
             "distanza tra la posizione al picco di velocità e quella d'inizio fase",
             "Confrontato con l'ampiezza dice in che punto del movimento si è più veloci.", "0", true, false,
             f => f.PosizionePiccoMm);
 
-        // Accelerazione
-        Dinamica("acc_media", "Media di accelerazione", "m/s²", GruppoMetrica.Accelerazione,
-            "quanto in fretta si arriva alla velocità più alta.", "velocità di picco ÷ tempo al picco",
-            "Più alta = partenza più rapida.", "0.0", false, d => d.AccelerazioneMediaMs2);
+        // Accelerazione (nel verso della fase)
         Dinamica("acc_max", "Accelerazione massima", "m/s²", GruppoMetrica.Accelerazione,
             "accelerazione più alta nel verso della fase.", "massimo dell'accelerazione nella fase",
-            "Picchi isolati molto alti possono essere disturbi del segnale.", "0.0", false, d => d.AccelerazioneMaxMs2);
+            "Picchi isolati molto alti possono essere disturbi del segnale.", "0.0", false, d => d.AccelerazioneMaxMs2,
+            "Alta = il carico prende velocità verso il basso in fretta. Picchi isolati possono essere disturbi.",
+            frenata: false);
         Dinamica("tempo_acc_max", "Tempo all'accelerazione massima", "s", GruppoMetrica.Accelerazione,
             "quando si raggiunge l'accelerazione più alta.", "istante dell'accelerazione massima − inizio della fase",
-            "Di solito è vicino all'inizio della salita.", "0.00", false, d => d.TempoAccelerazioneMaxS);
+            "Di solito è vicino all'inizio della salita.", "0.00", false, d => d.TempoAccelerazioneMaxS,
+            "Di solito è vicino all'inizio della discesa.", frenata: false);
         Dinamica("spazio_acc_max", "Spazio all'accelerazione massima", "mm", GruppoMetrica.Accelerazione,
             "strada fatta quando l'accelerazione è massima.", "distanza dall'inizio della fase a quell'istante",
-            "Dice in che punto del movimento si spinge di più.", "0", false, d => d.SpazioAccelerazioneMaxMm);
+            "Dice in che punto del movimento si spinge di più.", "0", false, d => d.SpazioAccelerazioneMaxMm,
+            "Dice in che punto la discesa prende velocità più in fretta.", frenata: false);
 
         // Forza
-        Dinamica("forza_media", "Forza media della fase", "N", GruppoMetrica.Forza,
-            "forza media esercitata sul carico su tutta la fase.",
-            "F = m · (a + g) istante per istante, con m = carico + quota della massa corporea e a nel verso della salita; poi la media",
-            "A parità di carico, più alta = più accelerazione impressa.", "0", false, d => d.ForzaMediaN);
         Dinamica("forza_max", "Forza massima", "N", GruppoMetrica.Forza,
-            "forza più alta esercitata nella fase.", "massimo di F = m · (a + g) nella fase",
-            "In discesa è la frenata più forte, di solito alla fine della discesa.", "0", true, d => d.ForzaMaxN);
+            "forza più alta esercitata nella fase.",
+            "massimo di F = m · (a + g), con m = carico + quota della massa corporea e a nel verso della salita",
+            "A parità di carico, più alta = più accelerazione impressa al carico.", "0", true, d => d.ForzaMaxN,
+            "È la frenata più forte, di solito alla fine della discesa per invertire il movimento.");
         Dinamica("tempo_forza_max", "Tempo alla forza massima", "s", GruppoMetrica.Forza,
             "quando si raggiunge la forza più alta.", "istante della forza massima − inizio della fase",
-            "Più breve in salita = forza espressa prima.", "0.00", false, d => d.TempoForzaMaxS);
+            "Più breve = forza espressa prima.", "0.00", false, d => d.TempoForzaMaxS,
+            "Di solito verso la fine della discesa, quando si frena per risalire.");
         Dinamica("spazio_forza_max", "Spazio alla forza massima", "mm", GruppoMetrica.Forza,
             "strada fatta quando la forza è massima.", "distanza dall'inizio della fase a quell'istante",
-            "Dice in che punto del movimento si esprime più forza.", "0", false, d => d.SpazioForzaMaxMm);
+            "Dice in che punto del movimento si esprime più forza.", "0", false, d => d.SpazioForzaMaxMm,
+            "Dice in che punto della discesa si frena di più.");
 
         // Potenza
-        Dinamica("potenza_media", "Potenza media della fase", "W", GruppoMetrica.Potenza,
-            "potenza media su tutta la fase.", "P = F · v istante per istante, poi la media",
-            "Diversa dalla potenza media di spinta, che si ferma alla fine della spinta.", "0", false, d => d.PotenzaMediaW);
         Dinamica("potenza_max", "Potenza massima", "W", GruppoMetrica.Potenza,
             "potenza più alta nella fase.", "massimo di P = F · v nella fase",
-            "Utile per trovare il carico a cui si esprime più potenza.", "0", false, d => d.PotenzaMaxW);
+            "Utile per trovare il carico a cui si esprime più potenza.", "0", false, d => d.PotenzaMaxW,
+            "Potenza di frenata più alta: più alta = frenata più brusca.");
         Dinamica("tempo_potenza_max", "Tempo alla potenza massima", "s", GruppoMetrica.Potenza,
             "quando si raggiunge la potenza più alta.", "istante della potenza massima − inizio della fase",
-            "Più breve = potenza espressa prima.", "0.00", false, d => d.TempoPotenzaMaxS);
+            "Più breve = potenza espressa prima.", "0.00", false, d => d.TempoPotenzaMaxS,
+            "Dice quando la frenata è più intensa.");
         Dinamica("spazio_potenza_max", "Spazio alla potenza massima", "mm", GruppoMetrica.Potenza,
             "strada fatta quando la potenza è massima.", "distanza dall'inizio della fase a quell'istante",
-            "Dice in che punto del movimento si è più potenti.", "0", false, d => d.SpazioPotenzaMaxMm);
-
-        // Lavoro e impulso
-        Dinamica("lavoro", "Lavoro", "J", GruppoMetrica.LavoroImpulso,
-            "energia spesa per spostare il carico nella fase.", "somma di P · dt sulla fase",
-            "Circa peso spostato × altezza: cresce con carico e ampiezza.", "0", false, d => d.LavoroJ);
-        Dinamica("impulso", "Impulso", "N·s", GruppoMetrica.LavoroImpulso,
-            "forza applicata moltiplicata per il tempo in cui la si applica.", "somma di F · dt sulla fase",
-            "Cresce con la forza e con la durata della fase.", "0", false, d => d.ImpulsoNs);
+            "Dice in che punto del movimento si è più potenti.", "0", false, d => d.SpazioPotenzaMaxMm,
+            "Dice in che punto della discesa la frenata è più intensa.");
 
         // Spinta (solo salita)
         l.Add(new("durata_propulsiva", "Durata propulsiva", "s", GruppoMetrica.Spinta,
@@ -177,12 +174,8 @@ public static class CatalogoMetriche
             "Usata nel profilo forza-velocità.", "0", false, c => c.Ripetizione.Propulsiva.ForzaMediaN));
         l.Add(new("potenza_media_spinta", "Potenza media di spinta", "W", GruppoMetrica.Spinta,
             "Potenza media nella sola parte di spinta.", "media di P = F · v sulla fase propulsiva", DovePdf, Derivata,
-            "Era la colonna \"Potenza\". Diversa dalla potenza media, che comprende tutta la salita.", "0", true,
+            "Era la colonna \"Potenza\". È la potenza da guardare per confrontare carichi e sedute.", "0", true,
             c => c.Ripetizione.Propulsiva.PotenzaMediaW));
-        l.Add(new("potenza_picco_spinta", "Potenza di picco di spinta", "W", GruppoMetrica.Spinta,
-            "Potenza più alta nella parte di spinta.", "massimo di P = F · v sulla fase propulsiva", DoveRip, Derivata,
-            "Di solito coincide con la potenza massima della salita.", "0", false,
-            c => c.Ripetizione.Propulsiva.PotenzaPiccoW));
         l.Add(new("rfd", "RFD", "N/s", GruppoMetrica.Spinta,
             "Rate of force development: quanto in fretta cresce la forza all'inizio della salita.",
             "(forza massima − forza all'inizio della salita) ÷ tempo alla forza massima", DoveRip, Derivata,
@@ -194,7 +187,8 @@ public static class CatalogoMetriche
             "|posizione a fine fase − posizione a inizio fase|", "Controlla che il movimento sia completo e sempre uguale.",
             "0", true, false, f => f.AmpiezzaMm);
         Fase("durata", "Durata", "s", GruppoMetrica.Ripetizione, "quanto dura la fase.", "fine della fase − inizio della fase",
-            "In discesa una durata più lunga indica un movimento più controllato.", "0.00", true, true, f => f.DurataS);
+            "Più breve = salita più veloce.", "0.00", true, true, f => f.DurataS,
+            leggereDiscesa: "Più lunga = discesa più controllata.");
         l.Add(new("rapporto_ecc_conc", "Ecc./Conc.", "", GruppoMetrica.Ripetizione,
             "Quante volte la discesa dura più della salita.", "durata della discesa ÷ durata della salita", DovePdf, null,
             "Sopra 1 la discesa è più lenta della salita.", "0.0", true, c => MisureEccentriche.RapportoTempi(c.Ripetizione)));
@@ -218,11 +212,8 @@ public static class CatalogoMetriche
                 $"{base_} della salita divisa per la massa corporea della sessione.", $"{base_} ÷ massa corporea", DoveRip,
                 Derivata, "Permette di confrontare atleti di peso diverso.", "0.0", false,
                 c => c.Ripetizione.DinamicaConcentrica is { } d ? SuMassa(valore(d), c.MassaCorporeaKg) : double.NaN));
-        Relativa("forza_media_kg", "Forza media relativa", "N/kg", "Forza media della fase", d => d.ForzaMediaN);
         Relativa("forza_max_kg", "Forza massima relativa", "N/kg", "Forza massima", d => d.ForzaMaxN);
-        Relativa("potenza_media_kg", "Potenza media relativa", "W/kg", "Potenza media della fase", d => d.PotenzaMediaW);
         Relativa("potenza_max_kg", "Potenza massima relativa", "W/kg", "Potenza massima", d => d.PotenzaMaxW);
-        Relativa("lavoro_kg", "Lavoro relativo", "J/kg", "Lavoro", d => d.LavoroJ);
 
         // Stime
         l.Add(new("percentuale_1rm", "% 1RM stimata", "%", GruppoMetrica.Stime,

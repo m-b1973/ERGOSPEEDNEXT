@@ -134,19 +134,18 @@
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
-                    <DataGridTextColumn Header="Metrica (m/s)" Binding="{Binding Metrica}" />
                     <DataGridTextColumn Header="MPV (m/s)" Binding="{Binding Mpv}" />
                     <DataGridTextColumn Header="V media (m/s)" Binding="{Binding VelocitaMedia}" />
                     <DataGridTextColumn Header="V picco (m/s)" Binding="{Binding VelocitaPicco}" />
                     <DataGridTextColumn Header="Ampiezza (mm)" Binding="{Binding Ampiezza}" />
                     <DataGridTextColumn Header="Durata (s)" Binding="{Binding Durata}" />
-                    <DataGridTextColumn Header="Propulsiva (s)" Binding="{Binding DurataPropulsiva}" />
-                    <DataGridTextColumn Header="Potenza (W)" Binding="{Binding Potenza}" />
+                    <DataGridTextColumn Header="Durata propulsiva (s)" Binding="{Binding DurataPropulsiva}" />
+                    <DataGridTextColumn Header="Potenza media di spinta (W)" Binding="{Binding Potenza}" />
                     <DataGridTextColumn Header="Ecc. durata (s)" Binding="{Binding EccDurata}" />
                     <DataGridTextColumn Header="Ecc. V media (m/s)" Binding="{Binding EccVelocitaMedia}" />
                     <DataGridTextColumn Header="Ecc. V picco (m/s)" Binding="{Binding EccVelocitaPicco}" />
                     <DataGridTextColumn Header="Ecc./Conc." Binding="{Binding RapportoTempi}" />
-                    <DataGridTextColumn Header="Perdita" Binding="{Binding Perdita}" />
+                    <DataGridTextColumn Header="Perdita (%)" Binding="{Binding Perdita}" />
                 </DataGrid.Columns>
             </DataGrid>
         </DockPanel>

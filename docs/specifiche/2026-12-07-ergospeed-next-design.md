@@ -170,25 +170,32 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
 | Gruppo | Metriche | Definizione |
 |---|---|---|
 | Velocità | media, picco, tempo al picco, spazio al picco | come sopra; tempo e spazio al picco erano già calcolati ma non mostrati |
-| Accelerazione | **media di accelerazione, massima, tempo alla massima, spazio alla massima** | media di accelerazione = velocità di picco ÷ tempo al picco; massima = valore più alto di `a` nella fase |
-| Forza | **media, massima, tempo alla massima, spazio alla massima** | su tutta la fase |
-| Potenza | **media, massima, tempo alla massima, spazio alla massima** | su tutta la fase |
-| Lavoro e impulso | **lavoro (J), impulso (N·s)** | lavoro = somma di `P · dt`; impulso = somma di `F · dt` |
+| Accelerazione | **massima, tempo alla massima, spazio alla massima** | massima = valore più alto di `a` nella fase, nel verso della fase (in discesa verso il basso) |
+| Forza | **massima, tempo alla massima, spazio alla massima** | su tutta la fase; in discesa è la frenata |
+| Potenza | **massima, tempo alla massima, spazio alla massima** | su tutta la fase; in discesa è la potenza di frenata |
 
 - **Solo salita.**
-  - Restano: fase propulsiva, durata e percentuale propulsiva, MPV, forza media propulsiva, potenza media e di picco propulsive.
+  - Restano: fase propulsiva, durata e percentuale propulsiva, MPV, forza media propulsiva, potenza media propulsiva.
   - **Nuova: RFD (N/s)** = (forza massima − forza all'inizio della fase) ÷ tempo alla forza massima.
 - **Per ripetizione.**
   - Restano: rapporto Ecc./Conc., perdita.
   - **Nuove:**
     - **pausa tra discesa e salita (s)**: inizio della salita − fine della discesa; solo se la discesa precede la salita;
     - **tempo sotto tensione (s)** = discesa + pausa + salita.
-- **Relative al peso (nuove).** Forza media e massima, potenza media e massima, e lavoro, divisi per la massa corporea della sessione (N/kg, W/kg, J/kg).
+- **Relative al peso (nuove).** Forza massima e potenza massima della salita, divise per la massa corporea della sessione (N/kg, W/kg).
 - **Stime dal profilo (nuove).**
-  - **% 1RM stimata:** dalla retta carico-velocità dell'ultimo profilo dell'atleta per quell'esercizio, usando la metrica principale. Manca senza profilo.
+  - **% 1RM stimata:** dalla retta carico-velocità dell'ultimo profilo dell'atleta per quell'esercizio, usando la metrica principale. Manca senza profilo, e fuori da 0–150%, dove la retta non vale più.
   - **Ripetizioni rimaste stimate:** (velocità della ripetizione − MVT) ÷ calo medio per ripetizione nella serie fino a quella ripetizione. Si mostra solo dalla terza ripetizione valida in poi e non sotto 0. È una stima grezza e la Guida lo dice.
 - **Doppioni e nomi.**
-  - Nello Storico sparisce la colonna "Metrica", che ripeteva MPV o V media.
+  - Nello Storico e nella tabella di Allenamento sparisce la colonna "Metrica", che ripeteva MPV o V media. Le colonne della tabella di Allenamento usano i nomi della Guida.
+  - Tolte perché, verificato sui dati veri, ripetono informazioni già presenti (salita e discesa partono e finiscono da fermo):
+    - forza media della fase = peso del carico (`m · g`);
+    - lavoro = peso × ampiezza;
+    - potenza media della fase = peso × V media;
+    - impulso = peso × durata;
+    - potenza di picco di spinta = potenza massima della salita;
+    - media di accelerazione = V picco ÷ tempo al picco.
+    Restano solo in archivio (colonne della migrazione 5), non si mostrano.
   - "Potenza" diventa "Potenza media di spinta".
   - MPV e V media, e Durata e Durata propulsiva, restano entrambe: misurano cose diverse, e la Guida spiega la differenza.
 - **Affidabilità.** Accelerazione, forza, potenza ed RFD vengono dalla derivata seconda della posizione filtrata (10 Hz) e sono meno precise delle velocità. La Guida lo scrive accanto a ciascuna.

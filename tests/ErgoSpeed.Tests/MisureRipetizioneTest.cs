@@ -39,4 +39,12 @@ public sealed class MisureRipetizioneTest
         Assert.InRange(MisureRipetizione.Pausa(r), 0.22, 0.38);
         Assert.InRange(MisureRipetizione.TempoSottoTensione(r), 1.55, 1.75);
     }
+
+    [Fact]
+    public void ImportataDaRiepilogo_SenzaTempiDellaDiscesa_TempoSottoTensioneAssente()
+    {
+        var r = new Ripetizione(1, Fase(VersoFase.Concentrica, double.NaN, 0.6), Prop, Fase(VersoFase.Eccentrica, double.NaN, 0.8));
+
+        Assert.True(double.IsNaN(MisureRipetizione.TempoSottoTensione(r)));
+    }
 }
