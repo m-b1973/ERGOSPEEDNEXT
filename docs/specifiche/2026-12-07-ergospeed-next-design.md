@@ -147,6 +147,62 @@ Solo per la fase concentrica:
 
 Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che inizia con la concentrica, o una serie importata da un riepilogo) mostra "–".
 
+**Metriche estese (decisioni del 9 dicembre 2026, piano 8).**
+
+- **Elenco unico.** Tutte le metriche (di ripetizione e di profilo) stanno in un solo elenco nel codice. Per ognuna l'elenco dà:
+  - identificativo, nome, unità e gruppo;
+  - spiegazione in parole semplici e formula;
+  - dove compare;
+  - una nota di affidabilità;
+  - come leggerne il valore.
+
+  Colonne dello Storico, Excel, CSV, tabelle e glossari dei PDF e pagina "Guida alle metriche" (§13) si costruiscono da lì, così nomi e spiegazioni non possono divergere.
+- **Definizioni comuni.**
+  - **Fase:** salita (concentrica) o discesa (eccentrica), con i confini già trovati (§7).
+  - **Grandezze nel verso della fase:** velocità `v` e accelerazione `a`.
+  - **Massa spostata:** `m = carico + quota × massa corporea` (§11).
+  - **Forza:** `F = m · (a + g)`.
+  - **Potenza:** `P = F · v`. In discesa è la potenza di frenata, mostrata come valore positivo.
+  - **Spazio:** distanza percorsa dall'inizio della fase, in mm.
+  - **Tempo:** tempo trascorso dall'inizio della fase, in s.
+- **Per ogni fase, salita e discesa.** Le misure in grassetto sono nuove; le altre esistono già.
+
+| Gruppo | Metriche | Definizione |
+|---|---|---|
+| Velocità | media, picco, tempo al picco, spazio al picco | come sopra; tempo e spazio al picco erano già calcolati ma non mostrati |
+| Accelerazione | **media di accelerazione, massima, tempo alla massima, spazio alla massima** | media di accelerazione = velocità di picco ÷ tempo al picco; massima = valore più alto di `a` nella fase |
+| Forza | **media, massima, tempo alla massima, spazio alla massima** | su tutta la fase |
+| Potenza | **media, massima, tempo alla massima, spazio alla massima** | su tutta la fase |
+| Lavoro e impulso | **lavoro (J), impulso (N·s)** | lavoro = somma di `P · dt`; impulso = somma di `F · dt` |
+
+- **Solo salita.**
+  - Restano: fase propulsiva, durata e percentuale propulsiva, MPV, forza media propulsiva, potenza media e di picco propulsive.
+  - **Nuova: RFD (N/s)** = (forza massima − forza all'inizio della fase) ÷ tempo alla forza massima.
+- **Per ripetizione.**
+  - Restano: rapporto Ecc./Conc., perdita.
+  - **Nuove:**
+    - **pausa tra discesa e salita (s)**: inizio della salita − fine della discesa; solo se la discesa precede la salita;
+    - **tempo sotto tensione (s)** = discesa + pausa + salita.
+- **Relative al peso (nuove).** Forza media e massima, potenza media e massima, e lavoro, divisi per la massa corporea della sessione (N/kg, W/kg, J/kg).
+- **Stime dal profilo (nuove).**
+  - **% 1RM stimata:** dalla retta carico-velocità dell'ultimo profilo dell'atleta per quell'esercizio, usando la metrica principale. Manca senza profilo.
+  - **Ripetizioni rimaste stimate:** (velocità della ripetizione − MVT) ÷ calo medio per ripetizione nella serie fino a quella ripetizione. Si mostra solo dalla terza ripetizione valida in poi e non sotto 0. È una stima grezza e la Guida lo dice.
+- **Doppioni e nomi.**
+  - Nello Storico sparisce la colonna "Metrica", che ripeteva MPV o V media.
+  - "Potenza" diventa "Potenza media di spinta".
+  - MPV e V media, e Durata e Durata propulsiva, restano entrambe: misurano cose diverse, e la Guida spiega la differenza.
+- **Affidabilità.** Accelerazione, forza, potenza ed RFD vengono dalla derivata seconda della posizione filtrata (10 Hz) e sono meno precise delle velocità. La Guida lo scrive accanto a ciascuna.
+- **Archivio e sessioni vecchie.**
+  - Le nuove metriche si salvano come colonne della ripetizione (migrazione 5).
+  - All'aggiornamento si ricalcolano per tutte le serie che hanno i campioni grezzi, ricostruendo le fasi da inizio e durata salvati. Le metriche già presenti non cambiano.
+  - Le serie importate da riepilogo restano senza le nuove metriche ("–").
+  - Le stime dal profilo non si salvano: si calcolano quando si mostrano, perché dipendono dal profilo più recente.
+- **Dove si vedono.**
+  - **Storico:** tabella delle ripetizioni con gruppi di colonne nascondibili; la scelta viene ricordata.
+  - **Excel e CSV:** tutte le metriche.
+  - **PDF della sessione:** le colonne principali, cioè quelle di oggi più tempo e spazio al picco di velocità e forza massima.
+  - **Dal vivo:** non cambia.
+
 **Metrica principale.** È quella mostrata in grande e usata per la perdita di velocità e per i profili. Si sceglie nelle impostazioni tra MPV e velocità media concentrica. La predefinita è MPV.
 
 **Unità.** Le velocità si mostrano sempre in m/s con 2 decimali; le ampiezze in mm.
@@ -247,6 +303,11 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
    - Valori predefiniti: metrica principale e soglia di perdita.
    - Libreria esercizi: tutti i parametri per esercizio.
    - Segnale acustico, backup e cartella dei dati.
+6. **Guida alle metriche** (piano 8). Voce del menu dopo Impostazioni.
+   - Le metriche dell'elenco unico (§8) sono divise per gruppo: Velocità, Accelerazione, Forza, Potenza, Lavoro e impulso, Spinta, Ripetizione, Relative al peso, Stime, Profili.
+   - Il gruppo Profili contiene 1RM, MVT, R², F0, V0, Pmax, Sfv, carico ottimale e zone.
+   - Per ogni metrica: nome e unità, cosa significa, come si calcola, dove compare e la nota di affidabilità.
+   - In alto una casella di ricerca; il pulsante "Salva in PDF" stampa la guida da consegnare agli atleti.
 
 ## 14. Report, esportazione, importazione
 
@@ -259,6 +320,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
   - **Excel per periodo:** contiene le sessioni che corrispondono ai filtri dello Storico (atleta, esercizio, dal–al), senza il limite di 500 dell'elenco. Se è scelto un esercizio, entrano solo le sue serie.
   - **Licenza:** il programma è per uso personale, quindi si usa QuestPDF con la licenza Community.
   - **Valori mancanti:** nei PDF si scrive "–"; nei CSV e in Excel la cella resta vuota.
+  - **Grafici di profilo (chiusura del piano 7).** Sia il PDF della sessione sia un nuovo pulsante "Report PDF del profilo" nella schermata Profili mostrano la sezione completa del profilo. La sezione contiene i numeri chiave, i quattro grafici (carico-velocità, forza-velocità, carico-potenza, potenza-velocità), le zone e la nota sulla quota di massa corporea. Nel PDF della sessione compare in fondo quando da quella sessione è stato creato un profilo. È la stessa sezione del PDF dell'atleta.
 - **Importazione dei vecchi CSV di ErgoSpeed.**
   - Il file grezzo (intestazione `Ergo01;`, colonne Tempo, Posizione, Velocità, dt, codifica Windows-1252) diventa una serie: l'utente sceglie atleta, esercizio e carico, e la serie viene rianalizzata con il nuovo algoritmo.
   - Il file di riepilogo (intestazione `Nome;Esercizio;Carico;N°Rip;...`) si importa solo come storico, con le misure del vecchio programma marcate "importato" e non ricalcolate.
@@ -296,7 +358,8 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 5. Profili carico-velocità e forza-velocità, perdita di velocità rispetto al profilo, zone.
 6. Fase eccentrica, curve della potenza, confronto tra due sessioni.
 7. Report ed esportazioni.
-8. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.
+8. Metriche estese, elenco unico delle metriche e pagina "Guida alle metriche" (decisioni del 9 dicembre 2026).
+9. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.
 
 ## 17. Fuori da questa versione
 
