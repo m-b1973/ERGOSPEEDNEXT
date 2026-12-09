@@ -16,6 +16,10 @@ public sealed class CreazioneProfilo(Archivio archivio)
     public EsitoProfilo Crea(long sessioneId, Esercizio esercizio, MetricaPrincipale metrica)
     {
         var sessione = archivio.LeggiSessione(sessioneId);
+        // un profilo per sessione ed esercizio: per rifarlo (ad esempio dopo aver aggiunto serie) si elimina il vecchio
+        if (archivio.Profili(sessione.AtletaId, esercizio.Id).Any(p => p.SessioneId == sessioneId))
+            throw new ArgumentException("da questa sessione è già stato creato il profilo di " + esercizio.Nome +
+                                        ". Per rifarlo elimina prima quello vecchio.");
         var puntiCv = new List<PuntoCaricoVelocita>();
         var puntiFv = new List<PuntoForzaVelocita>();
         foreach (var riepilogo in archivio.SerieDellaSessione(sessioneId).Where(s => s.EsercizioId == esercizio.Id))

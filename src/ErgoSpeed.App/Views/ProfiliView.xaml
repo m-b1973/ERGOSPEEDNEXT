@@ -22,6 +22,11 @@
             <Setter Property="HeadersVisibility" Value="Column" />
             <Setter Property="SelectionMode" Value="Single" />
         </Style>
+        <Style x:Key="Passo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
         <Style x:Key="Titolo" TargetType="TextBlock">
             <Setter Property="FontSize" Value="19" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -51,7 +56,34 @@
 
         <ScrollViewer Grid.Row="1" Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,16,0">
             <StackPanel>
-                <TextBlock Style="{StaticResource Titolo}" Text="Profili salvati" Margin="0,4,0,6" />
+                <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource Accento}" BorderThickness="1"
+                        CornerRadius="6" Padding="16,12" Margin="0,4,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Nuovo profilo" FontSize="21" FontWeight="SemiBold" />
+                        <TextBlock FontSize="15" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Un profilo si crea da una sessione in cui l'atleta ha fatto lo stesso esercizio con almeno 3 carichi diversi. Il modo più semplice è una «Sessione di profilo» in Allenamento." />
+                        <TextBlock Style="{StaticResource Passo}" Text="① Scegli in alto l'atleta e l'esercizio" />
+                        <TextBlock Style="{StaticResource Passo}" Text="② Scegli la sessione" />
+                        <TextBlock Text="{Binding ComeCreare}" FontSize="15" TextWrapping="Wrap" Foreground="{StaticResource Giallo}"
+                                   Visibility="{Binding NessunaSessione, Converter={StaticResource Visibile}}" />
+                        <DataGrid ItemsSource="{Binding SessioniUtilizzabili}" SelectedItem="{Binding SessioneSelezionata}"
+                                  MaxHeight="200">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
+                                <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" />
+                                <DataGridTextColumn Header="Carichi" Binding="{Binding Carichi}" />
+                                <DataGridTextColumn Header="" Binding="{Binding Stato}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource Passo}" Text="③ Crea il profilo" />
+                        <Button Content="{Binding TestoCrea}" Command="{Binding CreaProfiloCommand}" Margin="0,4,0,0"
+                                Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
+                        <TextBlock Text="{Binding NotaSessione}" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Foreground="{StaticResource TestoSecondario}" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Style="{StaticResource Titolo}" Text="Profili salvati" />
                 <DataGrid ItemsSource="{Binding Profili}" SelectedItem="{Binding ProfiloSelezionato}" MaxHeight="220">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
@@ -65,18 +97,6 @@
                 </DataGrid>
                 <Button Content="Elimina profilo" Command="{Binding EliminaProfiloCommand}"
                         Visibility="{Binding ProfiloAperto, Converter={StaticResource Visibile}}" />
-
-                <TextBlock Style="{StaticResource Titolo}" Text="Sessioni con almeno 3 carichi" />
-                <DataGrid ItemsSource="{Binding SessioniUtilizzabili}" SelectedItem="{Binding SessioneSelezionata}" MaxHeight="200">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
-                        <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" />
-                        <DataGridTextColumn Header="Carichi" Binding="{Binding Carichi}" />
-                        <DataGridTextColumn Header="" Binding="{Binding Stato}" Width="*" />
-                    </DataGrid.Columns>
-                </DataGrid>
-                <Button Content="Crea profilo dalla sessione" Command="{Binding CreaProfiloCommand}"
-                        Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
 
                 <TextBlock Style="{StaticResource Titolo}" Text="Confronto tra esercizi (ultimo profilo)" />
                 <DataGrid ItemsSource="{Binding ConfrontoEsercizi}" MaxHeight="220">
@@ -104,6 +124,7 @@
                 <ColumnDefinition Width="230" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Row="0" Grid.ColumnSpan="3">
+                <TextBlock Text="{Binding TitoloProfilo}" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <TextBlock Text="{Binding DettaglioCaricoVelocita}" FontSize="16" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding DettaglioForzaVelocita}" FontSize="16" TextWrapping="Wrap" Margin="0,4,0,0" />
                 <TextBlock Text="{Binding AvvisoProfilo}" FontSize="15" TextWrapping="Wrap" Foreground="{StaticResource Giallo}"

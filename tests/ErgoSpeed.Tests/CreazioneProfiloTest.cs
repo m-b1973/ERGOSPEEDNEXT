@@ -61,6 +61,21 @@ public sealed class CreazioneProfiloTest : IDisposable
     }
 
     [Fact]
+    public void SessioneConProfiloGiaCreato_ErroreENessunDoppione()
+    {
+        Serie(60, (Rip(1, 1.0, 0.85), false));
+        Serie(100, (Rip(1, 0.8, 0.70), false));
+        Serie(140, (Rip(1, 0.6, 0.50), false));
+        var creazione = new CreazioneProfilo(_db.Archivio);
+        creazione.Crea(_sessione, Squat, MetricaPrincipale.Mpv);
+
+        var errore = Assert.Throws<ArgumentException>(() => creazione.Crea(_sessione, Squat, MetricaPrincipale.Mpv));
+
+        Assert.Contains("già", errore.Message);
+        Assert.Single(_db.Archivio.Profili(_atleta, Squat.Id));
+    }
+
+    [Fact]
     public void MenoDiTreCarichi_ErroreENienteSalvato()
     {
         Serie(60, (Rip(1, 1.0, 0.85), false));

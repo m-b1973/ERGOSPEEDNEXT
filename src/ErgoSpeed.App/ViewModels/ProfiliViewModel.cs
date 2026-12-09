@@ -35,10 +35,16 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     [ObservableProperty] private Esercizio? _esercizioSelezionato;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ProfiloAperto))]
+    [NotifyPropertyChangedFor(nameof(ProfiloAperto), nameof(TitoloProfilo))]
     private RigaProfilo? _profiloSelezionato;
 
-    [ObservableProperty] private RigaSessioneProfilo? _sessioneSelezionata;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TestoCrea), nameof(NotaSessione))]
+    [NotifyCanExecuteChangedFor(nameof(CreaProfiloCommand))]
+    private RigaSessioneProfilo? _sessioneSelezionata;
+
+    [ObservableProperty] private bool _nessunaSessione;
+    [ObservableProperty] private string _comeCreare = "";
     [ObservableProperty] private bool _mostraPrecedenti = true;
     [ObservableProperty] private string _dettaglioCaricoVelocita = "";
     [ObservableProperty] private string _dettaglioForzaVelocita = "";
@@ -60,6 +66,15 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     public ObservableCollection<RigaZona> Zone { get; } = [];
 
     public bool ProfiloAperto => ProfiloSelezionato is not null;
+
+    public string TitoloProfilo => ProfiloSelezionato is { } p ? $"Profilo del {p.Data} · {p.Esercizio}" : "";
+
+    /// <summary>Il bottone dice da quale sessione nasce il profilo.</summary>
+    public string TestoCrea => SessioneSelezionata is { } s ? $"Crea profilo dalla sessione del {s.Data}" : "Crea profilo";
+
+    public string NotaSessione => SessioneSelezionata is { Dati.ConProfilo: true }
+        ? "Questa sessione ha già il suo profilo (a destra). Per rifarlo, ad esempio dopo aver aggiunto serie, eliminalo prima."
+        : "";
 
     /// <summary>Ultimo grafico calcolato: la vista lo ridisegna quando si collega.</summary>
     public DatiGraficoProfili Grafico { get; private set; } = new(null, []);
@@ -99,14 +114,19 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
 
     partial void OnMostraPrecedentiChanged(bool value) => MostraProfilo();
 
-    [RelayCommand]
+    /// <summary>Una sessione che ha già il profilo lo mostra a destra.</summary>
+    partial void OnSessioneSelezionataChanged(RigaSessioneProfilo? value)
+    {
+        if (value is not { Dati.ConProfilo: true } s) return;
+        if (Profili.FirstOrDefault(r => r.Dati.SessioneId == s.Dati.SessioneId) is { } profilo) ProfiloSelezionato = profilo;
+    }
+
+    private bool PuoCreare() => SessioneSelezionata is { Dati.ConProfilo: false };
+
+    [RelayCommand(CanExecute = nameof(PuoCreare))]
     private void CreaProfilo()
     {
         if (SessioneSelezionata is not { } s || EsercizioSelezionato is not { } esercizio) return;
-        if (s.Dati.ConProfilo && MessageBox.Show(
-                "Da questa sessione è già stato creato un profilo per questo esercizio. Crearne un altro?",
-                "Crea profilo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
         try
         {
             var metrica = _servizi.Archivio.LeggiPreferenze().Metrica;
@@ -172,9 +192,20 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             Mostra($"Archivio non disponibile: {e.Message}", errore: true);
         }
         var nuovo = Profili.FirstOrDefault(r => r.Dati.Id == daSelezionare) ?? Profili.FirstOrDefault();
+        // prima la sessione del profilo appena creato, poi la prima ancora senza profilo: mai una scelta a caso
+        var sessione = (daSelezionare is not null
+                           ? SessioniUtilizzabili.FirstOrDefault(r => r.Dati.SessioneId == nuovo?.Dati.SessioneId)
+                           : null)
+                       ?? SessioniUtilizzabili.FirstOrDefault(r => !r.Dati.ConProfilo)
+                       ?? SessioniUtilizzabili.FirstOrDefault();
+        SessioneSelezionata = sessione;
         if (ReferenceEquals(nuovo, ProfiloSelezionato)) MostraProfilo();
         else ProfiloSelezionato = nuovo;
-        SessioneSelezionata = SessioniUtilizzabili.FirstOrDefault();
+        NessunaSessione = SessioniUtilizzabili.Count == 0;
+        ComeCreare = AtletaSelezionato is { } a && EsercizioSelezionato is { } es
+            ? $"Nessuna sessione di {es.Nome} con almeno 3 carichi per {a.NomeCompleto}. In Allenamento spunta " +
+              "«Sessione di profilo» e fai una serie per ogni carico, dal più leggero al più pesante."
+            : "Scegli in alto atleta ed esercizio.";
     }
 
     private void MostraProfilo()
