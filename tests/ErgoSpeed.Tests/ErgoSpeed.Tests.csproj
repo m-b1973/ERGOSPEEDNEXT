@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\ErgoSpeed.Device\ErgoSpeed.Device.csproj" />
     <ProjectReference Include="..\..\src\ErgoSpeed.Data\ErgoSpeed.Data.csproj" />
     <ProjectReference Include="..\..\src\ErgoSpeed.Live\ErgoSpeed.Live.csproj" />
+    <ProjectReference Include="..\..\src\ErgoSpeed.Reports\ErgoSpeed.Reports.csproj" />
   </ItemGroup>
 
   <ItemGroup>
