@@ -161,7 +161,7 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
   - **Fase:** salita (concentrica) o discesa (eccentrica), con i confini già trovati (§7).
   - **Grandezze nel verso della fase:** velocità `v` e accelerazione `a`.
   - **Massa spostata:** `m = carico + quota × massa corporea` (§11).
-  - **Forza:** `F = m · (a + g)`.
+  - **Forza:** `F = m · (a + g)`, con `a` nel verso della salita anche durante la discesa: è la forza con cui l'atleta sostiene il carico.
   - **Potenza:** `P = F · v`. In discesa è la potenza di frenata, mostrata come valore positivo.
   - **Spazio:** distanza percorsa dall'inizio della fase, in mm.
   - **Tempo:** tempo trascorso dall'inizio della fase, in s.

@@ -1,0 +1,58 @@
+<UserControl x:Class="ErgoSpeed.App.Views.GuidaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="24">
+        <TextBlock DockPanel.Dock="Top" Text="Guida alle metriche" FontSize="32" FontWeight="SemiBold"
+                   Foreground="{StaticResource Testo}" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+            <Button DockPanel.Dock="Right" Content="Salva in PDF" Command="{Binding SalvaPdfCommand}" Margin="8,0,0,0" />
+            <TextBox Text="{Binding Ricerca, UpdateSourceTrigger=PropertyChanged}" FontSize="18" MinHeight="40"
+                     VerticalContentAlignment="Center" ToolTip="Cerca per nome, unità o spiegazione" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Gruppi}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,12,0,0">
+                            <TextBlock Text="{Binding Nome}" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Accento}" />
+                            <ItemsControl ItemsSource="{Binding Metriche}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource Pannello}" CornerRadius="6" Padding="12,8" Margin="0,6,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Intestazione}" FontSize="17" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Testo}" />
+                                                <TextBlock Text="{Binding Spiegazione}" TextWrapping="Wrap" Foreground="{StaticResource Testo}" />
+                                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}">
+                                                    <Run Text="Come si calcola: " FontWeight="SemiBold" /><Run Text="{Binding Formula, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}">
+                                                    <Run Text="Come leggerla: " FontWeight="SemiBold" /><Run Text="{Binding ComeLeggere, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding DoveCompare, StringFormat=Dove compare: {0}}"
+                                                           Foreground="{StaticResource TestoSecondario}" />
+                                                <TextBlock Text="{Binding Affidabilita, StringFormat=Affidabilità: {0}}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Giallo}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Affidabilita}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
