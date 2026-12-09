@@ -131,4 +131,57 @@ public sealed class LetturaReportTest : IDisposable
         Assert.Empty(dati.Esercizi);
         Assert.Equal(80, dati.MassaCorporeaKg);
     }
+
+    [Fact]
+    public void Sessione_ProfiliCreatiDaQuellaSessione_ConLaStoriaFinoAlProfilo()
+    {
+        var altra = _db.Archivio.CreaSessione(_atleta, new DateTime(2026, 11, 1, 18, 0, 0), 80, TipoSessione.Profilo);
+        Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 11, 1), sessione: altra);
+        long squat = Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 1), 0.1, sessione: _sessione);
+        long panca = Profilo(_db.Archivio, _atleta, Panca, new DateTime(2026, 12, 1), sessione: _sessione);
+        Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 1), 0.2); // creato dopo, stessa data: non entra
+
+        var dati = LetturaReport.Sessione(_db.Archivio, _sessione);
+
+        Assert.Equal(["Panca piana", "Squat"], dati.Profili.Select(p => p.Esercizio.Nome).Order().ToArray());
+        var storiaSquat = dati.Profili.Single(p => p.Esercizio.Nome == "Squat").Storia;
+        Assert.Equal(2, storiaSquat.Count);
+        Assert.Equal(squat, storiaSquat[^1].Id);
+        Assert.Equal(panca, dati.Profili.Single(p => p.Esercizio.Nome == "Panca piana").Ultimo.Id);
+    }
+
+    [Fact]
+    public void Sessione_SenzaProfiliOConProfiloEliminato_ElencoVuoto()
+    {
+        long id = Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 1), sessione: _sessione);
+        _db.Archivio.EliminaProfilo(id);
+
+        Assert.Empty(LetturaReport.Sessione(_db.Archivio, _sessione).Profili);
+    }
+
+    [Fact]
+    public void Sessione_FiltrataPerEsercizio_SoloIlSuoProfilo()
+    {
+        Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 1), sessione: _sessione);
+        Profilo(_db.Archivio, _atleta, Panca, new DateTime(2026, 12, 1), sessione: _sessione);
+
+        var dati = LetturaReport.Sessione(_db.Archivio, _sessione, Squat);
+
+        Assert.Equal("Squat", dati.Profili.Single().Esercizio.Nome);
+    }
+
+    [Fact]
+    public void Profilo_StoriaFinoAQuelProfiloEAtleta()
+    {
+        Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 11, 1));
+        long scelto = Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 1), 0.1);
+        Profilo(_db.Archivio, _atleta, Squat, new DateTime(2026, 12, 5), 0.2);
+
+        var dati = LetturaReport.Profilo(_db.Archivio, scelto, new DateTime(2026, 12, 9));
+
+        Assert.Equal("Mario Rossi", dati.Atleta.NomeCompleto);
+        Assert.Equal(2, dati.Profilo.Storia.Count);
+        Assert.Equal(scelto, dati.Profilo.Ultimo.Id);
+        Assert.Throws<KeyNotFoundException>(() => LetturaReport.Profilo(_db.Archivio, 9999, DateTime.Now));
+    }
 }

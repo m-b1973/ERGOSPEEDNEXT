@@ -35,13 +35,14 @@ public static class DatiReportProva
     /// Profilo da tre carichi con v = 1,3 + spostamento − 0,005·carico (1RM 200 kg senza spostamento, 220 kg con 0,1)
     /// e F = 2000 − 1000·v: F0 2000 N, V0 2 m/s, Pmax 1000 W, carico ottimale 60 kg.
     /// </summary>
-    public static long Profilo(Archivio archivio, long atleta, long esercizio, DateTime data, double spostamento = 0)
+    public static long Profilo(Archivio archivio, long atleta, long esercizio, DateTime data, double spostamento = 0,
+        long? sessione = null)
     {
         double[] carichi = [60, 100, 140];
         var cv = CalcoloProfili.CaricoVelocita(
             carichi.Select(c => new PuntoCaricoVelocita(c, 1.3 + spostamento - 0.005 * c)), 0.30, MetricaPrincipale.Mpv);
         var fv = CalcoloProfili.ForzaVelocita(
             carichi.Select(c => 1.3 - 0.005 * c).Zip(carichi, (v, c) => new PuntoForzaVelocita(c, 2000 - 1000 * v, v)), 80);
-        return archivio.SalvaProfilo(atleta, esercizio, data, null, cv, fv);
+        return archivio.SalvaProfilo(atleta, esercizio, data, sessione, cv, fv);
     }
 }

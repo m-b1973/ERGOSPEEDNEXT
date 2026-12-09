@@ -22,13 +22,17 @@ public sealed record SerieReport(SerieSalvata Serie, string Esercizio)
     public double DiscesaMedia => MisureEccentriche.VelocitaMedia(Valide);
 }
 
-public sealed record DatiSessione(RiepilogoSessione Sessione, IReadOnlyList<SerieReport> Serie);
+public sealed record DatiSessione(RiepilogoSessione Sessione, IReadOnlyList<SerieReport> Serie,
+    IReadOnlyList<ProfiliEsercizio> Profili);
 
 /// <summary>Profili di un esercizio dal più vecchio al più recente (almeno uno).</summary>
 public sealed record ProfiliEsercizio(Esercizio Esercizio, IReadOnlyList<ProfiloSalvato> Storia)
 {
     public ProfiloSalvato Ultimo => Storia[^1];
 }
+
+/// <summary>Un profilo con la storia dello stesso esercizio fino a lui (PDF del singolo profilo).</summary>
+public sealed record DatiProfilo(Atleta Atleta, ProfiliEsercizio Profilo, DateTime Generato);
 
 public sealed record DatiAtleta(Atleta Atleta, double? MassaCorporeaKg, IReadOnlyList<ProfiliEsercizio> Esercizi,
     DateTime Generato);
@@ -50,8 +54,32 @@ public static class LetturaReport
             .OrderBy(s => s.Ordine)
             .Select(s => new SerieReport(archivio.LeggiSerie(s.Id, conCampioni: false), s.NomeEsercizio))
             .ToList();
-        return new DatiSessione(archivio.LeggiSessione(sessioneId), serie);
+        var esercizi = archivio.Esercizi().ToDictionary(e => e.Id);
+        var profili = archivio.ProfiliDellaSessione(sessioneId)
+            .Where(p => esercizioId is null || p.EsercizioId == esercizioId)
+            .Select(p => Storia(archivio, p, esercizi))
+            .OfType<ProfiliEsercizio>()
+            .ToList();
+        return new DatiSessione(archivio.LeggiSessione(sessioneId), serie, profili);
     }
+
+    /// <summary>Il profilo con la storia dell'atleta per quell'esercizio fino a lui compreso; KeyNotFoundException se manca.</summary>
+    public static DatiProfilo Profilo(Archivio archivio, long profiloId, DateTime adesso)
+    {
+        var profilo = archivio.LeggiProfilo(profiloId) ?? throw new KeyNotFoundException($"Profilo {profiloId} non trovato.");
+        var atleta = archivio.Atleti().First(a => a.Id == profilo.AtletaId);
+        var storia = Storia(archivio, profilo, archivio.Esercizi().ToDictionary(e => e.Id))
+                     ?? throw new KeyNotFoundException("Esercizio del profilo non trovato.");
+        return new DatiProfilo(atleta, storia, adesso);
+    }
+
+    /// <summary>Profili dello stesso atleta ed esercizio fino a p compreso (ordine Data, poi Id); null se l'esercizio non c'è.</summary>
+    private static ProfiliEsercizio? Storia(Archivio archivio, ProfiloSalvato p, IReadOnlyDictionary<long, Esercizio> esercizi) =>
+        esercizi.TryGetValue(p.EsercizioId, out var esercizio)
+            ? new ProfiliEsercizio(esercizio, archivio.Profili(p.AtletaId, p.EsercizioId)
+                .Where(x => x.Data < p.Data || (x.Data == p.Data && x.Id <= p.Id))
+                .OrderBy(x => x.Data).ThenBy(x => x.Id).ToList())
+            : null;
 
     /// <summary>Le sessioni dei filtri dello Storico dalla più vecchia, senza limite di numero.</summary>
     public static IReadOnlyList<DatiSessione> Sessioni(Archivio archivio, FiltroSessioni filtro) =>
