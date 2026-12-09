@@ -84,6 +84,8 @@
                             Foreground="{StaticResource TestoSuColore}" Command="{Binding SalvaCommand}" />
                     <Button Content="Elimina atleta" Command="{Binding EliminaCommand}"
                             Visibility="{Binding AtletaEsistente, Converter={StaticResource Visibile}}" />
+                    <Button Content="Report PDF dei profili" Command="{Binding ReportPdfAtletaCommand}"
+                            Visibility="{Binding AtletaEsistente, Converter={StaticResource Visibile}}" />
                 </StackPanel>
 
                 <StackPanel Visibility="{Binding AtletaEsistente, Converter={StaticResource Visibile}}">

@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.App.ViewModels;
 using ErgoSpeed.Data;
 
@@ -11,12 +12,18 @@ public partial class StoricoView : UserControl
     private static readonly ScottPlot.Color Arancione = ScottPlot.Color.FromHex("#F2994A");
 
     private StoricoViewModel? _vm;
+    private SerieSalvata? _serie;
 
     public StoricoView()
     {
         InitializeComponent();
         Stile(GraficoBarre.Plot, "Ripetizioni: concentrica (blu) ed eccentrica (arancione)", "m/s");
         Stile(GraficoTraccia.Plot, "Posizione", "mm");
+        InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
+        InterazioneGrafici.Prepara(GraficoTraccia, spostabile: true);
+        GraficoBarre.MouseLeftButtonUp += (_, e) =>
+            _vm?.SelezionaRipetizione((int)Math.Round(InterazioneGrafici.XCliccato(GraficoBarre, e)) - 1);
+        GraficoTraccia.MouseLeftButtonUp += (_, e) => _vm?.SelezionaAlTempo(InterazioneGrafici.XCliccato(GraficoTraccia, e));
         Loaded += (_, _) => Attacca(DataContext as StoricoViewModel);
         Unloaded += (_, _) => Attacca(null);
         DataContextChanged += (_, e) => { if (IsLoaded) Attacca(e.NewValue as StoricoViewModel); };
@@ -24,10 +31,15 @@ public partial class StoricoView : UserControl
 
     private void Attacca(StoricoViewModel? vm)
     {
-        if (_vm is not null) _vm.SerieCaricata -= Disegna;
+        if (_vm is not null)
+        {
+            _vm.SerieCaricata -= Disegna;
+            _vm.SelezioneCambiata -= AllaSelezione;
+        }
         _vm = vm;
         if (_vm is null) return;
         _vm.SerieCaricata += Disegna;
+        _vm.SelezioneCambiata += AllaSelezione;
         Disegna(this, _vm.SerieMostrata);
     }
 
@@ -41,14 +53,27 @@ public partial class StoricoView : UserControl
         plot.YLabel(asseY);
     }
 
+    private void AllaSelezione(object? sender, EventArgs e) => Disegna(sender, _serie);
+
     private void Disegna(object? sender, SerieSalvata? serie)
     {
+        _serie = serie;
+        int scelta = _vm?.IndiceSelezionato ?? -1;
         var barre = GraficoBarre.Plot;
         var traccia = GraficoTraccia.Plot;
         barre.Clear();
         traccia.Clear();
         if (serie is not null && serie.Ripetizioni.Count > 0)
         {
+            if (scelta >= 0 && scelta < serie.Ripetizioni.Count)
+            {
+                InterazioneGrafici.Evidenzia(barre, scelta + 0.5, scelta + 1.5);
+                if (serie.Campioni.Count > 1)
+                {
+                    var (da, a) = IntervalloRipetizione.Di(serie.Ripetizioni[scelta].Misure);
+                    InterazioneGrafici.Evidenzia(traccia, da, a);
+                }
+            }
             var elenco = new List<ScottPlot.Bar>();
             double massimo = 0;
             for (int i = 0; i < serie.Ripetizioni.Count; i++)

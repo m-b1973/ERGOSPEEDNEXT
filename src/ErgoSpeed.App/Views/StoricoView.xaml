@@ -26,7 +26,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" />
+            <RowDefinition Height="*" MinHeight="140" />
             <RowDefinition Height="3*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -45,6 +45,8 @@
             <TextBlock Text="al" FontSize="16" VerticalAlignment="Center" Margin="12,0,6,0" />
             <DatePicker Width="230" MinHeight="44" FontSize="16" SelectedDate="{Binding A}" Margin="0,0,12,0" />
             <Button Content="Azzera filtri" Command="{Binding AzzeraFiltriCommand}" />
+            <Button Content="Excel del periodo" Command="{Binding ExcelPeriodoCommand}"
+                    ToolTip="Tutte le sessioni che corrispondono ai filtri, in un solo file Excel" />
             <TextBlock Text="{Binding RiepilogoElenco}" FontSize="14" VerticalAlignment="Center"
                        Foreground="{StaticResource TestoSecondario}" />
         </WrapPanel>
@@ -76,6 +78,15 @@
                     <TextBox Text="{Binding NoteSessione, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" FontSize="16"
                              VerticalContentAlignment="Center" Margin="0,0,8,0" />
                 </DockPanel>
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="Esporta:" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Button Content="Report PDF" Command="{Binding ReportPdfCommand}"
+                            Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
+                    <Button Content="Excel" Command="{Binding ExcelSessioneCommand}" />
+                    <Button Content="CSV ripetizioni" Command="{Binding CsvRipetizioniCommand}" />
+                    <Button Content="CSV campioni della serie" Command="{Binding CsvCampioniCommand}"
+                            ToolTip="Campioni grezzi (tempo, posizione) della serie scelta nella tabella" />
+                </WrapPanel>
                 <DataGrid DockPanel.Dock="Top" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="180">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="N°" Binding="{Binding Ordine}" />
@@ -87,7 +98,7 @@
                         <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid ItemsSource="{Binding Ripetizioni}" Margin="0,8,0,0">
+                <DataGrid ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}" Margin="0,8,0,0">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="Foreground" Value="{Binding Colore}" />

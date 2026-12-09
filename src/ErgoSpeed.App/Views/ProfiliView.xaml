@@ -95,8 +95,10 @@
                         <DataGridTextColumn Header="Pmax" Binding="{Binding Pmax}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <Button Content="Elimina profilo" Command="{Binding EliminaProfiloCommand}"
-                        Visibility="{Binding ProfiloAperto, Converter={StaticResource Visibile}}" />
+                <WrapPanel Visibility="{Binding ProfiloAperto, Converter={StaticResource Visibile}}">
+                    <Button Content="Report PDF del profilo" Command="{Binding ReportPdfProfiloCommand}" Margin="0,0,8,0" />
+                    <Button Content="Elimina profilo" Command="{Binding EliminaProfiloCommand}" />
+                </WrapPanel>
 
                 <TextBlock Style="{StaticResource Titolo}" Text="Confronto tra esercizi (ultimo profilo)" />
                 <DataGrid ItemsSource="{Binding ConfrontoEsercizi}" MaxHeight="220">

@@ -20,6 +20,7 @@ public sealed record DatiBarre(IReadOnlyList<double> Valori, IReadOnlyList<Color
 public sealed class RigaRipetizione(RipetizioneDalVivo r, MetricaPrincipale metrica)
 {
     public int Numero => r.Numero;
+    public Ripetizione Misure => r.Misure;
     public string Metrica => r.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
     public string Mpv => r.Misure.Propulsiva.MpvMs.ToString("0.00", CultureInfo.CurrentCulture);
     public string VelocitaMedia => r.Misure.Concentrica.VelocitaMediaMs.ToString("0.00", CultureInfo.CurrentCulture);
@@ -100,6 +101,33 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     /// <summary>I grafici si disegnano nella vista: ScottPlot non si collega con i binding.</summary>
     public event EventHandler<DatiBarre>? BarreAggiornate;
     public event EventHandler<IReadOnlyList<PuntoTraccia>>? TracciaAggiornata;
+
+    /// <summary>Ultimi dati dei grafici: la schermata li ridisegna quando viene ricreata (cambio di sezione).</summary>
+    public DatiBarre? UltimeBarre { get; private set; }
+
+    public IReadOnlyList<PuntoTraccia>? UltimaTraccia { get; private set; }
+
+    /// <summary>Ripetizione scelta nella tabella o con un clic sui grafici: i grafici la evidenziano.</summary>
+    [ObservableProperty] private RigaRipetizione? _ripetizioneSelezionata;
+
+    public event EventHandler? SelezioneCambiata;
+
+    partial void OnRipetizioneSelezionataChanged(RigaRipetizione? value) => SelezioneCambiata?.Invoke(this, EventArgs.Empty);
+
+    public int IndiceSelezionato => RipetizioneSelezionata is { } r ? Righe.IndexOf(r) : -1;
+
+    /// <summary>Tutta la traccia della serie (per evidenziare una ripetizione a serie finita).</summary>
+    public IReadOnlyList<PuntoTraccia> TracciaSerie() => _serie?.Traccia(double.MaxValue) ?? [];
+
+    public void SelezionaRipetizione(int indice)
+    {
+        if (indice >= 0 && indice < Righe.Count) RipetizioneSelezionata = Righe[indice];
+    }
+
+    public void SelezionaAlTempo(double tempoS)
+    {
+        if (IntervalloRipetizione.AlTempo(Righe.Select(r => r.Misure).ToList(), tempoS) is { } i) SelezionaRipetizione(i);
+    }
 
     /// <summary>Serie in corso o salvataggi di serie interrotte non ancora conclusi: alla chiusura si aspetta.</summary>
     public bool DaConcludere => SerieInCorso || _sessione?.AttendiSalvataggiAsync().IsCompleted == false;
@@ -328,7 +356,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     {
         if (_serie is not { InCorso: true } serie) return;
         serie.Aggiorna();
-        if (++_tick % 2 == 0) TracciaAggiornata?.Invoke(this, serie.Traccia(SecondiTraccia));
+        if (++_tick % 2 == 0)
+        {
+            UltimaTraccia = serie.Traccia(SecondiTraccia);
+            TracciaAggiornata?.Invoke(this, UltimaTraccia);
+        }
     }
 
     private void AlNuovaRipetizione(RipetizioneDalVivo r)
@@ -391,10 +423,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
         double? linea = ultima?.Perdita is { } q && _serie is not null
             ? q.RiferimentoMs * (1 - _serie.Impostazioni.Perdita.Soglia) : null;
-        BarreAggiornate?.Invoke(this, new DatiBarre(
+        UltimeBarre = new DatiBarre(
             ripetizioni.Select(r => r.Misure.Valore(metrica)).ToList(),
             ripetizioni.Select(r => r.Esclusa ? (ColoreZona?)null : r.Perdita?.Colore ?? ColoreZona.Verde).ToList(),
-            linea));
+            linea);
+        BarreAggiornate?.Invoke(this, UltimeBarre);
     }
 
     private void MostraMessaggio(string testo, bool errore)

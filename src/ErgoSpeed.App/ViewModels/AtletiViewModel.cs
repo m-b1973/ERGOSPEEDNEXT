@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErgoSpeed.Data;
 using ErgoSpeed.Live;
+using ErgoSpeed.Reports;
 using Microsoft.Data.Sqlite;
 
 namespace ErgoSpeed.App.ViewModels;
@@ -268,6 +269,17 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
         {
             Mostra($"Archivio non disponibile: {e.Message}", errore: true);
         }
+    }
+
+    [RelayCommand]
+    private void ReportPdfAtleta()
+    {
+        if (AtletaSelezionato is not { } atleta) return;
+        var esito = Esportazione.Salva("Report PDF dei profili", Esportazione.FiltroPdf,
+            NomeFile.Atleta(atleta, DateTime.Today, ".pdf"),
+            percorso => PdfAtleta.Salva(LetturaReport.Atleta(_servizi.Archivio, atleta.Id, DateTime.Now),
+                _servizi.Archivio.LeggiPreferenze().R2Minimo, percorso), apri: true);
+        if (esito is { } e) Mostra(e.Testo, e.Errore);
     }
 
     private void Mostra(string testo, bool errore)

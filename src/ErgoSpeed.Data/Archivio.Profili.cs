@@ -50,6 +50,13 @@ public sealed partial class Archivio
         LeggiProfili("WHERE p.AtletaId = $a AND p.EsercizioId = $e ORDER BY p.Data DESC, p.Id DESC",
             ("$a", atletaId), ("$e", esercizioId));
 
+    /// <summary>Profili creati da una sessione (uno per esercizio di solito), in ordine di creazione.</summary>
+    public IReadOnlyList<ProfiloSalvato> ProfiliDellaSessione(long sessioneId) =>
+        LeggiProfili("WHERE p.SessioneId = $s ORDER BY p.Id", ("$s", sessioneId));
+
+    public ProfiloSalvato? LeggiProfilo(long id) =>
+        LeggiProfili("WHERE p.Id = $id", ("$id", id)).SingleOrDefault();
+
     public ProfiloSalvato? UltimoProfilo(long atletaId, long esercizioId) =>
         LeggiProfili("WHERE p.AtletaId = $a AND p.EsercizioId = $e ORDER BY p.Data DESC, p.Id DESC LIMIT 1",
             ("$a", atletaId), ("$e", esercizioId)).SingleOrDefault();
