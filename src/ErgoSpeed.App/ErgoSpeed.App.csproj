@@ -5,6 +5,7 @@
     <ProjectReference Include="..\ErgoSpeed.Data\ErgoSpeed.Data.csproj" />
     <ProjectReference Include="..\ErgoSpeed.Device\ErgoSpeed.Device.csproj" />
     <ProjectReference Include="..\ErgoSpeed.Analysis\ErgoSpeed.Analysis.csproj" />
+    <ProjectReference Include="..\ErgoSpeed.Reports\ErgoSpeed.Reports.csproj" />
   </ItemGroup>
 
   <ItemGroup>

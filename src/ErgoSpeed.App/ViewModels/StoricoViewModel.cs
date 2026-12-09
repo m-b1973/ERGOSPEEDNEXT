@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Data;
+using ErgoSpeed.Reports;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
@@ -30,6 +31,7 @@ public sealed class RigaSessione(RiepilogoSessione s)
 public sealed class RigaSerie(RiepilogoSerie s)
 {
     public long Id => s.Id;
+    public RiepilogoSerie Dati => s;
     public int Ordine => s.Ordine;
     public string Esercizio => s.NomeEsercizio;
     public string Carico => Formato.Kg(s.CaricoKg);
@@ -256,6 +258,90 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         Attivata();
         SessioneSelezionata = Sessioni.FirstOrDefault(r => r.Id == esito.SessioneId);
         Mostra(vm.Messaggio, errore: false);
+    }
+
+    [RelayCommand]
+    private void ReportPdf()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        Mostra(Esportazione.Salva("Report PDF della sessione", Esportazione.FiltroPdf, NomeFile.Sessione(s.Dati, ".pdf"),
+            percorso => PdfSessione.Salva(LetturaReport.Sessione(_servizi.Archivio, s.Id), percorso), apri: true));
+    }
+
+    [RelayCommand]
+    private void ExcelSessione()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        Mostra(Esportazione.Salva("Excel della sessione", Esportazione.FiltroExcel, NomeFile.Sessione(s.Dati, ".xlsx"),
+            percorso =>
+            {
+                DatiSessione[] dati = [LetturaReport.Sessione(_servizi.Archivio, s.Id)];
+                EsportazioneExcel.Salva(dati, LetturaReport.Profili(_servizi.Archivio, dati), percorso);
+            }, apri: false));
+    }
+
+    [RelayCommand]
+    private void CsvRipetizioni()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        Mostra(Esportazione.Salva("CSV delle ripetizioni", Esportazione.FiltroCsv, NomeFile.Sessione(s.Dati, " ripetizioni.csv"),
+            percorso =>
+            {
+                var dati = LetturaReport.Sessione(_servizi.Archivio, s.Id);
+                EsportazioneCsv.Salva(percorso, w => EsportazioneCsv.Ripetizioni([dati], w));
+            }, apri: false));
+    }
+
+    [RelayCommand]
+    private void CsvCampioni()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        if (SerieSelezionata is not { } serie)
+        {
+            Mostra("Scegli prima una serie nella tabella.", errore: true);
+            return;
+        }
+        if (serie.Dati.Origine == OrigineSerie.ImportataRiepilogo)
+        {
+            Mostra("Questa serie non ha i campioni grezzi: è stata importata da un riepilogo del vecchio programma.", errore: true);
+            return;
+        }
+        Mostra(Esportazione.Salva("CSV dei campioni della serie", Esportazione.FiltroCsv,
+            NomeFile.Sessione(s.Dati, $" serie {serie.Ordine} campioni.csv"),
+            percorso =>
+            {
+                var salvata = _servizi.Archivio.LeggiSerie(serie.Id);
+                EsportazioneCsv.Salva(percorso, w => EsportazioneCsv.Campioni(salvata, w));
+            }, apri: false));
+    }
+
+    [RelayCommand]
+    private void ExcelPeriodo()
+    {
+        IReadOnlyList<DatiSessione> dati;
+        try
+        {
+            dati = LetturaReport.Sessioni(_servizi.Archivio, new FiltroSessioni(AtletaFiltro?.Id, EsercizioFiltro?.Id, Da, A));
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Archivio non disponibile: {e.Message}", errore: true);
+            return;
+        }
+        if (dati.Count == 0)
+        {
+            Mostra("Nessuna sessione da esportare con i filtri attuali.", errore: true);
+            return;
+        }
+        string? atleta = AtletaFiltro is { Id: not null } voce ? voce.Nome : null;
+        Mostra(Esportazione.Salva($"Excel di {dati.Count} sessioni", Esportazione.FiltroExcel,
+            NomeFile.Periodo(atleta, Da, A, ".xlsx"),
+            percorso => EsportazioneExcel.Salva(dati, LetturaReport.Profili(_servizi.Archivio, dati), percorso), apri: false));
+    }
+
+    private void Mostra((string Testo, bool Errore)? esito)
+    {
+        if (esito is { } e) Mostra(e.Testo, e.Errore);
     }
 
     private void CaricaSessioni()
