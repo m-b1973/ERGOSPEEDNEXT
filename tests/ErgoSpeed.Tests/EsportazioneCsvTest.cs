@@ -68,14 +68,16 @@ public sealed class EsportazioneCsvTest : IDisposable
     }
 
     [Fact]
-    public void Campioni_TempoEPosizione()
+    public void Campioni_TempoPosizioneDtEVelocita()
     {
         long id = Serie(_db.Archivio, _sessione, Squat, 60, (Rip(1, 1.0, 0.9), false, 0.0));
         var testo = new StringWriter();
 
         EsportazioneCsv.Campioni(_db.Archivio.LeggiSerie(id), testo);
 
-        Assert.Equal(new[] { "Tempo (s);Posizione (mm)", "0;0", "0,5;250" }, Righe(testo.ToString()));
+        // il primo campione non ha un precedente: dt e velocità vuoti; poi 250 mm in 0,5 s = 0,5 m/s
+        Assert.Equal(new[] { "Tempo (s);Posizione (mm);dt (s);Velocità (m/s)", "0;0;;", "0,5;250;0,5;0,5" },
+            Righe(testo.ToString()));
     }
 
     [Fact]
