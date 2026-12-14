@@ -10,21 +10,51 @@ public class CurvePotenzaTest
             .Select(p => new PuntoForzaVelocita(p.Item1, 2000 - 1000 * p.Item2, p.Item2)), 80);
 
     [Fact]
-    public void PotenzaVelocita_ParabolaDaZeroAV0ConMassimoPmaxAMeta()
+    public void PotenzaVelocita_DaZeroAllaVelocitaConIlSoloCorpo()
     {
         var fv = Profilo();
 
         var curva = CurvePotenza.PotenzaVelocita(fv);
 
+        // con carico extra 0 la retta dà 1,3 m/s: oltre servirebbe un carico più leggero del corpo
+        Assert.Equal(1.3, CurvePotenza.VelocitaSoloCorpo(fv), 9);
         Assert.Equal(CurvePotenza.PuntiCurva + 1, curva.Count);
         Assert.Equal((0.0, 0.0), (curva[0].X, curva[0].PotenzaW));
-        Assert.Equal(2, curva[^1].X, 9);
-        Assert.Equal(0, curva[^1].PotenzaW, 6);
-        var massimo = curva.MaxBy(p => p.PotenzaW)!;
-        Assert.Equal(1, massimo.X, 9);
-        Assert.Equal(fv.PmaxW, massimo.PotenzaW, 6);
+        Assert.Equal(1.3, curva[^1].X, 9);
+        Assert.Equal(910, curva[^1].PotenzaW, 6);
         Assert.Equal(960, CurvePotenza.Potenza(fv, 0.8), 6);
         Assert.Equal(0, CurvePotenza.Potenza(fv, 2.5));
+    }
+
+    [Fact]
+    public void MassimoRaggiungibile_PmaxSeAlPortataAltrimentiIlSoloCorpo()
+    {
+        var pieno = CurvePotenza.MassimoRaggiungibile(Profilo());
+        Assert.Equal(1, pieno.VelocitaMs, 9);
+        Assert.Equal(1000, pieno.PotenzaW, 6);
+        Assert.True(pieno.Teorica);
+
+        // v = 0,9 − 0,005·carico: con il solo corpo 0,9 m/s, sotto V0/2 = 1 m/s
+        var lento = new ProfiloForzaVelocita(2000, 2, 1000, -1000, 1, 80, double.NaN,
+            [new PuntoForzaVelocita(20, 1200, 0.8), new PuntoForzaVelocita(60, 1400, 0.6), new PuntoForzaVelocita(100, 1600, 0.4)]);
+        var m = CurvePotenza.MassimoRaggiungibile(lento);
+        Assert.Equal(0.9, m.VelocitaMs, 9);
+        Assert.Equal(2000 * 0.9 - 1000 * 0.81, m.PotenzaW, 6);
+        Assert.False(m.Teorica);
+    }
+
+    [Fact]
+    public void Sintesi_CaricoEPotenzaAllaStessaVelocita()
+    {
+        var sintesi = CurvePotenza.Sintesi(Profilo());
+
+        Assert.Equal(0, sintesi[0].VelocitaMs);
+        Assert.Equal(260, sintesi[0].CaricoExtraKg, 6);
+        Assert.Equal(0, sintesi[0].PotenzaW, 6);
+        Assert.Equal(2000, sintesi[0].ForzaN, 6);
+        Assert.Equal(1.3, sintesi[^1].VelocitaMs, 9);
+        Assert.Equal(0, sintesi[^1].CaricoExtraKg, 6);
+        Assert.Equal(910, sintesi[^1].PotenzaW, 6);
     }
 
     [Fact]
@@ -61,6 +91,8 @@ public class CurvePotenzaTest
             [new PuntoForzaVelocita(60, 1000, 1.0), new PuntoForzaVelocita(100, 1000, 1.0), new PuntoForzaVelocita(140, 1000, 1.0)]);
 
         Assert.Empty(CurvePotenza.CaricoPotenza(fv));
+        Assert.Empty(CurvePotenza.Sintesi(fv));
+        Assert.Equal(2, CurvePotenza.VelocitaSoloCorpo(fv));
         Assert.NotEmpty(CurvePotenza.PotenzaVelocita(fv));
     }
 }

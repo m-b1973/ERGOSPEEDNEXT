@@ -46,6 +46,9 @@ public class GraficiReportTest
         Assert.Equal(FirmaPng, GraficiReport.ForzaVelocita(Fv())[..4]);
         Assert.Equal(FirmaPng, GraficiReport.CaricoPotenza(Fv())[..4]);
         Assert.Equal(FirmaPng, GraficiReport.PotenzaVelocita(Fv())[..4]);
+        Assert.Equal(FirmaPng, GraficiReport.CaricoPotenza(Fv(), 80, 1)[..4]);
+        Assert.Equal(FirmaPng, GraficiReport.Sintesi(Fv(), 80, 1)[..4]);
+        Assert.Equal(FirmaPng, GraficiReport.Sintesi(Fv())[..4]);
     }
 
     [Fact]

@@ -144,8 +144,9 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- grafici fissi: la rotella fa scorrere la pagina (vedi il codice), niente zoom -->
+                <!-- grafici fissi: la rotella fa scorrere la pagina (vedi il codice), niente zoom; il mouse mostra i dati -->
                 <StackPanel Margin="0,24,0,0" Visibility="{Binding ProfiloAperto, Converter={StaticResource Visibile}}">
+                    <sp:WpfPlot x:Name="GraficoSintesi" Height="480" Margin="0,0,0,16" />
                     <sp:WpfPlot x:Name="GraficoCaricoVelocita" Height="480" Margin="0,0,0,16" />
                     <sp:WpfPlot x:Name="GraficoForzaVelocita" Height="480" Margin="0,0,0,16" />
                     <sp:WpfPlot x:Name="GraficoCaricoPotenza" Height="480" Margin="0,0,0,16" />

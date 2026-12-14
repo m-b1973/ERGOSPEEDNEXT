@@ -148,23 +148,32 @@ public static class GraficiReport
         new[] { f.F0N, double.IsFinite(pesoN) ? pesoN : 0 }
             .Concat(f.Punti.Select(p => p.ForzaN)).Where(double.IsFinite).DefaultIfEmpty(0).Max();
 
-    /// <summary>Curva carico-potenza (§11) con i punti misurati; Pmax in rosso solo se il carico ottimale è ≥ 0.</summary>
-    public static byte[] CaricoPotenza(ProfiloForzaVelocita f, int larghezza = 480, int altezza = 360)
+    /// <summary>
+    /// Curva carico-potenza (§11) con i punti misurati; il carico è corpo + carico se corpoKg è un numero (altrimenti solo
+    /// il carico extra). Pmax in rosso solo se il carico ottimale è ≥ 0 extra.
+    /// </summary>
+    public static byte[] CaricoPotenza(ProfiloForzaVelocita f, double corpoKg = double.NaN, double quotaMassaCorporea = 1,
+        int larghezza = 480, int altezza = 360)
     {
-        var plot = Nuovo("Carico-potenza", "Carico (kg)", "Potenza (W)");
+        double corpo = double.IsFinite(corpoKg) ? corpoKg : 0;
+        var plot = Nuovo("Carico-potenza", TitoloCarico(corpoKg, quotaMassaCorporea), "Potenza (W)");
         var curva = CurvePotenza.CaricoPotenza(f);
         var misurati = CurvePotenza.PuntiMisurati(f);
         if (curva.Count > 0)
         {
-            Curva(plot, curva.Select(p => p.X), curva.Select(p => p.PotenzaW));
-            Punti(plot, misurati.Select(m => m.CaricoKg), misurati.Select(m => m.PotenzaW), Blu, 9);
+            Curva(plot, curva.Select(p => p.X + corpo), curva.Select(p => p.PotenzaW));
+            Punti(plot, misurati.Select(m => m.CaricoKg + corpo), misurati.Select(m => m.PotenzaW), Blu, 9);
             if (double.IsFinite(f.CaricoOttimaleKg) && f.CaricoOttimaleKg >= 0)
-                Punti(plot, [f.CaricoOttimaleKg], [f.PmaxW], Rosso, 13);
-            plot.Axes.SetLimits(0, curva[^1].X * 1.05, 0, MassimoPotenza(f, misurati) * 1.15);
+                Punti(plot, [f.CaricoOttimaleKg + corpo], [f.PmaxW], Rosso, 13);
+            plot.Axes.SetLimits(corpo * 0.95, (curva[^1].X + corpo) * 1.03, 0, MassimoPotenza(f, misurati) * 1.15);
         }
         return Png(plot, larghezza, altezza);
     }
 
+    /// <summary>
+    /// Potenza-velocità da 0 alla velocità con il solo corpo (oltre non si può andare); in rosso il punto più alto:
+    /// Pmax se raggiungibile, altrimenti la potenza con il solo corpo.
+    /// </summary>
     public static byte[] PotenzaVelocita(ProfiloForzaVelocita f, int larghezza = 480, int altezza = 360)
     {
         var plot = Nuovo("Potenza-velocità", "Velocità (m/s)", "Potenza (W)");
@@ -172,10 +181,76 @@ public static class GraficiReport
         var misurati = CurvePotenza.PuntiMisurati(f);
         Curva(plot, curva.Select(p => p.X), curva.Select(p => p.PotenzaW));
         Punti(plot, misurati.Select(m => m.VelocitaMs), misurati.Select(m => m.PotenzaW), Blu, 9);
-        Punti(plot, [f.V0Ms / 2], [f.PmaxW], Rosso, 13);
-        plot.Axes.SetLimits(0, f.V0Ms * 1.05, 0, MassimoPotenza(f, misurati) * 1.15);
+        var massimo = CurvePotenza.MassimoRaggiungibile(f);
+        Punti(plot, [massimo.VelocitaMs], [massimo.PotenzaW], Rosso, 13);
+        plot.Axes.SetLimits(0, MassimoVelocitaPotenza(f) * 1.05, 0, MassimoPotenza(f, misurati) * 1.15);
         return Png(plot, larghezza, altezza);
     }
+
+    /// <summary>
+    /// Sintesi: velocità in X; a sinistra il carico (corpo + carico se corpoKg è un numero), a destra la potenza; con i
+    /// punti misurati. Le due curve vanno da velocità 0 (carico massimo teorico) a quella con il solo corpo.
+    /// </summary>
+    public static byte[] Sintesi(ProfiloForzaVelocita f, double corpoKg = double.NaN, double quotaMassaCorporea = 1,
+        int larghezza = 1000, int altezza = 420)
+    {
+        var plot = Nuovo("Sintesi: carico e potenza alla stessa velocità", "Velocità (m/s)", TitoloCarico(corpoKg, quotaMassaCorporea));
+        plot.Axes.Right.Label.Text = "Potenza (W)";
+        plot.Axes.Right.Label.FontSize = 17;
+        plot.Axes.Right.TickLabelStyle.FontSize = 15;
+        DisegnaSintesi(plot, f, corpoKg, Blu, Arancione, 9);
+        plot.Legend.FontSize = 14;
+        plot.Legend.Alignment = Alignment.LowerCenter;
+        plot.ShowLegend();
+        return Png(plot, larghezza, altezza);
+    }
+
+    /// <summary>Curve e punti del grafico di sintesi su un grafico già impostato (usato anche dall'app).</summary>
+    public static void DisegnaSintesi(Plot plot, ProfiloForzaVelocita f, double corpoKg, Color coloreCarico, Color colorePotenza,
+        float punto)
+    {
+        double corpo = double.IsFinite(corpoKg) ? corpoKg : 0;
+        var sintesi = CurvePotenza.Sintesi(f);
+        var misurati = CurvePotenza.PuntiMisurati(f);
+        if (sintesi.Count == 0) return;
+
+        var carico = plot.Add.Scatter(sintesi.Select(p => p.VelocitaMs).ToArray(), sintesi.Select(p => p.CaricoExtraKg + corpo).ToArray());
+        carico.MarkerSize = 0;
+        carico.LineWidth = 2;
+        carico.Color = coloreCarico;
+        carico.LegendText = double.IsFinite(corpoKg) ? "Corpo + carico" : "Carico";
+        var puntiCarico = plot.Add.Scatter(misurati.Select(m => m.VelocitaMs).ToArray(), misurati.Select(m => m.CaricoKg + corpo).ToArray());
+        puntiCarico.LineWidth = 0;
+        puntiCarico.MarkerSize = punto;
+        puntiCarico.Color = coloreCarico;
+
+        var potenza = plot.Add.Scatter(sintesi.Select(p => p.VelocitaMs).ToArray(), sintesi.Select(p => p.PotenzaW).ToArray());
+        potenza.MarkerSize = 0;
+        potenza.LineWidth = 2;
+        potenza.Color = colorePotenza;
+        potenza.LegendText = "Potenza";
+        potenza.Axes.YAxis = plot.Axes.Right;
+        var puntiPotenza = plot.Add.Scatter(misurati.Select(m => m.VelocitaMs).ToArray(), misurati.Select(m => m.PotenzaW).ToArray());
+        puntiPotenza.LineWidth = 0;
+        puntiPotenza.MarkerSize = punto;
+        puntiPotenza.MarkerShape = MarkerShape.FilledSquare;
+        puntiPotenza.Color = colorePotenza;
+        puntiPotenza.Axes.YAxis = plot.Axes.Right;
+
+        double vMax = Math.Max(sintesi[^1].VelocitaMs, misurati.Select(m => m.VelocitaMs).DefaultIfEmpty(0).Max());
+        double caricoMax = Math.Max(sintesi[0].CaricoExtraKg, misurati.Select(m => m.CaricoKg).DefaultIfEmpty(0).Max()) + corpo;
+        plot.Axes.SetLimitsX(0, vMax * 1.05);
+        plot.Axes.SetLimitsY(Math.Min(corpo * 0.9, sintesi[^1].CaricoExtraKg + corpo), caricoMax * 1.08, plot.Axes.Left);
+        plot.Axes.SetLimitsY(0, MassimoPotenza(f, misurati) * 1.15, plot.Axes.Right);
+    }
+
+    /// <summary>«Corpo + carico (kg)» se si conta il corpo, altrimenti «Carico (kg)».</summary>
+    public static string TitoloCarico(double corpoKg, double quotaMassaCorporea) =>
+        double.IsFinite(corpoKg) ? AsseCaricoTotale.Titolo(quotaMassaCorporea) : "Carico (kg)";
+
+    /// <summary>Velocità più alta da mostrare nella potenza-velocità: fine della curva o punto misurato.</summary>
+    public static double MassimoVelocitaPotenza(ProfiloForzaVelocita f) =>
+        Math.Max(CurvePotenza.VelocitaSoloCorpo(f), f.Punti.Select(p => p.VelocitaMs).DefaultIfEmpty(0).Max());
 
     /// <summary>Valore nel tempo (date sull'asse orizzontale); i NaN si saltano.</summary>
     public static byte[] Andamento(string titolo, string asseY, IReadOnlyList<(DateTime Data, double Valore)> punti,
@@ -194,8 +269,11 @@ public static class GraficiReport
         return Png(plot, larghezza, altezza);
     }
 
-    private static double MassimoPotenza(ProfiloForzaVelocita f, IReadOnlyList<PuntoPotenzaMisurato> misurati) =>
-        Math.Max(f.PmaxW, misurati.Select(m => m.PotenzaW).DefaultIfEmpty(0).Max());
+    /// <summary>Potenza più alta da mostrare: il punto più alto raggiungibile delle curve o un punto misurato (Pmax teorica no).</summary>
+    public static double MassimoPotenza(ProfiloForzaVelocita f, IReadOnlyList<PuntoPotenzaMisurato> misurati) =>
+        new[] { CurvePotenza.MassimoRaggiungibile(f).PotenzaW }
+            .Concat(CurvePotenza.CaricoPotenza(f).Select(p => p.PotenzaW))
+            .Concat(misurati.Select(m => m.PotenzaW)).Where(double.IsFinite).DefaultIfEmpty(1).Max();
 
     private static Plot Nuovo(string titolo, string asseX, string asseY)
     {

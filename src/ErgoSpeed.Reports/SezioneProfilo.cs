@@ -69,9 +69,11 @@ public static class SezioneProfilo
             c.Item().Row(r =>
             {
                 r.Spacing(8);
-                r.RelativeItem().Image(GraficiReport.CaricoPotenza(fv));
+                r.RelativeItem().Image(GraficiReport.CaricoPotenza(fv, AsseCaricoTotale.Corpo(g.Esercizio.QuotaMassaCorporea, fv), g.Esercizio.QuotaMassaCorporea));
                 r.RelativeItem().Image(GraficiReport.PotenzaVelocita(fv));
             });
+            c.Item().Image(GraficiReport.Sintesi(fv, AsseCaricoTotale.Corpo(g.Esercizio.QuotaMassaCorporea, fv),
+                g.Esercizio.QuotaMassaCorporea));
         }
 
         c.Item().Text("Zone di carico").Style(StilePdf.Sottotitolo);
