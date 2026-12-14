@@ -32,6 +32,13 @@ public sealed record ProfiloForzaVelocita(double F0N, double V0Ms, double PmaxW,
 {
     public double F0NKg => F0N / MassaCorporeaKg;
     public double PmaxWKg => PmaxW / MassaCorporeaKg;
+
+    /// <summary>
+    /// Peso della parte di corpo compresa nella forza (quota dell'esercizio × massa corporea × g): con carico 0 l'atleta
+    /// deve comunque vincerlo, quindi sotto questa forza non si scende. NaN se la quota è 0.
+    /// </summary>
+    public double PesoCorporeoN(double quotaMassaCorporea) =>
+        quotaMassaCorporea > 0 ? quotaMassaCorporea * MassaCorporeaKg * Ripetizioni.CalcoloMisure.G : double.NaN;
 }
 
 public static class CalcoloProfili

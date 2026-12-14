@@ -1,7 +1,11 @@
 using System.Globalization;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using ErgoSpeed.Analysis.Profili;
 using ErgoSpeed.App.ViewModels;
+using ErgoSpeed.Reports;
 
 namespace ErgoSpeed.App.Views;
 
@@ -18,14 +22,39 @@ public partial class ProfiliView : UserControl
     public ProfiliView()
     {
         InitializeComponent();
-        Stile(GraficoCaricoVelocita.Plot, "Carico-velocità", "Carico (kg)", "m/s");
+        Stile(GraficoCaricoVelocita.Plot, "Carico-velocità", "Velocità (m/s)", "Carico extra (kg)");
         Stile(GraficoForzaVelocita.Plot, "Forza-velocità", "Velocità (m/s)", "Forza (N)");
         Stile(GraficoCaricoPotenza.Plot, "Carico-potenza", "Carico (kg)", "Potenza (W)");
         Stile(GraficoPotenzaVelocita.Plot, "Potenza-velocità", "Velocità (m/s)", "Potenza (W)");
+        // grafici fermi (niente zoom o trascinamento): la rotella deve far scorrere la pagina, non il grafico
+        foreach (var grafico in new[] { GraficoCaricoVelocita, GraficoForzaVelocita, GraficoCaricoPotenza, GraficoPotenzaVelocita })
+            grafico.UserInputProcessor.Disable();
+        Pagina.PreviewMouseWheel += RotellaPagina;
         Loaded += (_, _) => Attacca(DataContext as ProfiliViewModel);
         Unloaded += (_, _) => Attacca(null);
         DataContextChanged += (_, e) => { if (IsLoaded) Attacca(e.NewValue as ProfiliViewModel); };
     }
+
+    /// <summary>
+    /// La rotella scorre la pagina, tranne sopra una tabella che può ancora scorrere per conto suo in quella direzione:
+    /// così grafici e pagina non si muovono mai insieme.
+    /// </summary>
+    private void RotellaPagina(object sender, MouseWheelEventArgs e)
+    {
+        for (var o = e.OriginalSource as DependencyObject; o is not null && o != Pagina; o = Genitore(o))
+        {
+            if (o is ScrollViewer interno && interno.ScrollableHeight > 0)
+            {
+                bool puo = e.Delta > 0 ? interno.VerticalOffset > 0 : interno.VerticalOffset < interno.ScrollableHeight;
+                if (puo) return;
+            }
+        }
+        Pagina.ScrollToVerticalOffset(Pagina.VerticalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private static DependencyObject? Genitore(DependencyObject o) =>
+        o is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(o) : LogicalTreeHelper.GetParent(o);
 
     private void Attacca(ProfiliViewModel? vm)
     {
@@ -48,6 +77,13 @@ public partial class ProfiliView : UserControl
         plot.Title(titolo);
         plot.XLabel(asseX);
         plot.YLabel(asseY);
+        plot.Axes.Title.Label.FontSize = 20;
+        foreach (var asse in new ScottPlot.IAxis[] { plot.Axes.Bottom, plot.Axes.Left, plot.Axes.Right })
+        {
+            asse.Label.FontSize = 17;
+            asse.TickLabelStyle.FontSize = 15;
+        }
+        plot.Legend.FontSize = 15;
     }
 
     private void Disegna(object? sender, DatiGraficoProfili dati)
@@ -60,6 +96,7 @@ public partial class ProfiliView : UserControl
         fv.Clear();
         cp.Clear();
         pv.Clear();
+        AsseCaricoTotale.Applica(cv, double.NaN, 1);
         if (dati.Selezionato is { } p)
         {
             for (int i = dati.Precedenti.Count - 1; i >= 0; i--)
@@ -68,19 +105,20 @@ public partial class ProfiliView : UserControl
                 Retta(cv, vecchio.CaricoVelocita, Grigi[i % Grigi.Length], Data(vecchio.Data));
             }
             var c = p.CaricoVelocita;
+            AsseCaricoTotale.Applica(cv, AsseCaricoTotale.Corpo(dati.QuotaMassaCorporea, p.ForzaVelocita), dati.QuotaMassaCorporea);
             Retta(cv, c, Accento, Data(p.Data));
-            var punti = cv.Add.Scatter(c.Punti.Select(x => x.CaricoKg).ToArray(), c.Punti.Select(x => x.VelocitaMs).ToArray());
+            var punti = cv.Add.Scatter(c.Punti.Select(x => x.VelocitaMs).ToArray(), c.Punti.Select(x => x.CaricoKg).ToArray());
             punti.LineWidth = 0;
             punti.MarkerSize = 10;
             punti.Color = Accento;
-            var mvt = cv.Add.HorizontalLine(c.MvtMs);
+            var mvt = cv.Add.VerticalLine(c.MvtMs);
             mvt.Color = Rosso;
             mvt.LinePattern = ScottPlot.LinePattern.Dashed;
-            var unoRm = cv.Add.VerticalLine(c.UnoRmKg);
+            var unoRm = cv.Add.HorizontalLine(c.UnoRmKg);
             unoRm.Color = Rosso;
             unoRm.LinePattern = ScottPlot.LinePattern.Dashed;
             double massimoV = Math.Max(c.A, c.Punti.Select(x => x.VelocitaMs).DefaultIfEmpty(0).Max());
-            cv.Axes.SetLimits(0, c.UnoRmKg * 1.1, 0, massimoV * 1.1);
+            cv.Axes.SetLimits(0, massimoV * 1.1, 0, Math.Max(c.UnoRmKg, c.CaricoMaxKg) * 1.1);
             if (dati.Precedenti.Count > 0) cv.ShowLegend();
             else cv.HideLegend();
 
@@ -93,7 +131,19 @@ public partial class ProfiliView : UserControl
                 puntiF.LineWidth = 0;
                 puntiF.MarkerSize = 10;
                 puntiF.Color = Accento;
-                fv.Axes.SetLimits(0, f.V0Ms * 1.05, 0, f.F0N * 1.1);
+                double peso = f.PesoCorporeoN(dati.QuotaMassaCorporea);
+                if (double.IsFinite(peso))
+                {
+                    var linea = fv.Add.HorizontalLine(peso);
+                    linea.Color = Grigi[0];
+                    linea.LinePattern = ScottPlot.LinePattern.Dashed;
+                    linea.LineWidth = 2;
+                    linea.LegendText = GraficiReport.EtichettaPeso(f, dati.QuotaMassaCorporea, peso);
+                    fv.Legend.Alignment = ScottPlot.Alignment.UpperRight;
+                    fv.ShowLegend();
+                }
+                else fv.HideLegend();
+                fv.Axes.SetLimits(0, f.V0Ms * 1.05, 0, GraficiReport.MassimoForza(f, peso) * 1.1);
                 DisegnaPotenza(cp, pv, f);
             }
         }
@@ -141,10 +191,10 @@ public partial class ProfiliView : UserControl
         punti.Color = colore;
     }
 
-    /// <summary>Retta carico-velocità da carico 0 all'1RM, con la data in legenda.</summary>
+    /// <summary>Retta carico-velocità (velocità in X, carico in Y) da carico 0 all'1RM, con la data in legenda.</summary>
     private static void Retta(ScottPlot.Plot plot, ProfiloCaricoVelocita c, ScottPlot.Color colore, string etichetta)
     {
-        var linea = plot.Add.Line(0, c.A, c.UnoRmKg, c.VelocitaPrevista(c.UnoRmKg));
+        var linea = plot.Add.Line(c.A, 0, c.VelocitaPrevista(c.UnoRmKg), c.UnoRmKg);
         linea.Color = colore;
         linea.LineWidth = 2;
         linea.LegendText = etichetta;

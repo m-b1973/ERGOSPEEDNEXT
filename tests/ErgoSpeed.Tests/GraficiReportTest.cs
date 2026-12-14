@@ -49,6 +49,33 @@ public class GraficiReportTest
     }
 
     [Fact]
+    public void ForzaVelocita_ConPesoCorporeo_Png() =>
+        Assert.Equal(FirmaPng, GraficiReport.ForzaVelocita(Fv(), quotaMassaCorporea: 1)[..4]);
+
+    [Fact]
+    public void PesoCorporeo_QuotaPerMassaPerG_NaNSeQuotaZero()
+    {
+        Assert.Equal(80 * CalcoloMisure.G, Fv().PesoCorporeoN(1), 6);
+        Assert.Equal(0.5 * 80 * CalcoloMisure.G, Fv().PesoCorporeoN(0.5), 6);
+        Assert.True(double.IsNaN(Fv().PesoCorporeoN(0)));
+    }
+
+    [Fact]
+    public void EtichettaPeso_MassaEForza()
+    {
+        Assert.Equal("Peso corporeo 80 kg (785 N)", GraficiReport.EtichettaPeso(Fv(), 1, 784.8));
+        Assert.Equal("Peso corporeo 80 kg × 50% (392 N)", GraficiReport.EtichettaPeso(Fv(), 0.5, 392.4));
+    }
+
+    [Fact]
+    public void MassimoForza_ComprendePuntiEPeso()
+    {
+        var fv = Fv() with { F0N = 1000 };
+        Assert.Equal(1400, GraficiReport.MassimoForza(fv, double.NaN));
+        Assert.Equal(1600, GraficiReport.MassimoForza(fv, 1600));
+    }
+
+    [Fact]
     public void CaricoPotenza_CaricoOttimaleNegativo_PngSenzaErrori() =>
         Assert.Equal(FirmaPng, GraficiReport.CaricoPotenza(Fv(caricoOttimale: -18.3))[..4]);
 

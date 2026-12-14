@@ -126,6 +126,21 @@ public sealed partial class Archivio
     }
 
     /// <summary>
+    /// Elimina la sessione (serie, ripetizioni, campioni) e i profili creati da lei, in una sola transazione: serve
+    /// quando la registrazione non è attendibile e quindi non lo è nemmeno il profilo che ne deriva.
+    /// </summary>
+    public void EliminaSessioneEProfili(long sessioneId)
+    {
+        using var c = Apri();
+        using var t = c.BeginTransaction();
+        using (var p = Comando(c, t, "DELETE FROM ProfiloCaricoVelocita WHERE SessioneId = $id", ("$id", sessioneId)))
+            p.ExecuteNonQuery();
+        using (var s = Comando(c, t, "DELETE FROM Sessione WHERE Id = $id", ("$id", sessioneId)))
+            s.ExecuteNonQuery();
+        t.Commit();
+    }
+
+    /// <summary>
     /// True se una serie è già stata importata da questo file: stesso percorso completo (maiuscole ignorate) oppure
     /// stessa impronta del contenuto, cioè lo stesso file copiato altrove.
     /// </summary>

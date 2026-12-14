@@ -97,6 +97,55 @@ public sealed class ArchivioProfiliTest : IDisposable
         Assert.Equal("profilo", Archivio.LeggiSerie(serie).Riferimento);
     }
 
+    [Theory]
+    [InlineData(0.95, 0.95, false)]
+    [InlineData(0.85, 0.95, true)]
+    [InlineData(0.95, 0.45, true)]
+    [InlineData(0.85, 0.45, true)]
+    [InlineData(0.90, 0.90, false)]
+    public void PocoAffidabile_BastaUnR2SottoSoglia(double r2Cv, double r2Fv, bool atteso)
+    {
+        var p = new ProfiloSalvato(1, 1, 1, DateTime.Now, null, CaricoVelocita() with { R2 = r2Cv }, ForzaVelocita() with { R2 = r2Fv });
+        Assert.Equal(atteso, p.PocoAffidabile(0.90));
+    }
+
+    [Fact]
+    public void PocoAffidabile_SenzaForzaVelocita_ContaSoloCaricoVelocita()
+    {
+        Assert.False(new ProfiloSalvato(1, 1, 1, DateTime.Now, null, CaricoVelocita() with { R2 = 0.95 }, null).PocoAffidabile(0.9));
+        Assert.True(new ProfiloSalvato(1, 1, 1, DateTime.Now, null, CaricoVelocita() with { R2 = 0.5 }, null).PocoAffidabile(0.9));
+    }
+
+    [Fact]
+    public void EliminaProfili_SoloQuelliIndicati()
+    {
+        long squat = _db.Esercizio("Squat").Id;
+        long a = Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 1), null, CaricoVelocita(), ForzaVelocita());
+        long b = Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 2), null, CaricoVelocita(), ForzaVelocita());
+        long c = Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 3), null, CaricoVelocita(), null);
+
+        Archivio.EliminaProfili([a, c]);
+
+        Assert.Equal([b], Archivio.Profili(_atleta, squat).Select(p => p.Id));
+    }
+
+    [Fact]
+    public void EliminaSessioneEProfili_TogliePureIlProfiloDellaSessione_GliAltriRestano()
+    {
+        long squat = _db.Esercizio("Squat").Id;
+        long sessione = Archivio.CreaSessione(_atleta, new DateTime(2026, 11, 2), 80, TipoSessione.Profilo);
+        long altra = Archivio.CreaSessione(_atleta, new DateTime(2026, 11, 3), 80, TipoSessione.Profilo);
+        Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 2), sessione, CaricoVelocita(), ForzaVelocita());
+        long resta = Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 3), altra, CaricoVelocita(), ForzaVelocita());
+        long manuale = Archivio.SalvaProfilo(_atleta, squat, new DateTime(2026, 11, 4), null, CaricoVelocita(), null);
+
+        Archivio.EliminaSessioneEProfili(sessione);
+
+        Assert.False(Archivio.EsisteSessione(sessione));
+        Assert.True(Archivio.EsisteSessione(altra));
+        Assert.Equal([manuale, resta], Archivio.Profili(_atleta, squat).Select(p => p.Id));
+    }
+
     [Fact]
     public void SessioneEliminata_ProfiloResta_AtletaEliminato_ProfiloTolto()
     {

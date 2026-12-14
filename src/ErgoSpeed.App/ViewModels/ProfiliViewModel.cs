@@ -22,7 +22,8 @@ public sealed class RigaSessioneProfilo(SessionePerProfilo s)
 public sealed record RigaZona(string Percentuale, string Carico, string Velocita);
 
 /// <summary>Profilo da disegnare e i precedenti dello stesso esercizio (confronto nel tempo).</summary>
-public sealed record DatiGraficoProfili(ProfiloSalvato? Selezionato, IReadOnlyList<ProfiloSalvato> Precedenti);
+public sealed record DatiGraficoProfili(ProfiloSalvato? Selezionato, IReadOnlyList<ProfiloSalvato> Precedenti,
+    double QuotaMassaCorporea = 0);
 
 public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivabile
 {
@@ -42,7 +43,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TestoCrea), nameof(NotaSessione))]
-    [NotifyCanExecuteChangedFor(nameof(CreaProfiloCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreaProfiloCommand), nameof(EliminaSessioneCommand))]
     private RigaSessioneProfilo? _sessioneSelezionata;
 
     [ObservableProperty] private bool _nessunaSessione;
@@ -125,6 +126,48 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
 
     private bool PuoCreare() => SessioneSelezionata is { Dati.ConProfilo: false };
 
+    private bool SessioneScelta() => SessioneSelezionata is not null;
+
+    /// <summary>
+    /// Elimina, dopo conferma, la sessione scelta in «Scegli la sessione» con tutte le sue serie (anche di altri esercizi)
+    /// e i profili creati da lei: per le registrazioni non attendibili.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(SessioneScelta))]
+    private void EliminaSessione()
+    {
+        if (SessioneSelezionata is not { } s) return;
+        try
+        {
+            var serie = _servizi.Archivio.SerieDellaSessione(s.Dati.SessioneId);
+            var profili = _servizi.Archivio.ProfiliDellaSessione(s.Dati.SessioneId);
+            string esercizi = string.Join(", ", serie.GroupBy(x => x.NomeEsercizio)
+                .Select(g => $"{g.Key} ({(g.Count() == 1 ? "1 serie" : $"{g.Count()} serie")})"));
+            string altri = serie.Any(x => x.EsercizioId != EsercizioSelezionato?.Id)
+                ? "\n\nAttenzione: la sessione contiene anche serie di altri esercizi, che verranno cancellate."
+                : "";
+            string conProfili = profili.Count switch
+            {
+                0 => "",
+                1 => "\n\nVerrà eliminato anche il profilo creato da questa sessione.",
+                _ => $"\n\nVerranno eliminati anche i {profili.Count} profili creati da questa sessione.",
+            };
+            if (MessageBox.Show(
+                    $"Eliminare la sessione del {s.Data} di {AtletaSelezionato?.NomeCompleto}?\n\n" +
+                    $"Serie cancellate con ripetizioni e campioni: {esercizi}.{altri}{conProfili}\n\n" +
+                    "L'operazione non si può annullare.",
+                    "Elimina sessione", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                != MessageBoxResult.Yes)
+                return;
+            _servizi.Archivio.EliminaSessioneEProfili(s.Dati.SessioneId);
+            Carica(null);
+            Mostra(profili.Count > 0 ? "Sessione e profilo eliminati." : "Sessione eliminata.", errore: false);
+        }
+        catch (Exception e) when (e is SqliteException or KeyNotFoundException)
+        {
+            Mostra(e.Message, errore: true);
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(PuoCreare))]
     private void CreaProfilo()
     {
@@ -135,7 +178,8 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             var esito = new CreazioneProfilo(_servizi.Archivio).Crea(s.Dati.SessioneId, esercizio, metrica);
             Carica(esito.Profilo.Id);
             var cv = esito.Profilo.CaricoVelocita;
-            Mostra($"Profilo creato: 1RM stimato {Formato.Kg(cv.UnoRmKg)}, R² {Formato.Num(cv.R2, "0.000")}." +
+            Mostra($"Profilo creato: 1RM stimato {Formato.Kg(cv.UnoRmKg)}" +
+                   $"{AsseCaricoTotale.ConCorpo(cv.UnoRmKg, esercizio.QuotaMassaCorporea, esito.Profilo.ForzaVelocita)}, R² {Formato.Num(cv.R2, "0.000")}." +
                    (esito.AvvisoForzaVelocita is { } avviso ? $" {avviso}" : ""), errore: false);
         }
         catch (ArgumentException e)
@@ -162,6 +206,37 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             _servizi.Archivio.EliminaProfilo(riga.Dati.Id);
             Carica(null);
             Mostra("Profilo eliminato.", errore: false);
+        }
+        catch (SqliteException e)
+        {
+            Mostra(e.Message, errore: true);
+        }
+    }
+
+    private bool CiSonoPocoAffidabili() => Profili.Any(r => r.Dati.PocoAffidabile(_r2Minimo));
+
+    /// <summary>Elimina, dopo conferma, i profili di atleta ed esercizio scelti con R² carico-velocità o forza-velocità sotto soglia.</summary>
+    [RelayCommand(CanExecute = nameof(CiSonoPocoAffidabili))]
+    private void EliminaPocoAffidabili()
+    {
+        var daEliminare = Profili.Where(r => r.Dati.PocoAffidabile(_r2Minimo)).ToList();
+        if (daEliminare.Count == 0) return;
+        string elenco = string.Join("\n", daEliminare.Take(10).Select(r => $"• {r.Data}   R² carico-velocità {r.R2.TrimEnd(' ', '⚠')}, forza-velocità {r.R2Fv.TrimEnd(' ', '⚠')}")) +
+                        (daEliminare.Count > 10 ? $"\n… e altri {daEliminare.Count - 10}" : "");
+        string quanti = daEliminare.Count == 1 ? "1 profilo" : $"{daEliminare.Count} profili";
+        if (MessageBox.Show(
+                $"Eliminare {quanti} di {EsercizioSelezionato?.Nome} con R² carico-velocità o forza-velocità sotto " +
+                $"{Formato.Num(_r2Minimo, "0.00")}?\n\n{elenco}\n\nLe sessioni e le serie restano: si possono ricreare i profili. " +
+                "Le serie che li usavano come riferimento restano senza il collegamento. L'operazione non si può annullare.",
+                "Elimina profili poco affidabili", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            _servizi.Archivio.EliminaProfili(daEliminare.Select(r => r.Dati.Id));
+            Carica(null);
+            Mostra(daEliminare.Count == 1 ? "Eliminato 1 profilo poco affidabile." : $"Eliminati {daEliminare.Count} profili poco affidabili.",
+                errore: false);
         }
         catch (SqliteException e)
         {
@@ -205,6 +280,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         {
             Mostra($"Archivio non disponibile: {e.Message}", errore: true);
         }
+        EliminaPocoAffidabiliCommand.NotifyCanExecuteChanged();
         var nuovo = Profili.FirstOrDefault(r => r.Dati.Id == daSelezionare) ?? Profili.FirstOrDefault();
         // prima la sessione del profilo appena creato, poi la prima ancora senza profilo: mai una scelta a caso
         var sessione = (daSelezionare is not null
@@ -234,7 +310,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         var p = riga.Dati;
         var cv = p.CaricoVelocita;
         DettaglioCaricoVelocita =
-            $"1RM stimato {Formato.Kg(cv.UnoRmKg)} · MVT {Formato.Num(cv.MvtMs, "0.00")} m/s · R² {Formato.Num(cv.R2, "0.000")} · " +
+            $"1RM stimato {Formato.Kg(cv.UnoRmKg)}{AsseCaricoTotale.ConCorpo(cv.UnoRmKg, EsercizioSelezionato?.QuotaMassaCorporea ?? 0, p.ForzaVelocita)} · MVT {Formato.Num(cv.MvtMs, "0.00")} m/s · R² {Formato.Num(cv.R2, "0.000")} · " +
             $"carichi {Formato.Num(cv.CaricoMinKg, "0.#")}–{Formato.Num(cv.CaricoMaxKg, "0.#")} kg · {riga.Metrica}";
         DettaglioForzaVelocita = p.ForzaVelocita is { } f
             ? $"F0 {Formato.Num(f.F0N, "0")} N ({Formato.Num(f.F0NKg, "0.0")} N/kg) · V0 {Formato.Num(f.V0Ms, "0.00")} m/s · " +
@@ -257,7 +333,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         var precedenti = MostraPrecedenti
             ? Profili.Select(r => r.Dati).Where(x => x.Id != p.Id && x.Data <= p.Data).Take(PrecedentiNelGrafico).ToList()
             : [];
-        Aggiorna(new DatiGraficoProfili(p, precedenti));
+        Aggiorna(new DatiGraficoProfili(p, precedenti, EsercizioSelezionato?.QuotaMassaCorporea ?? 0));
     }
 
     private void Aggiorna(DatiGraficoProfili dati)

@@ -43,34 +43,68 @@ public static class GraficiReport
         return Png(plot, larghezza, altezza);
     }
 
-    public static byte[] CaricoVelocita(ProfiloCaricoVelocita c, int larghezza = 480, int altezza = 360)
+    /// <summary>
+    /// Velocità sull'asse orizzontale, carico extra a sinistra e corpo + carico a destra (se corpoKg è un numero);
+    /// MVT verticale e 1RM orizzontale in rosso.
+    /// </summary>
+    public static byte[] CaricoVelocita(ProfiloCaricoVelocita c, double corpoKg = double.NaN, double quotaMassaCorporea = 1,
+        int larghezza = 480, int altezza = 360)
     {
-        var plot = Nuovo("Carico-velocità", "Carico (kg)", "Velocità (m/s)");
-        var retta = plot.Add.Line(0, c.A, c.UnoRmKg, c.VelocitaPrevista(c.UnoRmKg));
+        var plot = Nuovo("Carico-velocità", "Velocità (m/s)", "Carico extra (kg)");
+        plot.Axes.Right.Label.FontSize = 17;
+        plot.Axes.Right.TickLabelStyle.FontSize = 15;
+        AsseCaricoTotale.Applica(plot, corpoKg, quotaMassaCorporea);
+        var retta = plot.Add.Line(c.A, 0, c.VelocitaPrevista(c.UnoRmKg), c.UnoRmKg);
         retta.Color = Blu;
         retta.LineWidth = 2;
-        Punti(plot, c.Punti.Select(p => p.CaricoKg), c.Punti.Select(p => p.VelocitaMs), Blu, 9);
-        var mvt = plot.Add.HorizontalLine(c.MvtMs);
+        Punti(plot, c.Punti.Select(p => p.VelocitaMs), c.Punti.Select(p => p.CaricoKg), Blu, 9);
+        var mvt = plot.Add.VerticalLine(c.MvtMs);
         mvt.Color = Rosso;
         mvt.LinePattern = LinePattern.Dashed;
-        var unoRm = plot.Add.VerticalLine(c.UnoRmKg);
+        var unoRm = plot.Add.HorizontalLine(c.UnoRmKg);
         unoRm.Color = Rosso;
         unoRm.LinePattern = LinePattern.Dashed;
         double massimoV = Math.Max(c.A, c.Punti.Select(p => p.VelocitaMs).DefaultIfEmpty(0).Max());
-        plot.Axes.SetLimits(0, c.UnoRmKg * 1.1, 0, massimoV * 1.1);
+        plot.Axes.SetLimits(0, massimoV * 1.1, 0, Math.Max(c.UnoRmKg, c.CaricoMaxKg) * 1.1);
         return Png(plot, larghezza, altezza);
     }
 
-    public static byte[] ForzaVelocita(ProfiloForzaVelocita f, int larghezza = 480, int altezza = 360)
+    /// <summary>Retta forza-velocità con i punti; linea tratteggiata grigia al peso corporeo compreso nella forza (se la quota è > 0).</summary>
+    public static byte[] ForzaVelocita(ProfiloForzaVelocita f, double quotaMassaCorporea = 0, int larghezza = 480, int altezza = 360)
     {
         var plot = Nuovo("Forza-velocità", "Velocità (m/s)", "Forza (N)");
         var retta = plot.Add.Line(0, f.F0N, f.V0Ms, 0);
         retta.Color = Blu;
         retta.LineWidth = 2;
         Punti(plot, f.Punti.Select(p => p.VelocitaMs), f.Punti.Select(p => p.ForzaN), Blu, 9);
-        plot.Axes.SetLimits(0, f.V0Ms * 1.05, 0, f.F0N * 1.1);
+        double peso = f.PesoCorporeoN(quotaMassaCorporea);
+        if (double.IsFinite(peso))
+        {
+            var linea = plot.Add.HorizontalLine(peso);
+            linea.Color = Color.FromHex("#5F6368");
+            linea.LinePattern = LinePattern.Dashed;
+            linea.LineWidth = 2;
+            linea.LegendText = EtichettaPeso(f, quotaMassaCorporea, peso);
+            plot.Legend.FontSize = 14;
+            plot.Legend.Alignment = Alignment.UpperRight;
+            plot.ShowLegend();
+        }
+        plot.Axes.SetLimits(0, f.V0Ms * 1.05, 0, MassimoForza(f, peso) * 1.1);
         return Png(plot, larghezza, altezza);
     }
+
+    /// <summary>Testo della linea del peso corporeo, es. «Peso corporeo 77 kg (755 N)».</summary>
+    public static string EtichettaPeso(ProfiloForzaVelocita f, double quotaMassaCorporea, double pesoN)
+    {
+        var it = CultureInfo.GetCultureInfo("it-IT");
+        string quota = quotaMassaCorporea < 1 ? $" × {(quotaMassaCorporea * 100).ToString("0", it)}%" : "";
+        return $"Peso corporeo {f.MassaCorporeaKg.ToString("0.#", it)} kg{quota} ({pesoN.ToString("0", it)} N)";
+    }
+
+    /// <summary>Il più alto tra F0, punti misurati e peso corporeo, così nessuno resta fuori dal grafico.</summary>
+    public static double MassimoForza(ProfiloForzaVelocita f, double pesoN) =>
+        new[] { f.F0N, double.IsFinite(pesoN) ? pesoN : 0 }
+            .Concat(f.Punti.Select(p => p.ForzaN)).Where(double.IsFinite).DefaultIfEmpty(0).Max();
 
     /// <summary>Curva carico-potenza (§11) con i punti misurati; Pmax in rosso solo se il carico ottimale è ≥ 0.</summary>
     public static byte[] CaricoPotenza(ProfiloForzaVelocita f, int larghezza = 480, int altezza = 360)

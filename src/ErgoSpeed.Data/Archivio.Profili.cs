@@ -76,6 +76,19 @@ public sealed partial class Archivio
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Elimina più profili in una sola transazione: o tutti o nessuno.</summary>
+    public void EliminaProfili(IEnumerable<long> profiliId)
+    {
+        using var c = Apri();
+        using var t = c.BeginTransaction();
+        foreach (long id in profiliId)
+        {
+            using var cmd = Comando(c, t, "DELETE FROM ProfiloCaricoVelocita WHERE Id = $id", ("$id", id));
+            cmd.ExecuteNonQuery();
+        }
+        t.Commit();
+    }
+
     /// <summary>Sessioni dell'atleta con almeno CarichiMinimi carichi distinti dell'esercizio, dalla più recente.</summary>
     public IReadOnlyList<SessionePerProfilo> SessioniPerProfilo(long atletaId, long esercizioId)
     {

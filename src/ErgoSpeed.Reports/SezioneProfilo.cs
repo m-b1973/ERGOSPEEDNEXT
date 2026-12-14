@@ -36,7 +36,7 @@ public static class SezioneProfilo
         c.Item().Row(r =>
         {
             r.Spacing(6);
-            Chiave(r, "1RM stimato", Kg(cv.UnoRmKg));
+            Chiave(r, "1RM stimato", Kg(cv.UnoRmKg), AsseCaricoTotale.ConCorpo(cv.UnoRmKg, g.Esercizio.QuotaMassaCorporea, fv).Trim(' ', '(', ')'));
             if (fv is null) return;
             Chiave(r, "Potenza massima", $"{Num(fv.PmaxW, "0")} W");
             Chiave(r, "Forza massima (F0)", $"{Num(fv.F0N, "0")} N");
@@ -56,8 +56,8 @@ public static class SezioneProfilo
         c.Item().Row(r =>
         {
             r.Spacing(8);
-            r.RelativeItem().Image(GraficiReport.CaricoVelocita(cv));
-            if (fv is not null) r.RelativeItem().Image(GraficiReport.ForzaVelocita(fv));
+            r.RelativeItem().Image(GraficiReport.CaricoVelocita(cv, AsseCaricoTotale.Corpo(g.Esercizio.QuotaMassaCorporea, fv), g.Esercizio.QuotaMassaCorporea));
+            if (fv is not null) r.RelativeItem().Image(GraficiReport.ForzaVelocita(fv, g.Esercizio.QuotaMassaCorporea));
             else r.RelativeItem();
         });
         if (fv is not null)
@@ -100,10 +100,12 @@ public static class SezioneProfilo
         c.Item().Text(nota).FontSize(8.5f).FontColor(Colors.Grey.Darken1);
     });
 
-    private static void Chiave(RowDescriptor riga, string etichetta, string valore) =>
+    /// <summary>Riquadro con etichetta e valore; la nota, se c'è, va in piccolo sotto il valore.</summary>
+    private static void Chiave(RowDescriptor riga, string etichetta, string valore, string nota = "") =>
         riga.RelativeItem().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(c =>
         {
             c.Item().Text(etichetta).FontSize(8.5f).FontColor(Colors.Grey.Darken1);
             c.Item().Text(valore).FontSize(15).SemiBold();
+            if (nota.Length > 0) c.Item().Text(nota).FontSize(8.5f).FontColor(Colors.Grey.Darken1);
         });
 }

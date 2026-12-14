@@ -57,7 +57,12 @@ public sealed record ImpostazioniRilevamento(double DurataMinimaS = 0.15, double
 
 /// <summary>Profilo carico-velocità con il forza-velocità ricavato dalla stessa sessione (se calcolabile). Data = misura.</summary>
 public sealed record ProfiloSalvato(long Id, long AtletaId, long EsercizioId, DateTime Data, long? SessioneId,
-    ErgoSpeed.Analysis.Profili.ProfiloCaricoVelocita CaricoVelocita, ErgoSpeed.Analysis.Profili.ProfiloForzaVelocita? ForzaVelocita);
+    ErgoSpeed.Analysis.Profili.ProfiloCaricoVelocita CaricoVelocita, ErgoSpeed.Analysis.Profili.ProfiloForzaVelocita? ForzaVelocita)
+{
+    /// <summary>Poco affidabile se l'R² carico-velocità o quello forza-velocità (quando c'è) è sotto la soglia.</summary>
+    public bool PocoAffidabile(double r2Minimo) =>
+        !(CaricoVelocita.R2 >= r2Minimo) || ForzaVelocita is { } fv && !(fv.R2 >= r2Minimo);
+}
 
 /// <summary>Sessione con abbastanza carichi distinti di un esercizio per crearne il profilo.</summary>
 public sealed record SessionePerProfilo(long SessioneId, DateTime DataOra, TipoSessione Tipo, int Carichi, bool ConProfilo);
