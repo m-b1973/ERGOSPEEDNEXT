@@ -178,8 +178,8 @@ public static class CatalogoMetriche
             c => c.Ripetizione.Propulsiva.PotenzaMediaW));
         l.Add(new("rfd", "RFD", "N/s", GruppoMetrica.Spinta,
             "Rate of force development: quanto in fretta cresce la forza all'inizio della salita.",
-            "(forza massima − forza all'inizio della salita) ÷ tempo alla forza massima", DoveRip, Derivata,
-            "Più alta = forza espressa più rapidamente. Molto sensibile al disturbo del segnale.", "0", false,
+            "(forza massima − forza all'inizio della salita) ÷ tempo alla forza massima", DovePdf, Derivata,
+            "Più alta = forza espressa più rapidamente. Molto sensibile al disturbo del segnale.", "0", true,
             c => c.Ripetizione.DinamicaConcentrica?.RfdNs ?? double.NaN));
 
         // Ripetizione

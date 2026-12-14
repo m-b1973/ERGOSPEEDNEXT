@@ -35,17 +35,17 @@ public sealed class EsportazioneCsvTest : IDisposable
         var righe = Righe(testo.ToString());
         Assert.Equal(3, righe.Length);
         Assert.Equal(string.Join(';', ColonneReport.Ripetizioni.Select(c => c.Intestazione)), righe[0]);
-        Assert.StartsWith("Data;Atleta;Esercizio;Serie;Carico (kg);Rip.;Esclusa;", righe[0]);
+        Assert.StartsWith("Data;Atleta;Massa corporea (kg);Esercizio;Serie;Carico (kg);Rip.;Esclusa;", righe[0]);
         var intestazioni = righe[0].Split(';').ToList();
         int Col(string nome) => intestazioni.IndexOf(nome) is var i and >= 0 ? i : throw new KeyNotFoundException(nome);
         string[] eccentriche = ["Ecc. durata (s)", "Ecc. V media (m/s)", "Ecc. V picco (m/s)", "Ecc./Conc."];
         var prima = righe[1].Split(';');
-        Assert.Equal(new[] { "01/12/2026 18:00", "Mario Rossi", "Squat", "1", "62,5", "1", "no" }, prima[..7]);
+        Assert.Equal(new[] { "01/12/2026 18:00", "Mario Rossi", "80", "Squat", "1", "62,5", "1", "no" }, prima[..8]);
         Assert.Equal("0,95", prima[Col("MPV (m/s)")]);
         Assert.Equal("10", prima[Col("Perdita (%)")]);
         Assert.Equal(new[] { "0,8", "0,6", "0,9", "1,6" }, eccentriche.Select(n => prima[Col(n)]));
         var seconda = righe[2].Split(';');
-        Assert.Equal("sì", seconda[6]);
+        Assert.Equal("sì", seconda[Col("Esclusa")]);
         Assert.Equal("", seconda[Col("MPV (m/s)")]);
         Assert.Equal("", seconda[Col("Perdita (%)")]);
         Assert.Equal(new[] { "", "", "", "" }, eccentriche.Select(n => seconda[Col(n)]));
@@ -68,15 +68,18 @@ public sealed class EsportazioneCsvTest : IDisposable
     }
 
     [Fact]
-    public void Campioni_TempoPosizioneDtEVelocita()
+    public void Campioni_TempoPosizioneDtVelocitaEMassa()
     {
         long id = Serie(_db.Archivio, _sessione, Squat, 60, (Rip(1, 1.0, 0.9), false, 0.0));
         var testo = new StringWriter();
 
-        EsportazioneCsv.Campioni(_db.Archivio.LeggiSerie(id), testo);
+        EsportazioneCsv.Campioni(_db.Archivio.LeggiSerie(id), 80, testo);
 
         // il primo campione non ha un precedente: dt e velocità vuoti; poi 250 mm in 0,5 s = 0,5 m/s
-        Assert.Equal(new[] { "Tempo (s);Posizione (mm);dt (s);Velocità (m/s)", "0;0;;", "0,5;250;0,5;0,5" },
+        Assert.Equal(new[]
+            {
+                "Tempo (s);Posizione (mm);dt (s);Velocità (m/s);Massa corporea (kg)", "0;0;;;80", "0,5;250;0,5;0,5;80",
+            },
             Righe(testo.ToString()));
     }
 
@@ -88,7 +91,7 @@ public sealed class EsportazioneCsvTest : IDisposable
             [new RipetizioneArchiviata(RipDaRiepilogo(1, 0.8), false, null)], OrigineSerie.ImportataRiepilogo));
 
         var errore = Assert.Throws<ArgumentException>(
-            () => EsportazioneCsv.Campioni(_db.Archivio.LeggiSerie(id), new StringWriter()));
+            () => EsportazioneCsv.Campioni(_db.Archivio.LeggiSerie(id), 80, new StringWriter()));
 
         Assert.Contains("campioni", errore.Message);
     }

@@ -366,7 +366,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
             percorso =>
             {
                 var salvata = _servizi.Archivio.LeggiSerie(serie.Id);
-                EsportazioneCsv.Salva(percorso, w => EsportazioneCsv.Campioni(salvata, w));
+                EsportazioneCsv.Salva(percorso, w => EsportazioneCsv.Campioni(salvata, s.Dati.MassaCorporeaKg, w));
             }, apri: false));
     }
 

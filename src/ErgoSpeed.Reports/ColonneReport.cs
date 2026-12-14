@@ -21,6 +21,7 @@ public static class ColonneReport
     [
         new("Data", r => r.Sessione.Sessione.DataOra),
         new("Atleta", r => r.Sessione.Sessione.NomeAtleta),
+        new("Massa corporea (kg)", r => r.Sessione.Sessione.MassaCorporeaKg),
         new("Esercizio", r => r.Serie.Esercizio),
         new("Serie", r => (double)r.Serie.Serie.Ordine),
         new("Carico (kg)", r => r.Serie.Serie.CaricoKg),
