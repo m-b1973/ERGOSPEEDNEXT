@@ -16,6 +16,8 @@ public static class SezioneProfilo
     [
         ("1RM stimato", "il carico massimo sollevabile una volta, calcolato dalla velocità ai carichi provati senza doverlo provare"),
         ("MVT", "la velocità a cui di solito arriva l'ultima ripetizione possibile; serve a stimare l'1RM"),
+        ("L0", "il carico a cui la retta carico-velocità arriva a velocità zero: il massimo teorico in isometria, " +
+               "cioè tenuto fermo e non sollevato; è un'estrapolazione, sempre più alto dell'1RM"),
         ("R²", "quanto i punti stanno sulla retta, da 0 a 1; sotto 0,90 il profilo è poco affidabile"),
         ("F0 e V0", "la forza massima teorica a velocità zero e la velocità massima teorica senza carico"),
         ("Pmax e carico ottimale", "la potenza più alta che l'atleta può esprimere e il carico a cui la raggiunge"),
@@ -37,6 +39,8 @@ public static class SezioneProfilo
         {
             r.Spacing(6);
             Chiave(r, "1RM stimato", Kg(cv.UnoRmKg), AsseCaricoTotale.ConCorpo(cv.UnoRmKg, g.Esercizio.QuotaMassaCorporea, fv).Trim(' ', '(', ')'));
+            Chiave(r, "Carico a velocità 0 (L0)", double.IsFinite(cv.L0Kg) ? $"≈ {Num(cv.L0Kg, "0")} kg" : "–",
+                AsseCaricoTotale.ConCorpo(Math.Round(cv.L0Kg), g.Esercizio.QuotaMassaCorporea, fv).Trim(' ', '(', ')'));
             if (fv is null) return;
             Chiave(r, "Potenza massima", $"{Num(fv.PmaxW, "0")} W");
             Chiave(r, "Forza massima (F0)", $"{Num(fv.F0N, "0")} N");

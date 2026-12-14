@@ -310,7 +310,12 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         var p = riga.Dati;
         var cv = p.CaricoVelocita;
         DettaglioCaricoVelocita =
-            $"1RM stimato {Formato.Kg(cv.UnoRmKg)}{AsseCaricoTotale.ConCorpo(cv.UnoRmKg, EsercizioSelezionato?.QuotaMassaCorporea ?? 0, p.ForzaVelocita)} · MVT {Formato.Num(cv.MvtMs, "0.00")} m/s · R² {Formato.Num(cv.R2, "0.000")} · " +
+            $"1RM stimato {Formato.Kg(cv.UnoRmKg)}{AsseCaricoTotale.ConCorpo(cv.UnoRmKg, EsercizioSelezionato?.QuotaMassaCorporea ?? 0, p.ForzaVelocita)} · " +
+            (double.IsFinite(cv.L0Kg)
+                ? $"L0 (a velocità 0) ≈ {Formato.Num(cv.L0Kg, "0")} kg" +
+                  $"{AsseCaricoTotale.ConCorpo(Math.Round(cv.L0Kg), EsercizioSelezionato?.QuotaMassaCorporea ?? 0, p.ForzaVelocita)} · "
+                : "") +
+            $"MVT {Formato.Num(cv.MvtMs, "0.00")} m/s · R² {Formato.Num(cv.R2, "0.000")} · " +
             $"carichi {Formato.Num(cv.CaricoMinKg, "0.#")}–{Formato.Num(cv.CaricoMaxKg, "0.#")} kg · {riga.Metrica}";
         DettaglioForzaVelocita = p.ForzaVelocita is { } f
             ? $"F0 {Formato.Num(f.F0N, "0")} N ({Formato.Num(f.F0NKg, "0.0")} N/kg) · V0 {Formato.Num(f.V0Ms, "0.00")} m/s · " +

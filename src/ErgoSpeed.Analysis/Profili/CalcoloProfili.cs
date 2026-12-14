@@ -11,6 +11,12 @@ public sealed record ProfiloCaricoVelocita(MetricaPrincipale Metrica, double A, 
 {
     public double VelocitaPrevista(double caricoKg) => A + B * caricoKg;
 
+    /// <summary>
+    /// L0: carico a cui la retta prolungata arriva a velocità 0, cioè il carico massimo teorico in isometria (tenuto fermo,
+    /// non sollevato). È un'estrapolazione oltre la MVT, quindi sempre più alto dell'1RM. NaN se la retta non scende.
+    /// </summary>
+    public double L0Kg => B < 0 ? -A / B : double.NaN;
+
     public bool Contiene(double caricoKg) => caricoKg >= CaricoMinKg && caricoKg <= CaricoMaxKg;
 
     /// <summary>Velocità della zona tra minPercento e maxPercento dell'1RM (§10): al carico più alto la velocità più bassa.</summary>

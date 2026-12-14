@@ -45,7 +45,7 @@ public static class GraficiReport
 
     /// <summary>
     /// Velocità sull'asse orizzontale, carico extra a sinistra e corpo + carico a destra (se corpoKg è un numero);
-    /// MVT verticale e 1RM orizzontale in rosso.
+    /// retta piena dal carico 0 all'1RM, tratteggiata dall'1RM fino a velocità 0 (L0); 1RM in rosso.
     /// </summary>
     public static byte[] CaricoVelocita(ProfiloCaricoVelocita c, double corpoKg = double.NaN, double quotaMassaCorporea = 1,
         int larghezza = 480, int altezza = 360)
@@ -54,20 +54,62 @@ public static class GraficiReport
         plot.Axes.Right.Label.FontSize = 17;
         plot.Axes.Right.TickLabelStyle.FontSize = 15;
         AsseCaricoTotale.Applica(plot, corpoKg, quotaMassaCorporea);
-        var retta = plot.Add.Line(c.A, 0, c.VelocitaPrevista(c.UnoRmKg), c.UnoRmKg);
-        retta.Color = Blu;
-        retta.LineWidth = 2;
         Punti(plot, c.Punti.Select(p => p.VelocitaMs), c.Punti.Select(p => p.CaricoKg), Blu, 9);
-        var mvt = plot.Add.VerticalLine(c.MvtMs);
-        mvt.Color = Rosso;
-        mvt.LinePattern = LinePattern.Dashed;
-        var unoRm = plot.Add.HorizontalLine(c.UnoRmKg);
-        unoRm.Color = Rosso;
-        unoRm.LinePattern = LinePattern.Dashed;
-        double massimoV = Math.Max(c.A, c.Punti.Select(p => p.VelocitaMs).DefaultIfEmpty(0).Max());
-        plot.Axes.SetLimits(0, massimoV * 1.1, 0, Math.Max(c.UnoRmKg, c.CaricoMaxKg) * 1.1);
+        RettaCaricoVelocita(plot, c, Blu, Rosso, 13);
+        plot.Legend.FontSize = 14;
+        plot.Legend.Alignment = Alignment.UpperRight;
+        plot.ShowLegend();
+        // un po' di margine a sinistra perché il punto di L0 (a velocità 0) non resti tagliato dal bordo
+        plot.Axes.SetLimits(-MassimoVelocita(c) * 0.03, MassimoVelocita(c) * 1.1, 0, MassimoCarico(c) * 1.1);
         return Png(plot, larghezza, altezza);
     }
+
+    /// <summary>
+    /// Retta carico-velocità (velocità in X, carico in Y): piena dal carico 0 all'1RM, tratteggiata dall'1RM a velocità 0
+    /// (estrapolazione), con il punto dell'1RM e quello di L0 e le loro scritte in legenda. Usata anche dall'app.
+    /// </summary>
+    public static void RettaCaricoVelocita(Plot plot, ProfiloCaricoVelocita c, Color colore, Color coloreUnoRm, float punto)
+    {
+        double vUnoRm = c.VelocitaPrevista(c.UnoRmKg);
+        var misurata = plot.Add.Line(c.A, 0, vUnoRm, c.UnoRmKg);
+        misurata.Color = colore;
+        misurata.LineWidth = 2;
+        double l0 = c.L0Kg;
+        if (double.IsFinite(l0) && vUnoRm > 0)
+        {
+            var estrapolata = plot.Add.Line(vUnoRm, c.UnoRmKg, 0, l0);
+            estrapolata.Color = colore;
+            estrapolata.LineWidth = 2;
+            estrapolata.LinePattern = LinePattern.Dashed;
+            var puntoL0 = plot.Add.Scatter(new[] { 0.0 }, new[] { l0 });
+            puntoL0.LineWidth = 0;
+            puntoL0.MarkerSize = punto;
+            puntoL0.MarkerShape = MarkerShape.OpenCircle;
+            puntoL0.Color = colore;
+            puntoL0.LegendText = EtichettaL0(c);
+        }
+        var puntoUnoRm = plot.Add.Scatter(new[] { vUnoRm }, new[] { c.UnoRmKg });
+        puntoUnoRm.LineWidth = 0;
+        puntoUnoRm.MarkerSize = punto;
+        puntoUnoRm.Color = coloreUnoRm;
+        puntoUnoRm.LegendText = EtichettaUnoRm(c);
+    }
+
+    /// <summary>«1RM 88,6 kg a 0,30 m/s (MVT)».</summary>
+    public static string EtichettaUnoRm(ProfiloCaricoVelocita c) =>
+        $"1RM {FormatoReport.Kg(c.UnoRmKg)} a {FormatoReport.Num(c.MvtMs, "0.00")} m/s (MVT)";
+
+    /// <summary>«L0 ≈ 126 kg (teorico, a velocità 0)».</summary>
+    public static string EtichettaL0(ProfiloCaricoVelocita c) =>
+        $"L0 ≈ {FormatoReport.Num(c.L0Kg, "0")} kg (teorico, a velocità 0)";
+
+    /// <summary>Carico più alto da mostrare: L0, 1RM o carico provato.</summary>
+    public static double MassimoCarico(ProfiloCaricoVelocita c) =>
+        new[] { c.L0Kg, c.UnoRmKg, c.CaricoMaxKg }.Where(double.IsFinite).DefaultIfEmpty(1).Max();
+
+    /// <summary>Velocità più alta da mostrare: intercetta (carico 0) o punto misurato.</summary>
+    public static double MassimoVelocita(ProfiloCaricoVelocita c) =>
+        Math.Max(c.A, c.Punti.Select(p => p.VelocitaMs).DefaultIfEmpty(0).Max());
 
     /// <summary>Retta forza-velocità con i punti; linea tratteggiata grigia al peso corporeo compreso nella forza (se la quota è > 0).</summary>
     public static byte[] ForzaVelocita(ProfiloForzaVelocita f, double quotaMassaCorporea = 0, int larghezza = 480, int altezza = 360)

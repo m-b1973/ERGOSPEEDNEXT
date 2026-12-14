@@ -76,6 +76,24 @@ public class GraficiReportTest
     }
 
     [Fact]
+    public void L0_CaricoAVelocitaZero_EtichetteEMassimo()
+    {
+        // v = 1,5 − 0,008·carico: L0 = 187,5 kg; 1RM a 0,30 m/s = 150 kg
+        var cv = CalcoloProfili.CaricoVelocita(
+            new[] { 60.0, 100, 140 }.Select(c => new PuntoCaricoVelocita(c, 1.5 - 0.008 * c)), 0.3, MetricaPrincipale.Mpv);
+
+        Assert.Equal(187.5, cv.L0Kg, 6);
+        Assert.Equal("L0 ≈ 188 kg (teorico, a velocità 0)", GraficiReport.EtichettaL0(cv));
+        Assert.Equal("1RM 150 kg a 0,30 m/s (MVT)", GraficiReport.EtichettaUnoRm(cv));
+        Assert.Equal(187.5, GraficiReport.MassimoCarico(cv), 6);
+        Assert.Equal(FirmaPng, GraficiReport.CaricoVelocita(cv, 77, 1)[..4]);
+    }
+
+    [Fact]
+    public void L0_RettaCheNonScende_NaN() =>
+        Assert.True(double.IsNaN((new ProfiloCaricoVelocita(MetricaPrincipale.Mpv, 0.5, 0.001, 0.9, 0.3, 100, 10, 80, [])).L0Kg));
+
+    [Fact]
     public void CaricoPotenza_CaricoOttimaleNegativo_PngSenzaErrori() =>
         Assert.Equal(FirmaPng, GraficiReport.CaricoPotenza(Fv(caricoOttimale: -18.3))[..4]);
 

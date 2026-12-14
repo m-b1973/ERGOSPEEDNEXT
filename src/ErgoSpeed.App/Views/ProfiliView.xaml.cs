@@ -106,21 +106,17 @@ public partial class ProfiliView : UserControl
             }
             var c = p.CaricoVelocita;
             AsseCaricoTotale.Applica(cv, AsseCaricoTotale.Corpo(dati.QuotaMassaCorporea, p.ForzaVelocita), dati.QuotaMassaCorporea);
-            Retta(cv, c, Accento, Data(p.Data));
             var punti = cv.Add.Scatter(c.Punti.Select(x => x.VelocitaMs).ToArray(), c.Punti.Select(x => x.CaricoKg).ToArray());
             punti.LineWidth = 0;
             punti.MarkerSize = 10;
             punti.Color = Accento;
-            var mvt = cv.Add.VerticalLine(c.MvtMs);
-            mvt.Color = Rosso;
-            mvt.LinePattern = ScottPlot.LinePattern.Dashed;
-            var unoRm = cv.Add.HorizontalLine(c.UnoRmKg);
-            unoRm.Color = Rosso;
-            unoRm.LinePattern = ScottPlot.LinePattern.Dashed;
-            double massimoV = Math.Max(c.A, c.Punti.Select(x => x.VelocitaMs).DefaultIfEmpty(0).Max());
-            cv.Axes.SetLimits(0, massimoV * 1.1, 0, Math.Max(c.UnoRmKg, c.CaricoMaxKg) * 1.1);
-            if (dati.Precedenti.Count > 0) cv.ShowLegend();
-            else cv.HideLegend();
+            punti.LegendText = Data(p.Data);
+            GraficiReport.RettaCaricoVelocita(cv, c, Accento, Rosso, 14);
+            cv.Axes.SetLimits(-GraficiReport.MassimoVelocita(c) * 0.03, GraficiReport.MassimoVelocita(c) * 1.1, 0,
+                Math.Max(GraficiReport.MassimoCarico(c), dati.Precedenti.Select(v => GraficiReport.MassimoCarico(v.CaricoVelocita))
+                    .DefaultIfEmpty(0).Max()) * 1.1);
+            cv.Legend.Alignment = ScottPlot.Alignment.UpperRight;
+            cv.ShowLegend();
 
             if (p.ForzaVelocita is { } f)
             {
