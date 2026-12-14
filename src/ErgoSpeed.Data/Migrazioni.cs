@@ -83,6 +83,8 @@ internal static class Migrazioni
         string.Concat(new[] { "Con", "Ecc" }.SelectMany(fase => MisureDinamiche.Nomi.Select(n =>
             $"ALTER TABLE Ripetizione ADD COLUMN {fase}{n} REAL;\n"))) +
         "ALTER TABLE Ripetizione ADD COLUMN DinamicaCalcolata INTEGER NOT NULL DEFAULT 0;\n",
+        // 1.0.5: RFD di frenata e RFD vuota sotto 0,1 s; all'avvio RicalcolaMetricheEstese rifà le serie con campioni
+        "UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);\n",
     ];
 
     public static int VersioneCorrente => Passi.Length;

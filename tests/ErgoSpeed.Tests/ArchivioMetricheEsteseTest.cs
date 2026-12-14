@@ -41,7 +41,23 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
 
         Assert.NotNull(letta.DinamicaConcentrica);
         Assert.True(letta.DinamicaConcentrica!.LavoroJ > 0);
-        Assert.True(double.IsNaN(letta.DinamicaEccentrica!.RfdNs)); // NULL in archivio → NaN
+        Assert.True(letta.DinamicaEccentrica!.RfdNs > 0); // RFD di frenata
+    }
+
+    [Fact]
+    public void Migrazione6_RicalcolaLeSerieConCampioni_PerRfdDiFrenataEControllo()
+    {
+        long id = SalvaSquat();
+        var originale = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
+        // come una serie salvata con la 1.0.4: RFD di frenata mai calcolata, metriche già segnate come fatte
+        Esegui("UPDATE Ripetizione SET EccRfdNs = NULL; PRAGMA user_version = 5");
+
+        _db.Archivio.Inizializza();
+
+        var ricalcolata = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
+        Assert.Equal(originale.DinamicaEccentrica!.RfdNs, ricalcolata.DinamicaEccentrica!.RfdNs, 6);
+        Assert.Equal(originale.DinamicaConcentrica!.LavoroJ, ricalcolata.DinamicaConcentrica!.LavoroJ, 6);
+        Assert.Equal(0, _db.Archivio.RicalcolaMetricheEstese());
     }
 
     [Fact]

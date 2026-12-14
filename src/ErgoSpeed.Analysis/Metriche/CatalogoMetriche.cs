@@ -179,8 +179,16 @@ public static class CatalogoMetriche
         l.Add(new("rfd", "RFD", "N/s", GruppoMetrica.Spinta,
             "Rate of force development: quanto in fretta cresce la forza all'inizio della salita.",
             "(forza massima − forza all'inizio della salita) ÷ tempo alla forza massima", DovePdf, Derivata,
-            "Più alta = forza espressa più rapidamente. Molto sensibile al disturbo del segnale.", "0", true,
-            c => c.Ripetizione.DinamicaConcentrica?.RfdNs ?? double.NaN));
+            "Più alta = forza espressa più rapidamente. Vuota se la forza massima arriva prima di 0,1 s: con i carichi " +
+            "succede spesso, perché la forza è già alta all'uscita dal fondo. Molto sensibile al disturbo del segnale.",
+            "0", true, c => c.Ripetizione.DinamicaConcentrica?.RfdNs ?? double.NaN));
+        l.Add(new("rfd_ecc", "RFD di frenata", "N/s", GruppoMetrica.Forza,
+            "Quanto in fretta cresce la forza mentre si frena la discesa, dal momento di forza minima (scarico) alla forza " +
+            "massima che segue.",
+            "(forza massima dopo la minima − forza minima della discesa) ÷ tempo tra le due", DovePdf, Derivata,
+            "Più alta = frenata più rapida. Più stabile dell'RFD della salita perché misurata su un intervallo più lungo; " +
+            "vuota se tra minimo e massimo passano meno di 0,1 s e nelle ripetizioni senza discesa.", "0", true,
+            c => c.Ripetizione.DinamicaEccentrica?.RfdNs ?? double.NaN));
 
         // Ripetizione
         Fase("ampiezza", "Ampiezza", "mm", GruppoMetrica.Ripetizione, "distanza percorsa dal filo nella fase.",

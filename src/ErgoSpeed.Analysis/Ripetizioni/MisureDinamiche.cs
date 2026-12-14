@@ -35,8 +35,16 @@ public sealed record MisureDinamiche(
 public static class CalcoloDinamica
 {
     /// <summary>
+    /// Sotto questo intervallo l'RFD resta vuota: il filtro a 10 Hz smussa le variazioni di forza più rapide di
+    /// 50–100 ms, e vicino all'inversione il sensore (un campione ogni mm) dà pochissimi punti veri.
+    /// </summary>
+    public const double IntervalloMinimoRfdS = 0.1;
+
+    /// <summary>
     /// v e a nel verso della fase; la forza usa l'accelerazione nel verso della salita (aSalita = a in salita, −a in
-    /// discesa): F = m·(aSalita + g), P = F·v. Lavoro = Σ P·dt, impulso = Σ F·dt. RFD solo in salita.
+    /// discesa): F = m·(aSalita + g), P = F·v. Lavoro = Σ P·dt, impulso = Σ F·dt. RFD in salita: dall'inizio della
+    /// fase alla forza massima; in discesa è l'RFD di frenata: dalla forza minima alla forza massima che la segue.
+    /// Vuote se l'intervallo è sotto <see cref="IntervalloMinimoRfdS"/>.
     /// </summary>
     public static MisureDinamiche Misura(SegnaleFiltrato s, Fase f, ParametriRilevamento p, double massaSistemaKg)
     {
@@ -48,14 +56,14 @@ public static class CalcoloDinamica
         double piccoV = double.MinValue, aMax = double.MinValue, fMax = double.MinValue, pMax = double.MinValue;
         int iPiccoV = f.Inizio, iA = f.Inizio, iF = f.Inizio, iP = f.Inizio;
         double sommaF = 0, sommaP = 0;
-        double forzaIniziale = double.NaN;
+        var forze = new double[n];
         for (int i = f.Inizio; i <= f.Fine; i++)
         {
             double v = s.VelocitaMs[i] * segno;
             double a = s.AccelerazioneMs2[i] * segno;
             double forza = massaSistemaKg * (a * versoSalita + CalcoloMisure.G);
             double potenza = forza * v;
-            if (i == f.Inizio) forzaIniziale = forza;
+            forze[i - f.Inizio] = forza;
             if (v > piccoV) { piccoV = v; iPiccoV = i; }
             if (a > aMax) { aMax = a; iA = i; }
             if (forza > fMax) { fMax = forza; iF = i; }
@@ -67,12 +75,31 @@ public static class CalcoloDinamica
         double Tempo(int i) => (i - f.Inizio) / s.Fs;
         double Spazio(int i) => Math.Abs(s.PosizioneM[i] - s.PosizioneM[f.Inizio]) * 1000;
         double tempoPicco = Tempo(iPiccoV);
-        double rfd = f.Verso == VersoFase.Concentrica && Tempo(iF) > 0 ? (fMax - forzaIniziale) / Tempo(iF) : double.NaN;
+        double rfd = f.Verso == VersoFase.Concentrica
+            ? Rfd(forze, 0, iF - f.Inizio, s.Fs)
+            : RfdDiFrenata(forze, s.Fs);
 
         return new MisureDinamiche(
             tempoPicco > 0 ? piccoV / tempoPicco : double.NaN, aMax, Tempo(iA), Spazio(iA),
             sommaF / n, fMax, Tempo(iF), Spazio(iF),
             sommaP / n, pMax, Tempo(iP), Spazio(iP),
             sommaP * dt, sommaF * dt, rfd);
+    }
+
+    /// <summary>(forza a j − forza a i) ÷ tempo tra i e j; NaN se il tempo è sotto <see cref="IntervalloMinimoRfdS"/>.</summary>
+    private static double Rfd(double[] forze, int i, int j, double fs)
+    {
+        double tempo = (j - i) / fs;
+        return tempo >= IntervalloMinimoRfdS - 1e-9 ? (forze[j] - forze[i]) / tempo : double.NaN;
+    }
+
+    /// <summary>Dalla forza minima della discesa (scarico) alla forza massima che viene dopo (frenata).</summary>
+    private static double RfdDiFrenata(double[] forze, double fs)
+    {
+        int iMin = 0;
+        for (int i = 1; i < forze.Length; i++) if (forze[i] < forze[iMin]) iMin = i;
+        int iMax = iMin;
+        for (int i = iMin + 1; i < forze.Length; i++) if (forze[i] > forze[iMax]) iMax = i;
+        return Rfd(forze, iMin, iMax, fs);
     }
 }

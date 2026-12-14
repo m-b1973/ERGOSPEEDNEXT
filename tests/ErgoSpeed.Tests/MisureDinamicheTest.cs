@@ -58,10 +58,61 @@ public sealed class MisureDinamicheTest
     }
 
     [Fact]
-    public void Rfd_PositivaInSalitaEAssenteInDiscesa()
+    public void Rfd_PositivaInSalitaEDiFrenataInDiscesa()
     {
         Assert.True(double.IsNaN(Salita.RfdNs) || Salita.RfdNs >= 0);
-        Assert.True(double.IsNaN(Discesa.RfdNs));
+        Assert.True(Discesa.RfdNs > 0);
+    }
+
+    /// <summary>
+    /// Fase di 500 ms a 1000 Hz con accelerazione (verso l'alto) lineare a tratti tra i punti (indice, m/s²): in salita e
+    /// in discesa la forza è m · (a + g).
+    /// </summary>
+    private static MisureDinamiche FaseConAccelerazione(VersoFase verso, params (int Indice, double A)[] punti)
+    {
+        var a = new double[500];
+        for (int k = 0; k + 1 < punti.Length; k++)
+        {
+            var (i0, a0) = punti[k];
+            var (i1, a1) = punti[k + 1];
+            for (int i = i0; i <= i1; i++) a[i] = a0 + (a1 - a0) * (i - i0) / (i1 - i0);
+        }
+        var segnale = new ErgoSpeed.Analysis.Segnale.SegnaleFiltrato(0, 1000, new double[500], new double[500], a);
+        return CalcoloDinamica.Misura(segnale, new Fase(verso, 0, 499), new ParametriRilevamento(), Massa);
+    }
+
+    [Fact]
+    public void Rfd_Salita_DallInizioAlPiccoDiForza()
+    {
+        var d = FaseConAccelerazione(VersoFase.Concentrica, (0, 0), (200, 5), (499, 0));
+
+        Assert.Equal(Massa * 5 / 0.2, d.RfdNs, 6);
+    }
+
+    [Fact]
+    public void Rfd_Salita_VuotaSeIlPiccoArrivaPrimaDi0_1s()
+    {
+        // con i carichi il picco di forza cade subito dopo il fondo: pochi ms, valore dominato dal disturbo
+        var d = FaseConAccelerazione(VersoFase.Concentrica, (0, 0), (50, 5), (499, 0));
+
+        Assert.True(double.IsNaN(d.RfdNs));
+    }
+
+    [Fact]
+    public void RfdDiFrenata_DalMinimoAlPiccoDiForzaDopoIlMinimo()
+    {
+        // scarico fino a −4 m/s² a 100 ms, poi frenata fino a +6 m/s² a 400 ms
+        var d = FaseConAccelerazione(VersoFase.Eccentrica, (0, 0), (100, -4), (400, 6), (499, 0));
+
+        Assert.Equal(Massa * 10 / 0.3, d.RfdNs, 6);
+    }
+
+    [Fact]
+    public void RfdDiFrenata_VuotaSeDalMinimoAlPiccoPassanoMenoDi0_1s()
+    {
+        var d = FaseConAccelerazione(VersoFase.Eccentrica, (0, 0), (300, -4), (350, 6), (499, 6));
+
+        Assert.True(double.IsNaN(d.RfdNs));
     }
 
     [Fact]

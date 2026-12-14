@@ -55,7 +55,7 @@ public sealed class CatalogoMetricheTest
     {
         Assert.Equal(
             new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "durata",
-                    "durata_propulsiva", "potenza_media_spinta", "rfd", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc",
+                    "durata_propulsiva", "potenza_media_spinta", "rfd", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc", "rfd_ecc",
                     "rapporto_ecc_conc" }.Order(),
             CatalogoMetriche.Principali.Select(m => m.Id).Order());
         Assert.Equal("Potenza media di spinta (W)", CatalogoMetriche.Tutte.Single(m => m.Id == "potenza_media_spinta").Intestazione);
