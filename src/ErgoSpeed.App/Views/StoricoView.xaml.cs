@@ -15,7 +15,7 @@ public partial class StoricoView : UserControl
 
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
-    private readonly List<(DataGridColumn Colonna, GruppoMetrica Gruppo)> _colonne = [];
+    private readonly List<(DataGridColumn Colonna, DefinizioneMetrica Metrica)> _colonne = [];
 
     public StoricoView()
     {
@@ -30,9 +30,9 @@ public partial class StoricoView : UserControl
                 Visibility = Visibility.Collapsed,
             };
             TabellaRipetizioni.Columns.Insert(posizione++, colonna);
-            _colonne.Add((colonna, m.Gruppo));
+            _colonne.Add((colonna, m));
         }
-        _colonne.Add((ColonnaPerdita, GruppoMetrica.Ripetizione));
+        _colonne.Add((ColonnaPerdita, CatalogoMetriche.DiRipetizione.Single(m => m.Id == "perdita")));
         Stile(GraficoBarre.Plot, "Ripetizioni: concentrica (blu) ed eccentrica (arancione)", "m/s");
         Stile(GraficoTraccia.Plot, "Posizione", "mm");
         InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
@@ -66,13 +66,14 @@ public partial class StoricoView : UserControl
 
     private void GruppoCambiato(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => AggiornaColonne();
 
-    /// <summary>Mostra le colonne dei gruppi spuntati e nasconde le altre.</summary>
+    /// <summary>Mostra le colonne dei gruppi spuntati; della salita una sola velocità, quella principale della serie.</summary>
     private void AggiornaColonne()
     {
         if (_vm is null) return;
         var visibili = _vm.Gruppi.Where(g => g.Visibile).Select(g => g.Gruppo).ToHashSet();
-        foreach (var (colonna, gruppo) in _colonne)
-            colonna.Visibility = visibili.Contains(gruppo) ? Visibility.Visible : Visibility.Collapsed;
+        var principale = _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv;
+        foreach (var (colonna, metrica) in _colonne)
+            colonna.Visibility = visibili.Contains(metrica.Gruppo) && CatalogoMetriche.Mostrata(metrica, principale) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)
@@ -90,6 +91,7 @@ public partial class StoricoView : UserControl
     private void Disegna(object? sender, SerieSalvata? serie)
     {
         _serie = serie;
+        AggiornaColonne();
         int scelta = _vm?.IndiceSelezionato ?? -1;
         var barre = GraficoBarre.Plot;
         var traccia = GraficoTraccia.Plot;

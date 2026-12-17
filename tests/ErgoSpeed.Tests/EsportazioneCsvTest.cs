@@ -131,7 +131,7 @@ public sealed class EsportazioneCsvTest : IDisposable
 
         Assert.DoesNotContain("Forza media (N)", intestazioni);
         Assert.DoesNotContain("Potenza media (W)", intestazioni);
-        Assert.Contains("Forza media di spinta (N)", intestazioni);
+        Assert.DoesNotContain("Forza media di spinta (N)", intestazioni);
         Assert.Contains("Potenza media di spinta (W)", intestazioni);
     }
 }

@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Versione ed editore di tutto il programma: lo script dell'installer legge Version da qui -->
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <Company>Spinitalia</Company>
     <Product>ErgoSpeed Next</Product>
     <Copyright>© 2026 Spinitalia</Copyright>

@@ -24,6 +24,7 @@
                                                 <TextBlock Text="{Binding Intestazione}" FontSize="17" FontWeight="SemiBold"
                                                            Foreground="{StaticResource Testo}" />
                                                 <TextBlock Text="{Binding Spiegazione}" TextWrapping="Wrap" Foreground="{StaticResource Testo}" />
+                                                <TextBlock Text="{Binding Dettagli}" TextWrapping="Wrap" Margin="0,4" Foreground="{StaticResource Testo}" />
                                                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}">
                                                     <Run Text="Come si calcola: " FontWeight="SemiBold" /><Run Text="{Binding Formula, Mode=OneWay}" />
                                                 </TextBlock>

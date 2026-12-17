@@ -72,6 +72,9 @@ public partial class LiveView : UserControl
 
     private void DisegnaBarre(object? sender, DatiBarre dati)
     {
+        bool vMedia = _vm?.MetricaSerie == MetricaPrincipale.VelocitaMedia;
+        ColonnaMpv.Visibility = vMedia ? Visibility.Collapsed : Visibility.Visible;
+        ColonnaVMedia.Visibility = vMedia ? Visibility.Visible : Visibility.Collapsed;
         var plot = GraficoBarre.Plot;
         plot.Clear();
         if (dati.Valori.Count > 0)

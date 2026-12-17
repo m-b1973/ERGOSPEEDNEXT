@@ -23,5 +23,7 @@ public sealed class IntestazioniViewTest
 
         Assert.NotEmpty(intestazioni);
         Assert.All(intestazioni, h => Assert.Contains(h, nomi));
+        Assert.Equal(intestazioni.Count, intestazioni.Distinct().Count());
+        Assert.Contains("Spazio al picco di V (mm)", intestazioni);
     }
 }

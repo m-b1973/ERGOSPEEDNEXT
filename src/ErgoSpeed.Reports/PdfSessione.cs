@@ -18,11 +18,16 @@ public static class PdfSessione
         .. CatalogoMetriche.Principali.Where(DiDiscesa),
     ];
 
-    public static IReadOnlyList<string> Colonne { get; } = ["N°", .. Principali.Select(m => m.Intestazione)];
+    /// <summary>Colonne della tabella di una serie: della salita c'è una sola velocità, quella principale della serie.</summary>
+    public static IReadOnlyList<string> Colonne(MetricaPrincipale metrica) =>
+        ["N°", .. MetricheDi(metrica).Select(m => m.Intestazione)];
 
-    private static readonly IReadOnlyList<(string, string)> Termini =
+    private static IEnumerable<DefinizioneMetrica> MetricheDi(MetricaPrincipale metrica) =>
+        Principali.Where(m => CatalogoMetriche.Mostrata(m, metrica));
+
+    private static IReadOnlyList<(string, string)> Termini(DatiSessione dati) =>
     [
-        .. Principali.Select(m => (m.Intestazione, m.Spiegazione)),
+        .. Principali.Where(m => dati.Serie.Any(s => CatalogoMetriche.Mostrata(m, s.Serie.Metrica))).Select(m => (m.Intestazione, m.Spiegazione)),
         ("Ripetizioni escluse", "scritte in grigio: non contano né per la migliore né per la perdita"),
     ];
 
@@ -45,7 +50,7 @@ public static class PdfSessione
                     if (dati.Serie.Count == 0) colonna.Item().Text("Nessuna serie in questa sessione.");
                     else colonna.Item().Element(c => Riassunto(c, dati));
                     foreach (var serie in dati.Serie) colonna.Item().EnsureSpace(220).Element(c => Serie(c, serie));
-                    colonna.Item().EnsureSpace(130).Element(c => StilePdf.Glossario(c, Termini));
+                    colonna.Item().EnsureSpace(130).Element(c => StilePdf.Glossario(c, Termini(dati)));
                 });
                 StilePdf.PiePagina(pagina);
             });
@@ -118,14 +123,14 @@ public static class PdfSessione
             return;
         }
         c.Item().Height(150).Image(GraficiReport.Ripetizioni(s)).FitArea();
-        c.Item().Element(x => StilePdf.Tabella(x, Colonne, s.Serie.Ripetizioni.Select((r, i) => (Valori(r, s.Contesti[i]), r.Esclusa)),
+        c.Item().Element(x => StilePdf.Tabella(x, Colonne(s.Serie.Metrica), s.Serie.Ripetizioni.Select((r, i) => (Valori(r, s.Contesti[i]), r.Esclusa)),
             dimensioneIntestazione: 7.5f));
     });
 
     private static IReadOnlyList<string> Valori(RipetizioneArchiviata r, ContestoMetrica contesto) =>
     [
         r.Misure.Numero.ToString(Italiano) + (r.Esclusa ? " (esclusa)" : ""),
-        .. Principali.Select(m => r.Esclusa && m.Id == "perdita" ? "–" : Num(m.Valore!(contesto), m.Formato)),
+        .. MetricheDi(contesto.Metrica).Select(m => r.Esclusa && m.Id == "perdita" ? "–" : Num(m.Valore!(contesto), m.Formato)),
     ];
 
     private static string Metrica(SerieReport s) => s.Serie.Metrica == MetricaPrincipale.Mpv ? "MPV" : "V media";

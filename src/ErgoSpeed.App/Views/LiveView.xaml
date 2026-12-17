@@ -134,12 +134,14 @@
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
-                    <DataGridTextColumn Header="MPV (m/s)" Binding="{Binding Mpv}" />
-                    <DataGridTextColumn Header="V media (m/s)" Binding="{Binding VelocitaMedia}" />
+                    <!-- una sola velocità della salita: quella della metrica principale della serie (la sceglie il codice) -->
+                    <DataGridTextColumn x:Name="ColonnaMpv" Header="MPV (m/s)" Binding="{Binding Mpv}" />
+                    <DataGridTextColumn x:Name="ColonnaVMedia" Header="V media (m/s)" Binding="{Binding VelocitaMedia}" Visibility="Collapsed" />
                     <DataGridTextColumn Header="V picco (m/s)" Binding="{Binding VelocitaPicco}" />
+                    <DataGridTextColumn Header="Spazio al picco di V (mm)" Binding="{Binding SpazioPicco}" />
                     <DataGridTextColumn Header="Ampiezza (mm)" Binding="{Binding Ampiezza}" />
                     <DataGridTextColumn Header="Durata (s)" Binding="{Binding Durata}" />
-                    <DataGridTextColumn Header="Durata propulsiva (s)" Binding="{Binding DurataPropulsiva}" />
+                    <DataGridTextColumn Header="Percentuale propulsiva (%)" Binding="{Binding PercentualePropulsiva}" />
                     <DataGridTextColumn Header="Potenza media di spinta (W)" Binding="{Binding Potenza}" />
                     <DataGridTextColumn Header="Ecc. durata (s)" Binding="{Binding EccDurata}" />
                     <DataGridTextColumn Header="Ecc. V media (m/s)" Binding="{Binding EccVelocitaMedia}" />

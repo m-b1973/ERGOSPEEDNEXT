@@ -197,7 +197,13 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
     - media di accelerazione = V picco ÷ tempo al picco.
     Restano solo in archivio (colonne della migrazione 5), non si mostrano.
   - "Potenza" diventa "Potenza media di spinta".
-  - MPV e V media, e Durata e Durata propulsiva, restano entrambe: misurano cose diverse, e la Guida spiega la differenza.
+  - Revisione del 17 dicembre 2026, su richiesta dell'utente. Ricalcolo indipendente di 151 ripetizioni: calcoli esatti, ma in quasi metà delle ripetizioni MPV = V media, perché la salita non frena mai oltre −g (non dipende dal filtro: succede anche con taglio a 20 Hz). Tolte:
+    - V media della salita nelle serie con metrica principale MPV, e MPV in quelle con V media: si mostra una sola velocità, quella principale della serie;
+    - durata propulsiva = percentuale propulsiva × durata (al suo posto la percentuale, anche in Allenamento e nel PDF);
+    - forza media di spinta = peso del sistema quando la spinta è tutta la salita (resta usata nel profilo forza-velocità);
+    - accelerazione massima della salita con il suo tempo e spazio = forza massima ÷ massa − g, stesso istante;
+    - ampiezza della discesa = V media × durata della discesa.
+    In Allenamento c'è la colonna "Spazio al picco di V". La Guida ha il gruppo "Come si misura" e una spiegazione estesa per ogni voce. In archivio non cambia niente.
 - **Affidabilità.** Accelerazione, forza, potenza ed RFD vengono dalla derivata seconda della posizione filtrata (10 Hz) e sono meno precise delle velocità. La Guida lo scrive accanto a ciascuna.
 - **Archivio e sessioni vecchie.**
   - Le nuove metriche si salvano come colonne della ripetizione (migrazione 5).

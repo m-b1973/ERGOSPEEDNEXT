@@ -29,6 +29,7 @@ public static class PdfGuida
                         {
                             c.Item().Text(m.Intestazione).Style(StilePdf.Sottotitolo);
                             c.Item().Text(m.Spiegazione);
+                            c.Item().Text(m.Dettagli);
                             c.Item().Text(t => { t.Span("Come si calcola: ").SemiBold(); t.Span(m.Formula); });
                             c.Item().Text(t => { t.Span("Come leggerla: ").SemiBold(); t.Span(m.ComeLeggere); });
                             c.Item().Text($"Dove compare: {m.DoveCompare}").FontColor(Colors.Grey.Darken1);

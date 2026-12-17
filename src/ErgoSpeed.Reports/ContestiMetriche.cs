@@ -23,7 +23,7 @@ public static class ContestiMetriche
             }
             double percentuale = profilo is null ? double.NaN
                 : StimeProfilo.PercentualeUnoRm(profilo, r.Misure.Valore(profilo.Metrica));
-            esito.Add(new ContestoMetrica(r.Misure, massaCorporeaKg, r.Perdita, percentuale, rimaste));
+            esito.Add(new ContestoMetrica(r.Misure, massaCorporeaKg, r.Perdita, percentuale, rimaste, serie.Metrica));
         }
         return esito;
     }

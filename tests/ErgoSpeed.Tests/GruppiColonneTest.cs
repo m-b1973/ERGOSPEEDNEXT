@@ -21,6 +21,7 @@ public sealed class GruppiColonneTest
 
         Assert.True(letti.SetEquals(scelti));
         Assert.DoesNotContain(GruppoMetrica.Profili, GruppiColonne.Tutti);
+        Assert.DoesNotContain(GruppoMetrica.Basi, GruppiColonne.Tutti);
     }
 
     [Fact]

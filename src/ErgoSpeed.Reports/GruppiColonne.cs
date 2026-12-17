@@ -9,7 +9,7 @@ public static class GruppiColonne
     private const string Nessuno = "nessuno";
 
     public static IReadOnlyList<GruppoMetrica> Tutti { get; } =
-        Enum.GetValues<GruppoMetrica>().Where(g => g != GruppoMetrica.Profili).ToList();
+        Enum.GetValues<GruppoMetrica>().Where(g => g is not (GruppoMetrica.Basi or GruppoMetrica.Profili)).ToList();
 
     public static IReadOnlySet<GruppoMetrica> Predefiniti { get; } =
         new HashSet<GruppoMetrica> { GruppoMetrica.Velocita, GruppoMetrica.Spinta, GruppoMetrica.Ripetizione, GruppoMetrica.Stime };

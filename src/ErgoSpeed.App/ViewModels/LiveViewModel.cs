@@ -24,9 +24,10 @@ public sealed class RigaRipetizione(RipetizioneDalVivo r)
     public string Mpv => r.Misure.Propulsiva.MpvMs.ToString("0.00", CultureInfo.CurrentCulture);
     public string VelocitaMedia => r.Misure.Concentrica.VelocitaMediaMs.ToString("0.00", CultureInfo.CurrentCulture);
     public string VelocitaPicco => r.Misure.Concentrica.VelocitaPiccoMs.ToString("0.00", CultureInfo.CurrentCulture);
+    public string SpazioPicco => r.Misure.Concentrica.PosizionePiccoMm.ToString("0", CultureInfo.CurrentCulture);
     public string Ampiezza => r.Misure.Concentrica.AmpiezzaMm.ToString("0", CultureInfo.CurrentCulture);
     public string Durata => r.Misure.Concentrica.DurataS.ToString("0.00", CultureInfo.CurrentCulture);
-    public string DurataPropulsiva => r.Misure.Propulsiva.DurataPropulsivaS.ToString("0.00", CultureInfo.CurrentCulture);
+    public string PercentualePropulsiva => (r.Misure.Propulsiva.PercentualePropulsiva * 100).ToString("0", CultureInfo.CurrentCulture);
     public string Potenza => r.Misure.Propulsiva.PotenzaMediaW.ToString("0", CultureInfo.CurrentCulture);
     public string EccDurata => TestiEccentrica.Durata(r.Misure);
     public string EccVelocitaMedia => TestiEccentrica.VelocitaMedia(r.Misure);
@@ -90,6 +91,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     public ObservableCollection<Atleta> Atleti { get; } = [];
     public ObservableCollection<Esercizio> Esercizi { get; } = [];
     public ObservableCollection<RigaRipetizione> Righe { get; } = [];
+
+    /// <summary>Metrica principale della serie mostrata: decide quale velocità della salita c'è nella tabella.</summary>
+    public MetricaPrincipale MetricaSerie => _serie?.Impostazioni.Metrica ?? MetricaPrincipale.Mpv;
 
     public string TestoAvviaFerma => SerieInCorso ? "FERMA SERIE" : "AVVIA SERIE";
     public bool ConfigurazioneModificabile => !SerieInCorso;
@@ -396,7 +400,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     private void MostraRipetizioni(IReadOnlyList<RipetizioneDalVivo> ripetizioni)
     {
-        var metrica = _serie?.Impostazioni.Metrica ?? MetricaPrincipale.Mpv;
+        var metrica = MetricaSerie;
         Righe.Clear();
         foreach (var r in ripetizioni) Righe.Add(new RigaRipetizione(r));
 
