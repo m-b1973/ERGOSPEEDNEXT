@@ -21,32 +21,24 @@ public partial class LiveView : UserControl
     private static readonly ScottPlot.Color Testo = ScottPlot.Color.FromHex("#E8EAED");
     private const string TitoloTraccia = "Posizione (blu) e velocità (giallo)";
 
-    /// <summary>Spazio minimo per display, grafici, tabella e barre dei pulsanti, margini compresi.</summary>
-    private const double AltezzaMinima = 665;
+    // altezze delle righe, margine di 8 compreso
+    private const double GraficoMinimo = 208, GraficoMassimo = 360, TabellaMinima = 160, TabellaMassima = 300, AltezzaColonne = 56;
 
-    private readonly List<(DataGridColumn Colonna, DefinizioneMetrica Metrica)> _colonne = [];
+    private readonly ColonneTabella _colonne;
     private LiveViewModel? _vm;
 
     public LiveView()
     {
         InitializeComponent();
-        // nell'ordine della scelta: prima le fondamentali; V media accanto all'MPV, se ne vede una sola
-        foreach (var m in ColonneAllenamento.Scelte.SelectMany(m => m.Id == "mpv"
-                     ? new[] { m, CatalogoMetriche.DiRipetizione.Single(x => x.Id == "v_media") } : [m]))
-        {
-            var colonna = new DataGridTextColumn
-            {
-                Header = m.Intestazione,
-                HeaderTemplate = (DataTemplate)FindResource("IntestazioneACapo"),
-                Binding = new System.Windows.Data.Binding($"Testi[{m.Id}]"),
-            };
-            TabellaRipetizioni.Columns.Add(colonna);
-            _colonne.Add((colonna, m));
-        }
+        _colonne = new ColonneTabella(TabellaRipetizioni);
         Pagina.SizeChanged += (_, _) => AdattaAltezza();
         Configurazione.SizeChanged += (_, _) => AdattaAltezza();
-        Configurazione.IsVisibleChanged += (_, _) =>
-            Dispatcher.InvokeAsync(AdattaAltezza, System.Windows.Threading.DispatcherPriority.Loaded);
+        Testata.SizeChanged += (_, _) => AdattaAltezza();
+        Configurazione.IsVisibleChanged += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            AdattaAltezza();
+            if (!Configurazione.IsVisible) Pagina.ScrollToTop(); // serie avviata: in vista display e grafici
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
         // scorrere la tabella fino all'ultima ripetizione non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
         SceltaBarre.DropDownClosed += RiportaFuoco;
@@ -84,11 +76,20 @@ public partial class LiveView : UserControl
         }
     }
 
-    /// <summary>Il contenuto riempie la pagina; sotto il minimo la pagina scorre.</summary>
+    /// <summary>
+    /// Display e grafici riempiono la parte visibile; la tabella viene dopo e si raggiunge scorrendo, alta abbastanza da
+    /// vedersi insieme ai due grafici quando si è in fondo alla pagina.
+    /// </summary>
     private void AdattaAltezza()
     {
+        double pagina = Pagina.ActualHeight;
+        if (pagina <= 0) return;
         double configurazione = Configurazione.IsVisible ? Configurazione.ActualHeight + 8 : 0;
-        Contenuto.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima + configurazione);
+        double display = Math.Clamp(pagina * 0.19, 120, 220);
+        double grafico = Math.Clamp((pagina - Testata.ActualHeight - configurazione - display) / 2, GraficoMinimo, GraficoMassimo);
+        RigaDisplay.Height = new GridLength(display);
+        RigaBarre.Height = RigaTraccia.Height = new GridLength(grafico);
+        RigaTabella.Height = new GridLength(Math.Clamp(pagina - 2 * grafico - AltezzaColonne, TabellaMinima, TabellaMassima));
     }
 
     private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
@@ -98,11 +99,7 @@ public partial class LiveView : UserControl
 
     private void AggiornaColonne(object? sender, EventArgs e)
     {
-        if (_vm is null) return;
-        var scelte = _vm.ColonneScelte;
-        foreach (var (colonna, metrica) in _colonne)
-            colonna.Visibility = ColonneAllenamento.Visibile(metrica, scelte) && CatalogoMetriche.Mostrata(metrica, _vm.MetricaSerie)
-                ? Visibility.Visible : Visibility.Collapsed;
+        if (_vm is not null) _colonne.Aggiorna(_vm.ColonneScelte, _vm.MetricaSerie);
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)
@@ -122,18 +119,19 @@ public partial class LiveView : UserControl
         if (_vm.UltimeBarre is { } barre) DisegnaBarre(_vm, barre);
         var traccia = _vm.SerieInCorso ? _vm.UltimaTraccia : _vm.TracciaSerie();
         if (traccia is not null) DisegnaTraccia(_vm, traccia);
+        // scelta da un grafico a serie finita: la pagina scende, così si vedono insieme i grafici e la riga
+        if (!_vm.SerieInCorso && _vm.RipetizioneSelezionata is not null && !TabellaRipetizioni.IsMouseOver) Pagina.ScrollToBottom();
     }
 
     private void DisegnaBarre(object? sender, DatiBarre dati)
     {
         AggiornaColonne(this, EventArgs.Empty);
-        // l'ultima ripetizione è in fondo: resta sempre in vista
-        if (_vm is { IndiceSelezionato: < 0, Righe.Count: > 0 }) TabellaRipetizioni.ScrollIntoView(_vm.Righe[^1]);
+        // in vista la riga della ripetizione scelta (anche dai grafici) oppure l'ultima, che è in fondo
+        if (_vm is { Righe.Count: > 0 }) TabellaRipetizioni.ScrollIntoView(_vm.RipetizioneSelezionata ?? _vm.Righe[^1]);
         var plot = GraficoBarre.Plot;
         plot.Clear();
-        // le altre misure hanno già il nome nella tendina: un titolo lungo ci finirebbe sotto nelle finestre strette
-        plot.Title(dati.Misura.Tipo != TipoMisura.Velocita ? "Ripetizioni"
-            : _vm?.MetricaSerie == MetricaPrincipale.VelocitaMedia ? "Ripetizioni: V media" : "Ripetizioni: MPV");
+        // il nome della misura è nella tendina, uguale a quello del display
+        plot.Title("Ripetizioni");
         plot.YLabel(dati.Misura.Unita);
         if (dati.Valori.Count > 0)
         {

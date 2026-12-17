@@ -8,7 +8,7 @@ public sealed class VersioneTest
     private static readonly Assembly Programma = typeof(Archivio).Assembly;
 
     [Fact]
-    public void Versione_1_0_8() => Assert.Equal(new Version(1, 0, 8, 0), Programma.GetName().Version);
+    public void Versione_1_0_10() => Assert.Equal(new Version(1, 0, 10, 0), Programma.GetName().Version);
 
     [Fact]
     public void Editore_Spinitalia() =>
@@ -20,5 +20,5 @@ public sealed class VersioneTest
 
     [Fact]
     public void VersioneInformativa_SenzaCodiceDelCommit() =>
-        Assert.Equal("1.0.8", Programma.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+        Assert.Equal("1.0.10", Programma.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 }

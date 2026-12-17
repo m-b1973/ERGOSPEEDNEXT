@@ -21,11 +21,16 @@ public sealed class RigaSessione(RiepilogoSessione s)
     public RiepilogoSessione Dati => s;
     public string Data => Formato.Data(s.DataOra);
     public string Atleta => s.NomeAtleta;
-    public string Tipo => s.Tipo == TipoSessione.Profilo ? "Profilo" : "Allenamento";
-    public string Esercizi => s.Esercizi;
+    /// <summary>Gli esercizi e, se la sessione non è un normale allenamento, di che tipo è.</summary>
+    public string Contenuto => s.Tipo == TipoSessione.Profilo ? s.Esercizi + " (profilo)" : s.Esercizi;
     public int Serie => s.NumeroSerie;
-    public string Massa => Formato.Kg(s.MassaCorporeaKg);
-    public string Importata => s.Importata ? "importata" : "";
+    public string Titolo => $"{s.NomeAtleta} · {Formato.Data(s.DataOra)}";
+    public string Sottotitolo => string.Join(" · ", new[]
+    {
+        s.Tipo == TipoSessione.Profilo ? "Sessione di profilo" : "Allenamento", s.Esercizi,
+        s.NumeroSerie == 1 ? "1 serie" : $"{s.NumeroSerie} serie", "massa " + Formato.Kg(s.MassaCorporeaKg),
+        s.Importata ? "importata" : "",
+    }.Where(t => t.Length > 0));
     public string Note => s.Note ?? "";
 }
 
@@ -51,28 +56,21 @@ public sealed class RigaSerie(RiepilogoSerie s)
 /// <summary>Una ripetizione nella tabella dello Storico: i testi delle metriche dell'elenco unico per Id.</summary>
 public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, ContestoMetrica c)
 {
-    public int Numero => r.Misure.Numero;
+    public string Numero => r.Esclusa ? $"{r.Misure.Numero} (esclusa)" : $"{r.Misure.Numero}";
     public Ripetizione Misure => r.Misure;
     public IReadOnlyDictionary<string, string> Testi { get; } = CatalogoMetriche.DiRipetizione
         .ToDictionary(m => m.Id, m => Formato.Num(m.Valore!(c), m.Formato));
-    public string Perdita => r.Esclusa ? "esclusa" : Testi["perdita"] is var p && p != "–" ? p + "%" : "";
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Testo;
-}
-
-/// <summary>Un gruppo di colonne della tabella delle ripetizioni che si può mostrare o nascondere.</summary>
-public sealed partial class GruppoVisibile(GruppoMetrica gruppo, bool visibile) : ObservableObject
-{
-    public GruppoMetrica Gruppo => gruppo;
-    public string Nome => CatalogoMetriche.NomeGruppo(gruppo);
-    [ObservableProperty] private bool _visibile = visibile;
 }
 
 public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivabile
 {
     public const int Limite = 500;
+    private const string ChiaveColonne = "Storico.Colonne";
 
     private readonly Servizi _servizi;
     private bool _caricamento;
+    private bool _ripristino;
 
     [ObservableProperty] private Voce? _atletaFiltro;
     [ObservableProperty] private Voce? _esercizioFiltro;
@@ -80,11 +78,17 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     [ObservableProperty] private DateTime? _a;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SessioneAperta))]
+    [NotifyPropertyChangedFor(nameof(SessioneAperta), nameof(NessunaSessione), nameof(NoteModificate))]
     private RigaSessione? _sessioneSelezionata;
 
-    [ObservableProperty] private RigaSerie? _serieSelezionata;
-    [ObservableProperty] private string _noteSessione = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitoloRipetizioni))]
+    private RigaSerie? _serieSelezionata;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoteModificate))]
+    private string _noteSessione = "";
+
     [ObservableProperty] private string _riepilogoElenco = "";
     [ObservableProperty] private string _messaggio = "";
     [ObservableProperty] private Brush _coloreMessaggio;
@@ -93,28 +97,43 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         _servizi = servizi;
         _coloreMessaggio = Colori.TestoSecondario;
-        IReadOnlySet<GruppoMetrica> visibili;
+        IReadOnlySet<string> scelte = ColonneAllenamento.Predefinite;
         try
         {
-            visibili = GruppiColonne.Leggi(_servizi.Archivio.LeggiImpostazione(GruppiColonne.Chiave));
+            scelte = ColonneAllenamento.Leggi(_servizi.Archivio.LeggiImpostazione(ChiaveColonne));
         }
         catch (SqliteException)
         {
-            visibili = GruppiColonne.Predefiniti;
+            // restano le colonne di partenza
         }
-        Gruppi = GruppiColonne.Tutti.Select(g => new GruppoVisibile(g, visibili.Contains(g))).ToList();
-        foreach (var g in Gruppi) g.PropertyChanged += (_, _) => SalvaGruppi();
+        Colonne = ColonneAllenamento.Scelte
+            .Select(m => new ColonnaVisibile(m.Id, ColonneAllenamento.Nome(m), scelte.Contains(m.Id))).ToList();
+        foreach (var c in Colonne) c.PropertyChanged += (_, _) => SalvaColonne();
     }
 
-    /// <summary>Gruppi di colonne della tabella delle ripetizioni; la scelta viene ricordata (§8).</summary>
-    public IReadOnlyList<GruppoVisibile> Gruppi { get; }
+    /// <summary>Colonne della tabella delle ripetizioni, scelte come in Allenamento ma ricordate a parte.</summary>
+    public IReadOnlyList<ColonnaVisibile> Colonne { get; }
 
-    private void SalvaGruppi()
+    public IReadOnlySet<string> ColonneScelte => Colonne.Where(c => c.Visibile).Select(c => c.Id).ToHashSet();
+
+    public event EventHandler? ColonneCambiate;
+
+    [RelayCommand]
+    private void RipristinaColonne()
     {
+        _ripristino = true;
+        foreach (var c in Colonne) c.Visibile = ColonneAllenamento.Predefinite.Contains(c.Id);
+        _ripristino = false;
+        SalvaColonne();
+    }
+
+    private void SalvaColonne()
+    {
+        if (_ripristino) return;
+        ColonneCambiate?.Invoke(this, EventArgs.Empty);
         try
         {
-            _servizi.Archivio.ScriviImpostazione(GruppiColonne.Chiave,
-                GruppiColonne.Scrivi(Gruppi.Where(g => g.Visibile).Select(g => g.Gruppo)));
+            _servizi.Archivio.ScriviImpostazione(ChiaveColonne, ColonneAllenamento.Scrivi(ColonneScelte));
         }
         catch (SqliteException e)
         {
@@ -129,6 +148,11 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     public ObservableCollection<RigaRipetizioneStorico> Ripetizioni { get; } = [];
 
     public bool SessioneAperta => SessioneSelezionata is not null;
+    public bool NessunaSessione => SessioneSelezionata is null;
+    public bool NoteModificate => SessioneSelezionata is { } s && NoteSessione != s.Note;
+
+    public string TitoloRipetizioni => SerieSelezionata is { } s
+        ? $"Ripetizioni della serie {s.Ordine}: {s.Esercizio}, {s.Carico}" : "Ripetizioni";
 
     /// <summary>Per i grafici della vista; null = nessuna serie selezionata.</summary>
     public event EventHandler<SerieSalvata?>? SerieCaricata;
@@ -284,7 +308,8 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     private void Confronta()
     {
         if (SessioneSelezionata is not { } s) return;
-        var finestra = new Views.ConfrontoWindow(new ConfrontoViewModel(_servizi, s.Dati)) { Owner = Application.Current.MainWindow };
+        var vm = new AndamentoViewModel(_servizi, s.Dati, SerieSelezionata?.Dati.EsercizioId);
+        var finestra = new Views.AndamentoWindow(vm) { Owner = Application.Current.MainWindow };
         finestra.ShowDialog();
     }
 
@@ -417,8 +442,9 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
             foreach (var s in elenco.Take(Limite)) Sessioni.Add(new RigaSessione(s));
             RiepilogoElenco = elenco.Count > Limite
                 ? $"Mostrate le ultime {Limite} sessioni: restringi i filtri per vedere le altre."
-                : $"{Sessioni.Count} sessioni";
-            SessioneSelezionata = Sessioni.FirstOrDefault(r => r.Id == selezionata);
+                : Sessioni.Count == 1 ? "1 sessione" : $"{Sessioni.Count} sessioni";
+            // senza una scelta si apre la più recente: la pagina non resta vuota
+            SessioneSelezionata = Sessioni.FirstOrDefault(r => r.Id == selezionata) ?? Sessioni.FirstOrDefault();
         }
         catch (SqliteException e)
         {

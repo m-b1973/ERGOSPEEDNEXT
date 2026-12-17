@@ -304,7 +304,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 1. **Atleti.** Elenco con ricerca e filtro per squadra. Cliccando un atleta si apre la sua scheda: dati, massa corporea, ultime sessioni, 1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo.
 2. **Allenamento dal vivo.**
    - In alto: atleta, esercizio, carico, numero di serie e stato del sensore.
-   - Layout del 17 dicembre 2026, su richiesta dell'utente: quattro righe a tutta larghezza (display, grafico delle ripetizioni, posizione e velocità, tabella). Durante la serie i campi di preparazione sono nascosti; se la finestra è bassa la pagina scorre. Avvia/Ferma sta in alto al centro e Azzera posizione alla sua destra. Le cornici di pulsanti, caselle e tendine si ridefiniscono in Tema.xaml per tutte le schermate.
+   - Layout del 17 dicembre 2026, su richiesta dell'utente: quattro righe a tutta larghezza (display, grafico delle ripetizioni, posizione e velocità, tabella). Durante la serie i campi di preparazione sono nascosti; display e grafici riempiono la parte visibile e la tabella si raggiunge scorrendo (scegliendo una ripetizione dai grafici, a serie finita, la pagina scende da sola). I messaggi e "Annulla ultima" sono nella riga in alto. Avvia/Ferma sta in alto al centro e Azzera posizione alla sua destra. I campi di preparazione stanno su una riga; "Sessione di profilo" è nella riga in alto; "Nuovo atleta…" apre la sezione Atleti e al ritorno l'atleta creato è già scelto. La ripetizione scelta (tabella o grafici) è evidenziata dappertutto e la sua riga scorre in vista, anche nello Storico. Le cornici di pulsanti, caselle e tendine si ridefiniscono in Tema.xaml per tutte le schermate.
    - **Due display affiancati.** Velocità: la metrica principale dell'ultima ripetizione, colorata secondo il §10, con numero di ripetizione, perdita e riferimento. Posizione: dal vivo rispetto allo zero (0 alla partenza, negativa sotto), con accanto all'obiettivo il punto più lontano dell'ultima ripetizione. Lo zero è dove comincia la prima ripetizione (l'ultima sosta prima di partire); "Azzera posizione" lo rifà durante la serie e vale anche per la traccia.
    - **Obiettivo di profondità** (facoltativo, in mm, salvato per atleta ed esercizio): il display diventa verde quando è raggiunto, con 2 mm di tolleranza.
    - **Grafico delle ripetizioni:** velocità principale con la linea della soglia, oppure spostamento o durata delle due fasi. I colori della perdita valgono solo per la velocità.
@@ -313,8 +313,9 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
    - Pulsanti: Avvia/Ferma serie, Azzera posizione, Annulla ultima ripetizione.
    - Quando la serie finisce viene salvata da sola. Per la serie successiva basta cambiare il carico; esercizio e atleta restano.
 3. **Profili.** Si scelgono atleta ed esercizio. Mostra il grafico carico-velocità (retta, punti, MVT, 1RM, R², tabella delle zone) e quello forza-velocità (retta, F0, V0, Pmax, R²). Permette il confronto tra esercizi e nel tempo, e di creare un profilo da una sessione esistente.
-4. **Storico e report.** Sessioni filtrabili per atleta, esercizio e periodo. Si apre il dettaglio di una sessione (serie, ripetizioni, tracce) e si possono confrontare due sessioni. Pulsanti di esportazione e di importazione dei vecchi CSV.
-   - **Confronto tra due sessioni:** stesso atleta, un esercizio alla volta. Per ogni carico presente in almeno una delle due: la ripetizione migliore della metrica principale in ciascuna sessione, la differenza (m/s e %) e la velocità media eccentrica. Un grafico mostra la velocità migliore per carico delle due sessioni.
+4. **Storico e report.** Sessioni filtrabili per atleta, esercizio e periodo. Pulsanti di esportazione e di importazione dei vecchi CSV.
+   - **Disposizione del 17 dicembre 2026, su richiesta dell'utente:** a sinistra l'elenco delle sessioni con "Confronta nel tempo…" e l'Excel dell'elenco; a destra la sessione scelta (all'inizio la più recente): dati, note, serie, i due grafici affiancati e la tabella delle ripetizioni, con le stesse colonne fondamentali di Allenamento e "Colonne…" per cambiarle. "Salva note" compare solo se le note sono cambiate; Excel e CSV stanno nel menu "Esporta".
+   - **Confronto nel tempo:** due o più sessioni dello stesso atleta, scelte con le spunte (all'apertura quella aperta e le precedenti, fino a 10), un esercizio e una misura alla volta (velocità principale, V picco, potenza, spostamenti, V media eccentrica, durate, numero di ripetizioni). Il grafico ha le sessioni in ordine di data e una linea per carico (al massimo 8, i carichi più usati; tutti in tabella); la tabella ha una riga per sessione, una colonna per carico e la variazione dalla prima all'ultima sessione.
 5. **Impostazioni.**
    - Sensore: stato, prova, simulatore.
    - Rilevamento delle ripetizioni: soglie del §7.
@@ -374,7 +375,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 3. Schermata dal vivo con salvataggio delle serie.
 4. Archivio atleti e storico, importazione dei vecchi CSV.
 5. Profili carico-velocità e forza-velocità, perdita di velocità rispetto al profilo, zone.
-6. Fase eccentrica, curve della potenza, confronto tra due sessioni.
+6. Fase eccentrica, curve della potenza, confronto tra sessioni.
 7. Report ed esportazioni.
 8. Metriche estese, elenco unico delle metriche e pagina "Guida alle metriche" (decisioni del 9 dicembre 2026).
 9. Installer: pubblicazione con runtime incluso e Inno Setup, installazione per utente senza diritti di amministratore se possibile.

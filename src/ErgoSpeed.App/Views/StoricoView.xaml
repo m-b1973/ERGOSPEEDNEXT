@@ -4,14 +4,14 @@
              xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF">
     <UserControl.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="MinHeight" Value="48" />
-            <Setter Property="Padding" Value="16,6" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="14,4" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="MinHeight" Value="44" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Margin" Value="0,0,12,0" />
         </Style>
         <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -26,101 +26,121 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="140" />
-            <RowDefinition Height="3*" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1*" MinWidth="310" MaxWidth="430" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
 
-        <DockPanel Grid.Row="0">
-            <Button DockPanel.Dock="Right" Content="Importa file del vecchio ErgoSpeed…" Command="{Binding ImportaCommand}"
-                    Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" Margin="0" />
-            <TextBlock Text="Storico e report" FontSize="32" FontWeight="SemiBold" />
+        <DockPanel Grid.ColumnSpan="2">
+            <Button DockPanel.Dock="Right" Content="Importa file del vecchio ErgoSpeed…" Command="{Binding ImportaCommand}" Margin="0" />
+            <TextBlock Text="Storico e report" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,12,0,8">
-            <ComboBox Width="240" ItemsSource="{Binding FiltriAtleta}" SelectedItem="{Binding AtletaFiltro}" DisplayMemberPath="Nome" />
-            <ComboBox Width="220" ItemsSource="{Binding FiltriEsercizio}" SelectedItem="{Binding EsercizioFiltro}" DisplayMemberPath="Nome" />
-            <TextBlock Text="dal" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <DatePicker Width="230" MinHeight="44" FontSize="16" SelectedDate="{Binding Da}" />
-            <TextBlock Text="al" FontSize="16" VerticalAlignment="Center" Margin="12,0,6,0" />
-            <DatePicker Width="230" MinHeight="44" FontSize="16" SelectedDate="{Binding A}" Margin="0,0,12,0" />
+        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,10">
+            <ComboBox Width="210" ItemsSource="{Binding FiltriAtleta}" SelectedItem="{Binding AtletaFiltro}" DisplayMemberPath="Nome" />
+            <ComboBox Width="190" ItemsSource="{Binding FiltriEsercizio}" SelectedItem="{Binding EsercizioFiltro}" DisplayMemberPath="Nome" />
+            <TextBlock Text="dal" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <DatePicker Width="215" MinHeight="40" FontSize="15" SelectedDate="{Binding Da}" />
+            <TextBlock Text="al" FontSize="15" VerticalAlignment="Center" Margin="10,0,6,0" />
+            <DatePicker Width="215" MinHeight="40" FontSize="15" SelectedDate="{Binding A}" Margin="0,0,10,0" />
             <Button Content="Azzera filtri" Command="{Binding AzzeraFiltriCommand}" />
-            <Button Content="Excel del periodo" Command="{Binding ExcelPeriodoCommand}"
-                    ToolTip="Tutte le sessioni che corrispondono ai filtri, in un solo file Excel" />
-            <TextBlock Text="{Binding RiepilogoElenco}" FontSize="14" VerticalAlignment="Center"
-                       Foreground="{StaticResource TestoSecondario}" />
         </WrapPanel>
 
-        <DataGrid Grid.Row="2" ItemsSource="{Binding Sessioni}" SelectedItem="{Binding SessioneSelezionata}">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
-                <DataGridTextColumn Header="Atleta" Binding="{Binding Atleta}" />
-                <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" />
-                <DataGridTextColumn Header="Esercizi" Binding="{Binding Esercizi}" />
-                <DataGridTextColumn Header="Serie" Binding="{Binding Serie}" />
-                <DataGridTextColumn Header="Massa" Binding="{Binding Massa}" />
-                <DataGridTextColumn Header="" Binding="{Binding Importata}" />
-                <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- a sinistra l'elenco: da qui si sceglie, si confronta e si esporta il periodo -->
+        <DockPanel Grid.Row="2" Margin="0,0,16,0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding RiepilogoElenco}" FontSize="14" VerticalAlignment="Bottom" MaxWidth="220"
+                           TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}" />
+                <TextBlock Text="Sessioni" FontSize="18" FontWeight="SemiBold" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button Content="Confronta nel tempo…" Command="{Binding ConfrontaCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,6"
+                        Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}"
+                        IsEnabled="{Binding SessioneAperta}"
+                        ToolTip="L'andamento dell'atleta tra due o più sessioni: si scelgono nella finestra che si apre" />
+                <Button Content="Excel di tutte le sessioni in elenco" Command="{Binding ExcelPeriodoCommand}" HorizontalAlignment="Stretch" Margin="0"
+                        ToolTip="Tutte le sessioni che corrispondono ai filtri, in un solo file Excel" />
+            </StackPanel>
+            <DataGrid x:Name="ElencoSessioni" ItemsSource="{Binding Sessioni}" SelectedItem="{Binding SessioneSelezionata}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
+                    <DataGridTextColumn x:Name="ColonnaAtleta" Header="Atleta" Binding="{Binding Atleta}" />
+                    <DataGridTextColumn Header="Esercizi" Binding="{Binding Contenuto}" Width="*" MinWidth="90" />
+                    <DataGridTextColumn Header="Serie" Binding="{Binding Serie}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
 
-        <Grid Grid.Row="3" Margin="0,12,0,0" Visibility="{Binding SessioneAperta, Converter={StaticResource Visibile}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <DockPanel Grid.Column="0" Margin="0,0,12,0">
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Button DockPanel.Dock="Right" Content="Elimina sessione" Command="{Binding EliminaSessioneCommand}" />
-                    <Button DockPanel.Dock="Right" Content="Confronta…" Command="{Binding ConfrontaCommand}"
-                            ToolTip="Confronta con un'altra sessione dello stesso atleta" />
-                    <Button DockPanel.Dock="Right" Content="Salva note" Command="{Binding SalvaNoteCommand}" />
-                    <TextBox Text="{Binding NoteSessione, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" FontSize="16"
-                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="Nessuna sessione aperta: sceglila nell'elenco a sinistra o cambia i filtri."
+                   FontSize="18" TextWrapping="Wrap" TextAlignment="Center" Margin="40" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{StaticResource TestoSecondario}"
+                   Visibility="{Binding NessunaSessione, Converter={StaticResource Visibile}}" />
+
+        <!-- a destra la sessione scelta; nelle finestre basse scorre (altezza calcolata nel codice) -->
+        <ScrollViewer x:Name="Pagina" Grid.Row="2" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False"
+                      Visibility="{Binding SessioneAperta, Converter={StaticResource Visibile}}">
+            <Grid x:Name="Dettaglio" VerticalAlignment="Top" Margin="0,0,14,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="1.1*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="1*" />
+                </Grid.RowDefinitions>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="Report PDF" Command="{Binding ReportPdfCommand}" />
+                        <Button Content="Esporta ▾" Click="MostraEsporta">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Excel della sessione" Command="{Binding ExcelSessioneCommand}" />
+                                    <MenuItem Header="CSV delle ripetizioni" Command="{Binding CsvRipetizioniCommand}" />
+                                    <MenuItem Header="CSV dei campioni della serie scelta" Command="{Binding CsvCampioniCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Content="Elimina" Command="{Binding EliminaSessioneCommand}" Margin="0" ToolTip="Elimina tutta la sessione" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding SessioneSelezionata.Titolo}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   ToolTip="{Binding SessioneSelezionata.Titolo}" />
+                        <TextBlock Text="{Binding SessioneSelezionata.Sottotitolo}" FontSize="14" Foreground="{StaticResource TestoSecondario}"
+                                   TextWrapping="Wrap" ToolTip="{Binding SessioneSelezionata.Sottotitolo}" />
+                    </StackPanel>
                 </DockPanel>
-                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBlock Text="Esporta:" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <Button Content="Report PDF" Command="{Binding ReportPdfCommand}"
-                            Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
-                    <Button Content="Excel" Command="{Binding ExcelSessioneCommand}" />
-                    <Button Content="CSV ripetizioni" Command="{Binding CsvRipetizioniCommand}" />
-                    <Button Content="CSV campioni della serie" Command="{Binding CsvCampioniCommand}"
-                            ToolTip="Campioni grezzi (tempo, posizione) della serie scelta nella tabella" />
-                    <Button x:Name="PulsanteColonne" Content="Colonne…" Click="MostraColonne"
-                            ToolTip="Scegli quali gruppi di metriche mostrare nella tabella delle ripetizioni" />
-                </WrapPanel>
-                <DataGrid DockPanel.Dock="Top" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="180">
+                <DockPanel Grid.Row="1" Margin="0,8,0,0">
+                    <TextBlock Text="Note" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource TestoSecondario}" />
+                    <Button DockPanel.Dock="Right" Content="Salva note" Command="{Binding SalvaNoteCommand}" Margin="8,0,0,0"
+                            Visibility="{Binding NoteModificate, Converter={StaticResource Visibile}}" />
+                    <TextBox Text="{Binding NoteSessione, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" FontSize="15"
+                             VerticalContentAlignment="Center" />
+                </DockPanel>
+                <DataGrid Grid.Row="2" Margin="0,8,0,0" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="150">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="N°" Binding="{Binding Ordine}" />
+                        <DataGridTextColumn Header="Serie" Binding="{Binding Ordine}" />
                         <DataGridTextColumn Header="Esercizio" Binding="{Binding Esercizio}" />
                         <DataGridTextColumn Header="Carico" Binding="{Binding Carico}" />
-                        <DataGridTextColumn Header="Rip." Binding="{Binding Ripetizioni}" />
+                        <DataGridTextColumn Header="Ripetizioni" Binding="{Binding Ripetizioni}" />
                         <DataGridTextColumn Header="Migliore" Binding="{Binding Migliore}" />
                         <DataGridTextColumn Header="Stato" Binding="{Binding Stato}" />
-                        <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" />
+                        <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <!-- gruppi di colonne della tabella delle ripetizioni: in un riquadro a comparsa per non togliere spazio -->
-                <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Bottom"
-                       StaysOpen="False" AllowsTransparency="True">
-                    <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
-                            CornerRadius="6" Padding="14,10">
-                        <StackPanel>
-                            <TextBlock Text="Colonne della tabella delle ripetizioni" Foreground="{StaticResource TestoSecondario}"
-                                       Margin="0,0,0,6" />
-                            <ItemsControl ItemsSource="{Binding Gruppi}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Margin="0,2"
-                                                  Foreground="{StaticResource Testo}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </Popup>
-                <DataGrid x:Name="TabellaRipetizioni" ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}"
-                          HorizontalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                <UniformGrid Grid.Row="3" Rows="1" Margin="0,8,0,0">
+                    <sp:WpfPlot x:Name="GraficoBarre" Margin="0,0,4,0" />
+                    <sp:WpfPlot x:Name="GraficoTraccia" Margin="4,0,0,0" />
+                </UniformGrid>
+                <DockPanel Grid.Row="4" Margin="0,8,0,4">
+                    <Button x:Name="PulsanteColonne" DockPanel.Dock="Right" Content="Colonne…" Click="MostraColonne" Margin="0"
+                            ToolTip="Scegli quali metriche mostrare nella tabella" />
+                    <TextBlock Text="{Binding TitoloRipetizioni}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <DataGrid x:Name="TabellaRipetizioni" Grid.Row="5" ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}"
+                          CanUserSortColumns="False" FrozenColumnCount="1" HorizontalScrollBarVisibility="Auto">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="Foreground" Value="{Binding Colore}" />
@@ -129,23 +149,35 @@
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
+                        <DataGridTextColumn Header="N°" Binding="{Binding Numero}" MinWidth="50" />
                         <!-- le colonne delle metriche si aggiungono dal codice, dall'elenco unico (§8) -->
-                        <DataGridTextColumn x:Name="ColonnaPerdita" Header="Perdita" Binding="{Binding Perdita}" />
                     </DataGrid.Columns>
                 </DataGrid>
-            </DockPanel>
-            <Grid Grid.Column="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <sp:WpfPlot x:Name="GraficoBarre" Grid.Row="0" Margin="0,0,0,8" />
-                <sp:WpfPlot x:Name="GraficoTraccia" Grid.Row="1" />
+                <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Top"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
+                            CornerRadius="6" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock Text="Colonne della tabella: le prime sono quelle fondamentali" Foreground="{StaticResource TestoSecondario}"
+                                       Margin="0,0,0,6" />
+                            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Colonne}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Margin="0,2,18,2"
+                                                      Foreground="{StaticResource Testo}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <Button Content="Torna alle fondamentali" Command="{Binding RipristinaColonneCommand}" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Popup>
             </Grid>
-        </Grid>
+        </ScrollViewer>
 
-        <TextBlock Grid.Row="4" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16"
-                   TextWrapping="Wrap" Margin="0,10,0,0" />
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="15"
+                   TextWrapping="Wrap" Margin="0,8,0,0" />
     </Grid>
 </UserControl>

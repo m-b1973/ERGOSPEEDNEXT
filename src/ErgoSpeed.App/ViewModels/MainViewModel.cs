@@ -37,6 +37,12 @@ public sealed partial class MainViewModel : ObservableObject
             new Sezione("Guida alle metriche", new GuidaViewModel()),
         ];
         _sezioneSelezionata = Sezioni[0];
+        Live.NuovoAtletaRichiesto += (_, _) =>
+        {
+            var atleti = Sezioni.First(s => s.Contenuto is AtletiViewModel);
+            SezioneSelezionata = atleti;
+            ((AtletiViewModel)atleti.Contenuto).NuovoCommand.Execute(null);
+        };
         servizi.Sensore.StatoCambiato += (_, stato) => Application.Current.Dispatcher.InvokeAsync(() => AggiornaStato(stato));
         AggiornaStato(servizi.Sensore.Stato);
     }

@@ -25,7 +25,15 @@ public sealed record DatiBarre(MisuraBarre Misura, IReadOnlyList<double> Valori,
 public enum TipoMisura { Velocita, Concentrica, Eccentrica }
 
 /// <summary>Una misura che si può scegliere per il grafico a barre.</summary>
-public sealed record MisuraBarre(string Id, string Nome, string Unita, string Formato, TipoMisura Tipo);
+public sealed partial class MisuraBarre(string id, string nome, string unita, string formato, TipoMisura tipo) : ObservableObject
+{
+    public string Id => id;
+    public string Unita => unita;
+    public string Formato => formato;
+    public TipoMisura Tipo => tipo;
+    /// <summary>Per la velocità è lo stesso nome del display e cambia con la metrica scelta in Impostazioni.</summary>
+    [ObservableProperty] private string _nome = nome;
+}
 
 /// <summary>Una colonna della tabella che si può mostrare o nascondere.</summary>
 public sealed partial class ColonnaVisibile(string id, string nome, bool visibile) : ObservableObject
@@ -64,14 +72,13 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private volatile ErroreSalvataggio? _ultimoErrore;
     private double? _massaLetta;
     private Esercizio? _esercizioSerie;
+    private HashSet<long>? _atletiPrimaDelNuovo;
     private double? _obiettivoMm;
     private bool _ripristino;
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
     [ObservableProperty] private Esercizio? _esercizioSelezionato;
-    [ObservableProperty] private string _nuovoNome = "";
-    [ObservableProperty] private string _nuovoCognome = "";
     [ObservableProperty] private string _massaCorporeaTesto = "";
     [ObservableProperty] private string _caricoTesto = "";
     [ObservableProperty] private bool _sessioneProfilo;
@@ -111,7 +118,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             string? barre = servizi.Archivio.LeggiImpostazione(ChiaveBarre);
             _misuraScelta = MisureBarre.FirstOrDefault(m => m.Id == barre) ?? _misuraScelta;
             colonne = ColonneAllenamento.Leggi(servizi.Archivio.LeggiImpostazione(ColonneAllenamento.Chiave));
-            _titoloGrande = TitoloMetrica(servizi.Archivio.LeggiPreferenze().Metrica);
+            _titoloGrande = MisureBarre[0].Nome = TitoloMetrica(servizi.Archivio.LeggiPreferenze().Metrica);
         }
         catch (SqliteException)
         {
@@ -161,12 +168,14 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     /// <summary>Misure del grafico a barre; la prima è la velocità principale della serie.</summary>
     public IReadOnlyList<MisuraBarre> MisureBarre { get; } =
     [
-        new("velocita", "Velocità principale (m/s)", "m/s", "0.00", TipoMisura.Velocita),
+        new("velocita", TitoloMetrica(MetricaPrincipale.Mpv), "m/s", "0.00", TipoMisura.Velocita),
         new("ampiezza", "Spostamento concentrico (mm)", "mm", "0", TipoMisura.Concentrica),
         new("ampiezza_ecc", "Spostamento eccentrico (mm)", "mm", "0", TipoMisura.Eccentrica),
         new("durata", "Durata concentrica (s)", "s", "0.00", TipoMisura.Concentrica),
         new("durata_ecc", "Durata eccentrica (s)", "s", "0.00", TipoMisura.Eccentrica),
     ];
+
+    partial void OnTitoloGrandeChanged(string value) => MisureBarre[0].Nome = value;
 
     partial void OnMisuraSceltaChanged(MisuraBarre value)
     {
@@ -260,11 +269,14 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             foreach (var a in _servizi.Archivio.Atleti()) Atleti.Add(a);
             Esercizi.Clear();
             foreach (var e in _servizi.Archivio.Esercizi()) Esercizi.Add(e);
-            AtletaSelezionato = Atleti.FirstOrDefault(a => a.Id == atleta);
+            // tornando dalla sezione Atleti dopo "Nuovo atleta", quello appena creato è già scelto
+            AtletaSelezionato = (_atletiPrimaDelNuovo is { } prima ? Atleti.LastOrDefault(a => !prima.Contains(a.Id)) : null)
+                ?? Atleti.FirstOrDefault(a => a.Id == atleta);
+            _atletiPrimaDelNuovo = null;
             EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.FirstOrDefault();
             // il testo scritto resta, a meno che nel frattempo sia stata registrata una massa nuova (scheda Atleti)
-            if (AtletaSelezionato is not null && _massaLetta == letta) MassaCorporeaTesto = massa;
-            if (AtletaSelezionato is not null && EsercizioSelezionato?.Id == esercizio) ObiettivoTesto = obiettivo;
+            if (AtletaSelezionato?.Id == atleta && atleta is not null && _massaLetta == letta) MassaCorporeaTesto = massa;
+            if (AtletaSelezionato?.Id == atleta && atleta is not null && EsercizioSelezionato?.Id == esercizio) ObiettivoTesto = obiettivo;
             if (Righe.Count == 0) TitoloGrande = TitoloMetrica(_servizi.Archivio.LeggiPreferenze().Metrica);
             // atleta modificato o eliminato: la prossima serie apre una sessione nuova con i dati aggiornati
             if (_sessione is not null && _sessione.Atleta != AtletaSelezionato) _sessione = null;
@@ -308,22 +320,14 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         }
     }
 
+    /// <summary>Gli atleti si creano nella sezione Atleti: la apre MainViewModel.</summary>
+    public event EventHandler? NuovoAtletaRichiesto;
+
     [RelayCommand]
-    private void CreaAtleta()
+    private void NuovoAtleta()
     {
-        try
-        {
-            long id = _servizi.Archivio.CreaAtleta(NuovoNome, NuovoCognome);
-            var atleta = _servizi.Archivio.Atleti().Single(a => a.Id == id);
-            Atleti.Add(atleta);
-            AtletaSelezionato = atleta;
-            NuovoNome = NuovoCognome = "";
-            MostraMessaggio($"Atleta {atleta.NomeCompleto} creato.", errore: false);
-        }
-        catch (Exception e) when (e is ArgumentException or SqliteException)
-        {
-            MostraMessaggio(e.Message, errore: true);
-        }
+        _atletiPrimaDelNuovo = Atleti.Select(a => a.Id).ToHashSet();
+        NuovoAtletaRichiesto?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

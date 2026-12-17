@@ -23,7 +23,7 @@ public static class ColonneAllenamento
         return i < 0 ? int.MaxValue : i;
     }
 
-    public static string Nome(DefinizioneMetrica m) => m.Id == "mpv" ? "Velocità principale: MPV o V media (m/s)" : m.Intestazione;
+    public static string Nome(DefinizioneMetrica m) => m.Id == "mpv" ? "MPV o V media (m/s)" : m.Intestazione;
 
     public static bool Visibile(DefinizioneMetrica m, IReadOnlySet<string> scelte) =>
         scelte.Contains(m.Id == "v_media" ? "mpv" : m.Id);

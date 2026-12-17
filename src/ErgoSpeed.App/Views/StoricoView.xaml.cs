@@ -13,28 +13,21 @@ public partial class StoricoView : UserControl
     private static readonly ScottPlot.Color Grigio = ScottPlot.Color.FromHex("#5F6368");
     private static readonly ScottPlot.Color Arancione = ScottPlot.Color.FromHex("#F2994A");
 
+    /// <summary>Sotto questa altezza il dettaglio scorre invece di schiacciare grafici e tabella.</summary>
+    private const double AltezzaMinima = 560;
+
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
-    private readonly List<(DataGridColumn Colonna, DefinizioneMetrica Metrica)> _colonne = [];
+    private readonly ColonneTabella _colonne;
 
     public StoricoView()
     {
         InitializeComponent();
-        int posizione = 1; // dopo "N°"
-        foreach (var m in CatalogoMetriche.DiRipetizione.Where(m => m.Id != "perdita"))
-        {
-            var colonna = new DataGridTextColumn
-            {
-                Header = m.Intestazione,
-                HeaderTemplate = (DataTemplate)FindResource("IntestazioneACapo"),
-                Binding = new System.Windows.Data.Binding($"Testi[{m.Id}]"),
-                Visibility = Visibility.Collapsed,
-            };
-            TabellaRipetizioni.Columns.Insert(posizione++, colonna);
-            _colonne.Add((colonna, m));
-        }
-        _colonne.Add((ColonnaPerdita, CatalogoMetriche.DiRipetizione.Single(m => m.Id == "perdita")));
-        Stile(GraficoBarre.Plot, "Ripetizioni: concentrica (blu) ed eccentrica (arancione)", "m/s");
+        _colonne = new ColonneTabella(TabellaRipetizioni);
+        Pagina.SizeChanged += (_, _) => Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima);
+        // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
+        TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
+        Stile(GraficoBarre.Plot, "V concentrica (blu) ed eccentrica (arancione)", "m/s");
         Stile(GraficoTraccia.Plot, "Posizione", "mm");
         InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
         InterazioneGrafici.Prepara(GraficoTraccia, spostabile: true);
@@ -52,29 +45,43 @@ public partial class StoricoView : UserControl
         {
             _vm.SerieCaricata -= Disegna;
             _vm.SelezioneCambiata -= AllaSelezione;
-            foreach (var g in _vm.Gruppi) g.PropertyChanged -= GruppoCambiato;
+            _vm.ColonneCambiate -= AlCambioColonne;
+            _vm.PropertyChanged -= AlCambioFiltro;
         }
         _vm = vm;
         if (_vm is null) return;
         _vm.SerieCaricata += Disegna;
         _vm.SelezioneCambiata += AllaSelezione;
-        foreach (var g in _vm.Gruppi) g.PropertyChanged += GruppoCambiato;
-        AggiornaColonne();
+        _vm.ColonneCambiate += AlCambioColonne;
+        _vm.PropertyChanged += AlCambioFiltro;
+        MostraAtleta();
         Disegna(this, _vm.SerieMostrata);
     }
 
     private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
 
-    private void GruppoCambiato(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => AggiornaColonne();
+    private void MostraEsporta(object sender, RoutedEventArgs e)
+    {
+        var menu = ((Button)sender).ContextMenu!;
+        menu.PlacementTarget = (Button)sender;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
-    /// <summary>Mostra le colonne dei gruppi spuntati; della salita una sola velocità, quella principale della serie.</summary>
+    private void AlCambioColonne(object? sender, EventArgs e) => AggiornaColonne();
+
+    private void AlCambioFiltro(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StoricoViewModel.AtletaFiltro)) MostraAtleta();
+    }
+
+    /// <summary>Con un solo atleta nel filtro il nome su ogni riga sarebbe di troppo.</summary>
+    private void MostraAtleta() =>
+        ColonnaAtleta.Visibility = _vm?.AtletaFiltro?.Id is null ? Visibility.Visible : Visibility.Collapsed;
+
     private void AggiornaColonne()
     {
-        if (_vm is null) return;
-        var visibili = _vm.Gruppi.Where(g => g.Visibile).Select(g => g.Gruppo).ToHashSet();
-        var principale = _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv;
-        foreach (var (colonna, metrica) in _colonne)
-            colonna.Visibility = visibili.Contains(metrica.Gruppo) && CatalogoMetriche.Mostrata(metrica, principale) ? Visibility.Visible : Visibility.Collapsed;
+        if (_vm is not null) _colonne.Aggiorna(_vm.ColonneScelte, _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv);
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)
@@ -83,7 +90,7 @@ public partial class StoricoView : UserControl
         plot.DataBackground.Color = ScottPlot.Color.FromHex("#15171A");
         plot.Axes.Color(ScottPlot.Color.FromHex("#9AA0A6"));
         plot.Grid.MajorLineColor = ScottPlot.Color.FromHex("#2C3036");
-        plot.Title(titolo);
+        plot.Title(titolo, 12);
         plot.YLabel(asseY);
     }
 
@@ -94,6 +101,8 @@ public partial class StoricoView : UserControl
         _serie = serie;
         AggiornaColonne();
         int scelta = _vm?.IndiceSelezionato ?? -1;
+        // scelta da un grafico: la riga corrispondente deve vedersi
+        if (_vm?.RipetizioneSelezionata is { } riga) TabellaRipetizioni.ScrollIntoView(riga);
         var barre = GraficoBarre.Plot;
         var traccia = GraficoTraccia.Plot;
         barre.Clear();
