@@ -8,9 +8,15 @@
     <SolidColorBrush x:Key="Accento" Color="#2D9CDB" />
     <SolidColorBrush x:Key="Verde" Color="#2EB872" />
     <SolidColorBrush x:Key="Giallo" Color="#F2C94C" />
+    <SolidColorBrush x:Key="Arancione" Color="#F2994A" />
     <SolidColorBrush x:Key="Rosso" Color="#EB5757" />
     <SolidColorBrush x:Key="TestoSuColore" Color="#101214" />
     <BooleanToVisibilityConverter x:Key="Visibile" />
+    <!-- intestazioni lunghe delle metriche: vanno a capo invece di allargare la colonna -->
+    <DataTemplate x:Key="IntestazioneACapo">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="130" />
+    </DataTemplate>
+
     <!-- riga selezionata delle tabelle: blu scuro e testo del colore della riga, invece dell'azzurro chiaro di sistema -->
     <Style TargetType="DataGridCell">
         <Style.Triggers>

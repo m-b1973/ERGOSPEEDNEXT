@@ -45,6 +45,34 @@ public class SerieDalVivoTest
     }
 
     [Fact]
+    public async Task TracciaConPausa_FermaSullUltimaRipetizione_ERiparteColMovimento()
+    {
+        var serie = Crea();
+        var campioni = new Traiettoria(700).Fermo(0.5).VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6)
+            .Fermo(20).VaiA(400, 0.6).Campioni();
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(campioni, 3);
+        serie.Aggiorna();
+        Assert.False(serie.TracciaConPausa(6).Ferma);
+
+        _adesso = _sensore.EmettiFinoA(campioni, 20, daS: 3);
+        serie.Aggiorna();
+        var pausa = serie.TracciaConPausa(6);
+        Assert.True(pausa.Ferma);
+        Assert.InRange(pausa.Punti[0].TempoS, 0, 0.6);
+        Assert.InRange(pausa.Punti[^1].TempoS, 2.1, 2.8);
+        Assert.True(pausa.Punti.Max(p => p.PosizioneMm) - pausa.Punti.Min(p => p.PosizioneMm) > 595);
+
+        _adesso = _sensore.EmettiFinoA(campioni, 23, daS: 20);
+        serie.Aggiorna();
+        var ripresa = serie.TracciaConPausa(6);
+        Assert.False(ripresa.Ferma);
+        Assert.True(ripresa.Punti[^1].TempoS > 22);
+        Assert.True(serie.Discesa.InCorso);
+    }
+
+    [Fact]
     public async Task RipetizioneAppenaChiusa_NotificataUnaSolaVolta()
     {
         var serie = Crea();

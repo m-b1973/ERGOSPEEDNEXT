@@ -154,7 +154,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
         if (!Numeri.ProvaLeggi(QuotaTesto, out double quota) || !Numeri.ProvaLeggi(MvtTesto, out double mvt)
             || !Numeri.ProvaLeggi(AmpiezzaTesto, out double ampiezza))
         {
-            Mostra("Quota, MVT e ampiezza minima devono essere numeri.", errore: true);
+            Mostra("Quota, MVT e spostamento minimo devono essere numeri.", errore: true);
             return;
         }
         double? soglia = null;

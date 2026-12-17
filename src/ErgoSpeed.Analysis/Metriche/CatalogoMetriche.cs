@@ -34,10 +34,9 @@ public static class CatalogoMetriche
         "Viene dall'accelerazione, cioè dalla derivata seconda della posizione filtrata a 10 Hz: è meno precisa delle " +
         "velocità. Confrontare valori dello stesso atleta e dello stesso esercizio.";
 
-    /// <summary>Metriche che hanno una colonna anche nella tabella di Allenamento.</summary>
-    private static readonly HashSet<string> InAllenamento =
-        ["mpv", "v_media", "v_picco", "spazio_picco_v", "ampiezza", "durata", "percentuale_propulsiva", "potenza_media_spinta",
-         "durata_ecc", "v_media_ecc", "v_picco_ecc", "rapporto_ecc_conc", "perdita"];
+    /// <summary>Colonne di partenza della tabella di Allenamento; le altre si aggiungono con il pulsante Colonne….</summary>
+    public static IReadOnlyList<string> PredefiniteAllenamento { get; } =
+        ["mpv", "v_media", "v_picco", "ampiezza", "ampiezza_ecc", "durata", "durata_ecc", "potenza_media_spinta", "perdita"];
 
     public static IReadOnlyList<DefinizioneMetrica> Tutte { get; } = Costruisci();
     public static IReadOnlyList<DefinizioneMetrica> DiRipetizione { get; } = Tutte.Where(m => m.Valore is not null).ToList();
@@ -76,8 +75,14 @@ public static class CatalogoMetriche
             .Any(campo => confronto.IndexOf(campo, t, opzioni) >= 0));
     }
 
-    private static string Discesa(string nome) =>
-        nome.StartsWith("V ", StringComparison.Ordinal) ? "Ecc. " + nome : "Ecc. " + char.ToLowerInvariant(nome[0]) + nome[1..];
+    /// <summary>Nome con la fase: "Durata concentrica", "Spostamento eccentrico", "Tempo al picco di V in concentrica".</summary>
+    private static string ConFase(string nome, bool discesa)
+    {
+        string fase = discesa ? "eccentric" : "concentric";
+        if (nome.StartsWith("Tempo ", StringComparison.Ordinal) || nome.StartsWith("Spazio ", StringComparison.Ordinal))
+            return $"{nome} in {fase}a";
+        return $"{nome} {fase}{(nome == "Spostamento" ? "o" : "a")}";
+    }
 
     private static double SuMassa(double valore, double massa) => massa > 0 ? valore / massa : double.NaN;
 
@@ -94,8 +99,8 @@ public static class CatalogoMetriche
             "Fidarsi prima di spazi, tempi e velocità; usare forza, potenza e RFD per confronti sullo stesso atleta ed esercizio.");
         Base("base_fasi", "Salita e discesa", "Dove cominciano e finiscono le fasi di una ripetizione.",
             "tratto nello stesso verso con velocità di almeno 0,05 m/s; le soste fino a 0,10 s non lo interrompono. Vale se " +
-            "dura almeno 0,15 s e raggiunge l'ampiezza minima dell'esercizio",
-            "Se una ripetizione corta non viene contata, abbassare l'ampiezza minima dell'esercizio.");
+            "dura almeno 0,15 s e raggiunge lo spostamento minimo dell'esercizio",
+            "Se una ripetizione corta non viene contata, abbassare lo spostamento minimo dell'esercizio.");
         Base("base_massa", "Massa del sistema e forza", "Quanta massa si sposta davvero: serve per forza e potenza.",
             "massa m = carico + quota dell'esercizio × massa corporea; forza F = m · (a + 9,81); potenza P = F · v",
             "Aggiornare la massa corporea a ogni sessione: da lei dipendono forza e potenza.");
@@ -107,12 +112,11 @@ public static class CatalogoMetriche
         // Misura di fase, salita e discesa una accanto all'altra. leggereDiscesa: come leggerla in discesa, se diverso.
         void Fase(string id, string nome, string unita, GruppoMetrica g, string spiegazione, string formula, string leggere,
             string formato, bool principaleSalita, bool principaleDiscesa, Func<MisureFase, double> valore,
-            string? leggereDiscesa = null, bool conDiscesa = true)
+            string? leggereDiscesa = null)
         {
-            l.Add(new(id, nome, unita, g, $"Salita (concentrica): {spiegazione}", formula, principaleSalita ? DovePdf : DoveRip,
-                null, leggere, formato, principaleSalita, c => valore(c.Ripetizione.Concentrica)));
-            if (!conDiscesa) return;
-            l.Add(new(id + "_ecc", Discesa(nome), unita, g, $"Discesa (eccentrica): {spiegazione}", formula,
+            l.Add(new(id, ConFase(nome, discesa: false), unita, g, $"Salita (concentrica): {spiegazione}", formula,
+                principaleSalita ? DovePdf : DoveRip, null, leggere, formato, principaleSalita, c => valore(c.Ripetizione.Concentrica)));
+            l.Add(new(id + "_ecc", ConFase(nome, discesa: true), unita, g, $"Discesa (eccentrica): {spiegazione}", formula,
                 principaleDiscesa ? DovePdf : DoveRip, null, leggereDiscesa ?? leggere, formato, principaleDiscesa,
                 c => c.Ripetizione.Eccentrica is { } e ? valore(e) : double.NaN));
         }
@@ -123,10 +127,10 @@ public static class CatalogoMetriche
             string leggere, string formato, bool principaleSalita, Func<MisureDinamiche, double> valore,
             string leggereDiscesa, bool soloDiscesa = false)
         {
-            if (!soloDiscesa) l.Add(new(id, nome, unita, g, $"Salita (concentrica): {spiegazione}", formula, principaleSalita ? DovePdf : DoveRip,
-                Derivata, leggere, formato, principaleSalita,
+            if (!soloDiscesa) l.Add(new(id, ConFase(nome, discesa: false), unita, g, $"Salita (concentrica): {spiegazione}", formula,
+                principaleSalita ? DovePdf : DoveRip, Derivata, leggere, formato, principaleSalita,
                 c => c.Ripetizione.DinamicaConcentrica is { } d ? valore(d) : double.NaN));
-            l.Add(new(id + "_ecc", Discesa(nome), unita, g,
+            l.Add(new(id + "_ecc", ConFase(nome, discesa: true), unita, g,
                 $"Discesa (eccentrica){(soloDiscesa ? "" : ", in frenata")}: {spiegazione}", formula, DoveRip, Derivata,
                 leggereDiscesa, formato, false,
                 c => c.Ripetizione.DinamicaEccentrica is { } d ? valore(d) : double.NaN));
@@ -155,7 +159,7 @@ public static class CatalogoMetriche
         Fase("spazio_picco_v", "Spazio al picco di V", "mm", GruppoMetrica.Velocita,
             "quanta strada si è fatta quando si raggiunge la velocità più alta.",
             "distanza tra la posizione al picco di velocità e quella d'inizio fase",
-            "Confrontato con l'ampiezza dice in che punto del movimento si è più veloci.", "0", true, false,
+            "Confrontato con lo spostamento totale della fase dice in che punto del movimento si è più veloci.", "0", true, false,
             f => f.PosizionePiccoMm);
 
         // Accelerazione (solo discesa, verso il basso)
@@ -233,9 +237,10 @@ public static class CatalogoMetriche
             c => c.Ripetizione.DinamicaEccentrica?.RfdNs ?? double.NaN));
 
         // Ripetizione
-        Fase("ampiezza", "Ampiezza", "mm", GruppoMetrica.Ripetizione, "distanza percorsa dal filo nella fase.",
+        Fase("ampiezza", "Spostamento", "mm", GruppoMetrica.Ripetizione, "distanza percorsa dal filo nella fase.",
             "|posizione a fine fase − posizione a inizio fase|", "Controlla che il movimento sia completo e sempre uguale.",
-            "0", true, false, f => f.AmpiezzaMm, conDiscesa: false); // in discesa = Ecc. V media × Ecc. durata
+            "0", true, true, f => f.AmpiezzaMm,
+            leggereDiscesa: "Di solito è simile a quello concentrico: se è molto diverso, la ripetizione potrebbe essere incompleta.");
         Fase("durata", "Durata", "s", GruppoMetrica.Ripetizione, "quanto dura la fase.", "fine della fase − inizio della fase",
             "Più breve = salita più veloce.", "0.00", true, true, f => f.DurataS,
             leggereDiscesa: "Più lunga = discesa più controllata.");
@@ -262,8 +267,8 @@ public static class CatalogoMetriche
                 $"{base_} della salita divisa per la massa corporea della sessione.", $"{base_} ÷ massa corporea", DoveRip,
                 Derivata, "Permette di confrontare atleti di peso diverso.", "0.0", false,
                 c => c.Ripetizione.DinamicaConcentrica is { } d ? SuMassa(valore(d), c.MassaCorporeaKg) : double.NaN));
-        Relativa("forza_max_kg", "Forza massima relativa", "N/kg", "Forza massima", d => d.ForzaMaxN);
-        Relativa("potenza_max_kg", "Potenza massima relativa", "W/kg", "Potenza massima", d => d.PotenzaMaxW);
+        Relativa("forza_max_kg", "Forza massima concentrica relativa", "N/kg", "Forza massima", d => d.ForzaMaxN);
+        Relativa("potenza_max_kg", "Potenza massima concentrica relativa", "W/kg", "Potenza massima", d => d.PotenzaMaxW);
 
         // Stime
         l.Add(new("percentuale_1rm", "% 1RM stimata", "%", GruppoMetrica.Stime,
@@ -302,7 +307,8 @@ public static class CatalogoMetriche
         return l.Select(m => m with
         {
             Dettagli = TestiGuida.Dettagli(m.Id),
-            DoveCompare = InAllenamento.Contains(m.Id) ? "Allenamento, " + m.DoveCompare : m.DoveCompare,
+            DoveCompare = m.Valore is null ? m.DoveCompare
+                : (PredefiniteAllenamento.Contains(m.Id) ? "Allenamento, " : "Allenamento (a scelta), ") + m.DoveCompare,
         }).ToList();
     }
 }

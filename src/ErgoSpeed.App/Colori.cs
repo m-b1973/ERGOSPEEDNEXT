@@ -13,6 +13,7 @@ public static class Colori
     public static Brush Accento => Risorsa("Accento");
     public static Brush Verde => Risorsa("Verde");
     public static Brush Giallo => Risorsa("Giallo");
+    public static Brush TestoSuColore => Risorsa("TestoSuColore");
     public static Brush Rosso => Risorsa("Rosso");
 
     /// <summary>Colore della perdita di velocità (§10); senza valutazione: verde.</summary>

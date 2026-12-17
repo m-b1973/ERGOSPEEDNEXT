@@ -21,6 +21,12 @@ public sealed record RipetizioneDalVivo(Ripetizione Misure, bool Esclusa, EsitoP
 public sealed record EsitoSerie(StatoSerie Stato, IReadOnlyList<Campione> Campioni,
     IReadOnlyList<RipetizioneDalVivo> Ripetizioni);
 
+/// <summary>Quanto si sta scendendo (o si è scesi l'ultima volta); Mm null finché non c'è stata una discesa valida.</summary>
+public readonly record struct StatoDiscesa(bool InCorso, double? Mm);
+
+/// <summary>Punti da disegnare; Ferma: il tempo non scorre e si vede l'ultima ripetizione.</summary>
+public sealed record TracciaMostrata(IReadOnlyList<PuntoTraccia> Punti, bool Ferma);
+
 /// <summary>
 /// Una serie in corso: raccoglie i campioni del sensore, ricalcola ripetizioni e perdita di velocità quando si chiama
 /// Aggiorna e si chiude con FermaAsync, oppure da sola se il sensore si scollega. RipetizioniAggiornate e
@@ -28,10 +34,15 @@ public sealed record EsitoSerie(StatoSerie Stato, IReadOnlyList<Campione> Campio
 /// </summary>
 public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazioni, Func<double>? orologio = null)
 {
+    /// <summary>Tempo senza movimento dopo il quale la traccia si ferma sull'ultima ripetizione.</summary>
+    public const double PausaS = 2;
+    private const double MargineS = 0.5;
+
     private readonly object _lock = new();
     private readonly List<Campione> _campioni = [];
     private readonly HashSet<int> _escluse = [];
     private readonly Stopwatch _cronometro = new();
+    private readonly InseguitoreMovimento _movimento = new(impostazioni.Parametri);
     private IReadOnlyList<Ripetizione> _misure = [];
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
     private bool _inCorso;
@@ -152,11 +163,38 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
         return VelocitaDalVivo.Calcola(finestra);
     }
 
+    /// <summary>Profondità dal vivo, per il display durante la discesa.</summary>
+    public StatoDiscesa Discesa
+    {
+        get { lock (_lock) return new StatoDiscesa(_movimento.InDiscesa, _movimento.DiscesaMm); }
+    }
+
+    /// <summary>
+    /// Come Traccia, ma in pausa (più di PausaS senza movimento) resta sull'ultima ripetizione; i campioni si continuano
+    /// a raccogliere e al movimento successivo la traccia torna a scorrere.
+    /// </summary>
+    public TracciaMostrata TracciaConPausa(double ultimiSecondi)
+    {
+        List<Campione> finestra;
+        lock (_lock)
+        {
+            if (_campioni.Count == 0 || _misure.Count == 0 || _campioni[^1].TempoS - _movimento.UltimoMovimentoS <= PausaS)
+                return new TracciaMostrata(Traccia(ultimiSecondi), false);
+            var (inizio, fine) = IntervalloRipetizione.Di(_misure[^1]);
+            int prima = _campioni.FindLastIndex(c => c.TempoS < inizio - MargineS) + 1;
+            int dopo = _campioni.FindIndex(prima, c => c.TempoS > fine + MargineS);
+            finestra = _campioni.GetRange(prima, (dopo < 0 ? _campioni.Count : dopo) - prima);
+        }
+        return new TracciaMostrata(VelocitaDalVivo.Calcola(finestra), true);
+    }
+
     private void AlCampioni(object? mittente, IReadOnlyList<Campione> lotto)
     {
         lock (_lock)
         {
-            if (_inCorso) _campioni.AddRange(lotto);
+            if (!_inCorso) return;
+            _campioni.AddRange(lotto);
+            foreach (var c in lotto) _movimento.Aggiungi(c);
         }
     }
 

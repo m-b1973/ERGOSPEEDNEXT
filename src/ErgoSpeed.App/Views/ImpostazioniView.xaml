@@ -67,7 +67,7 @@
                     </StackPanel>
                 </WrapPanel>
                 <TextBlock Style="{StaticResource Etichetta}"
-                           Text="Valori consigliati: 0,15 s, 0,05 m/s, 0,10 s. L'ampiezza minima si imposta per esercizio." />
+                           Text="Valori consigliati: 0,15 s, 0,05 m/s, 0,10 s. Lo spostamento minimo si imposta per esercizio." />
 
                 <Button Content="Salva le impostazioni" HorizontalAlignment="Left" Margin="0,16,0,0" MinWidth="240"
                         Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}"
@@ -101,7 +101,7 @@
                                 <TextBox Width="120" Text="{Binding MvtTesto, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource Campo}">
-                                <TextBlock Style="{StaticResource Etichetta}" Text="Ampiezza minima (mm)" />
+                                <TextBlock Style="{StaticResource Etichetta}" Text="Spostamento minimo per contare la ripetizione (mm)" />
                                 <TextBox Width="120" Text="{Binding AmpiezzaTesto, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource Campo}">

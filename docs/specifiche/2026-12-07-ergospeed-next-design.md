@@ -111,7 +111,7 @@ Se il passo 2 non porta a un risultato, il progetto si ferma e se ne riparla pri
 - **Verso.** Ogni esercizio dice se la fase concentrica corrisponde a un aumento o a una diminuzione della posizione. Il valore predefinito è "aumento".
 - **Inizio di una fase.** Una fase inizia nel primo istante in cui la velocità supera 0,05 m/s nel verso della fase. Le attese e le pause, in cui la velocità è sotto soglia, non entrano nella fase.
 - **Fine di una fase.** Una fase finisce quando la velocità cambia segno oppure resta sotto 0,05 m/s per più di 100 ms. Durante l'acquisizione dal vivo, una fase che termina a meno di 100 ms dall'ultimo dato non è ancora considerata chiusa.
-- **Validità.** Una fase conta solo se l'ampiezza è almeno quella minima (predefinita 100 mm, modificabile per esercizio) e la durata è almeno 0,15 s.
+- **Validità.** Una fase conta solo se lo spostamento è almeno quello minimo (predefinito 100 mm, modificabile per esercizio) e la durata è almeno 0,15 s.
 - **Ripetizione.** Una ripetizione è una fase concentrica valida, abbinata alla fase eccentrica valida vicina: quella che la precede negli esercizi che iniziano scendendo, come lo squat, e quella che la segue negli altri. Il comportamento si sceglie per esercizio: "inizia con eccentrica" o "inizia con concentrica".
 - **Correzione manuale.** L'allenatore può escludere una ripetizione o annullare l'ultima. Le ripetizioni escluse restano salvate ma non entrano nei calcoli.
 
@@ -121,7 +121,7 @@ Per ogni fase, concentrica ed eccentrica:
 
 | Misura | Unità |
 |---|---|
-| Ampiezza (ROM) | mm |
+| Spostamento (nel codice e in archivio: ampiezza) | mm |
 | Durata | s |
 | Velocità media | m/s |
 | Velocità di picco | m/s |
@@ -202,8 +202,9 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
     - durata propulsiva = percentuale propulsiva × durata (al suo posto la percentuale, anche in Allenamento e nel PDF);
     - forza media di spinta = peso del sistema quando la spinta è tutta la salita (resta usata nel profilo forza-velocità);
     - accelerazione massima della salita con il suo tempo e spazio = forza massima ÷ massa − g, stesso istante;
-    - ampiezza della discesa = V media × durata della discesa.
+    - ampiezza della discesa = V media × durata della discesa (rimessa lo stesso giorno, vedi sotto).
     In Allenamento c'è la colonna "Spazio al picco di V". La Guida ha il gruppo "Come si misura" e una spiegazione estesa per ogni voce. In archivio non cambia niente.
+  - Nomi (17 dicembre 2026, su richiesta dell'utente): "Ampiezza" diventa "Spostamento concentrico" e torna la colonna "Spostamento eccentrico" (Storico, PDF, CSV, Excel). Le metriche misurate in entrambe le fasi dicono la fase nel nome ("Durata concentrica", "V media eccentrica"); sparisce il prefisso "Ecc.". Nelle impostazioni: "Spostamento minimo per contare la ripetizione". Id e colonne dell'archivio non cambiano.
 - **Affidabilità.** Accelerazione, forza, potenza ed RFD vengono dalla derivata seconda della posizione filtrata (10 Hz) e sono meno precise delle velocità. La Guida lo scrive accanto a ciascuna.
 - **Archivio e sessioni vecchie.**
   - Le nuove metriche si salvano come colonne della ripetizione (migrazione 5).
@@ -280,6 +281,7 @@ Il database SQLite si trova in `%LOCALAPPDATA%\ErgoSpeedNext\ergospeed.db`. A og
 | `MassaCorporea` | atleta, data, kg |
 | `Esercizio` | nome; verso concentrico; inizia con eccentrica o concentrica; quota di massa corporea; MVT; ampiezza minima; soglia di perdita (facoltativa) |
 | `SogliaAtletaEsercizio` | eventuale soglia di perdita per la coppia atleta-esercizio |
+| `ObiettivoProfondita` | eventuale obiettivo di spostamento eccentrico (mm) per la coppia atleta-esercizio (migrazione 7) |
 | `Sessione` | atleta, data e ora, massa corporea usata, tipo (allenamento o profilo), zona obiettivo, note |
 | `Serie` | sessione, esercizio, carico in kg, ordine, stato (completa o interrotta), riferimento usato (profilo con id, oppure serie), soglia usata |
 | `CampioniSerie` | serie, campioni grezzi compressi (blob), versione del formato |
@@ -302,9 +304,12 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 1. **Atleti.** Elenco con ricerca e filtro per squadra. Cliccando un atleta si apre la sua scheda: dati, massa corporea, ultime sessioni, 1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo.
 2. **Allenamento dal vivo.**
    - In alto: atleta, esercizio, carico, numero di serie e stato del sensore.
-   - A sinistra: il numero grande con la metrica principale dell'ultima ripetizione, colorato secondo il §10, con sotto numero di ripetizione, perdita di velocità e riferimento usato.
-   - A destra: grafico a barre della metrica per ripetizione con la linea della soglia, e traccia dal vivo di posizione e velocità.
-   - Sotto: la tabella delle ripetizioni.
+   - Layout del 17 dicembre 2026, su richiesta dell'utente: quattro righe a tutta larghezza (display, grafico delle ripetizioni, posizione e velocità, tabella). Durante la serie i campi di preparazione sono nascosti; se la finestra è bassa la pagina scorre.
+   - **Due display affiancati.** Velocità: la metrica principale dell'ultima ripetizione, colorata secondo il §10, con numero di ripetizione, perdita e riferimento. Profondità: lo spostamento eccentrico, che si aggiorna durante la discesa e resta sul valore raggiunto.
+   - **Obiettivo di profondità** (facoltativo, in mm, salvato per atleta ed esercizio): il display diventa verde quando è raggiunto, con 2 mm di tolleranza.
+   - **Grafico delle ripetizioni:** velocità principale con la linea della soglia, oppure spostamento o durata delle due fasi. I colori della perdita valgono solo per la velocità.
+   - **Posizione e velocità:** ultimi 6 secondi; dopo 2 s senza movimento resta ferma sull'ultima ripetizione e riparte al movimento successivo. L'acquisizione non si ferma mai.
+   - **Tabella:** 8 metriche fondamentali; con "Colonne…" si aggiungono o tolgono tutte quelle dell'elenco unico. Le scelte vengono ricordate.
    - Pulsanti: Avvia/Ferma serie, Azzera posizione, Annulla ultima ripetizione.
    - Quando la serie finisce viene salvata da sola. Per la serie successiva basta cambiare il carico; esercizio e atleta restano.
 3. **Profili.** Si scelgono atleta ed esercizio. Mostra il grafico carico-velocità (retta, punti, MVT, 1RM, R², tabella delle zone) e quello forza-velocità (retta, F0, V0, Pmax, R²). Permette il confronto tra esercizi e nel tempo, e di creare un profilo da una sessione esistente.

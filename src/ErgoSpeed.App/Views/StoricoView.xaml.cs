@@ -26,6 +26,7 @@ public partial class StoricoView : UserControl
             var colonna = new DataGridTextColumn
             {
                 Header = m.Intestazione,
+                HeaderTemplate = (DataTemplate)FindResource("IntestazioneACapo"),
                 Binding = new System.Windows.Data.Binding($"Testi[{m.Id}]"),
                 Visibility = Visibility.Collapsed,
             };

@@ -37,7 +37,9 @@ internal static class StilePdf
         {
             t.ColumnsDefinition(d =>
             {
-                foreach (var _ in intestazioni) d.RelativeColumn();
+                // con l'intestazione rimpicciolita la larghezza segue la parola più lunga, altrimenti colonne uguali
+                foreach (var testo in intestazioni)
+                    d.RelativeColumn(dimensioneIntestazione is null ? 1 : Math.Max(10, testo.Split(' ').Max(p => p.Length)));
             });
             t.Header(h =>
             {

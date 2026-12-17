@@ -38,7 +38,7 @@ public sealed class EsportazioneCsvTest : IDisposable
         Assert.StartsWith("Data;Atleta;Massa corporea (kg);Esercizio;Serie;Carico (kg);Rip.;Esclusa;", righe[0]);
         var intestazioni = righe[0].Split(';').ToList();
         int Col(string nome) => intestazioni.IndexOf(nome) is var i and >= 0 ? i : throw new KeyNotFoundException(nome);
-        string[] eccentriche = ["Ecc. durata (s)", "Ecc. V media (m/s)", "Ecc. V picco (m/s)", "Ecc./Conc."];
+        string[] eccentriche = ["Durata eccentrica (s)", "V media eccentrica (m/s)", "V picco eccentrica (m/s)", "Ecc./Conc."];
         var prima = righe[1].Split(';');
         Assert.Equal(new[] { "01/12/2026 18:00", "Mario Rossi", "80", "Squat", "1", "62,5", "1", "no" }, prima[..8]);
         Assert.Equal("0,95", prima[Col("MPV (m/s)")]);

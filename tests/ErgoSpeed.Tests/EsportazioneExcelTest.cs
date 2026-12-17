@@ -50,7 +50,7 @@ public sealed class EsportazioneExcelTest : IDisposable
         Assert.Equal(XLDataType.DateTime, foglio.Cell(2, 1).DataType);
         Assert.Equal(new DateTime(2026, 12, 1, 18, 0, 0), foglio.Cell(2, 1).GetDateTime());
         Assert.Equal(1.6, foglio.Cell(2, Indice(colonne, "Ecc./Conc.")).GetDouble(), 9);
-        Assert.True(foglio.Cell(3, Indice(colonne, "Ecc. durata (s)")).IsEmpty());
+        Assert.True(foglio.Cell(3, Indice(colonne, "Durata eccentrica (s)")).IsEmpty());
         Assert.Equal(15, foglio.Cell(3, Indice(colonne, "Perdita (%)")).GetDouble(), 9);
         Assert.True(foglio.Cell(4, 1).IsEmpty());
     }

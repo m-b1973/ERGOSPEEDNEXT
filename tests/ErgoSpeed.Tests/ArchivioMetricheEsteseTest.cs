@@ -50,7 +50,7 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
         long id = SalvaSquat();
         var originale = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
         // come una serie salvata con la 1.0.4: RFD di frenata mai calcolata, metriche già segnate come fatte
-        Esegui("UPDATE Ripetizione SET EccRfdNs = NULL; PRAGMA user_version = 5");
+        Esegui("UPDATE Ripetizione SET EccRfdNs = NULL; DROP TABLE ObiettivoProfondita; PRAGMA user_version = 5");
 
         _db.Archivio.Inizializza();
 

@@ -54,11 +54,25 @@ public sealed class CatalogoMetricheTest
     public void Principali_ColonneDelPdf()
     {
         Assert.Equal(
-            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "durata",
+            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "ampiezza_ecc", "durata",
                     "percentuale_propulsiva", "potenza_media_spinta", "rfd", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc", "rfd_ecc",
                     "rapporto_ecc_conc" }.Order(),
             CatalogoMetriche.Principali.Select(m => m.Id).Order());
         Assert.Equal("Potenza media di spinta (W)", CatalogoMetriche.Tutte.Single(m => m.Id == "potenza_media_spinta").Intestazione);
+    }
+
+    [Fact]
+    public void Nomi_DiconoLaFase()
+    {
+        string Nome(string id) => CatalogoMetriche.Tutte.Single(m => m.Id == id).Intestazione;
+
+        Assert.Equal("Spostamento concentrico (mm)", Nome("ampiezza"));
+        Assert.Equal("Spostamento eccentrico (mm)", Nome("ampiezza_ecc"));
+        Assert.Equal("Durata concentrica (s)", Nome("durata"));
+        Assert.Equal("V media eccentrica (m/s)", Nome("v_media_ecc"));
+        Assert.Equal("Tempo al picco di V in concentrica (s)", Nome("tempo_picco_v"));
+        Assert.All(CatalogoMetriche.Tutte, m => Assert.DoesNotContain("mpiezza",
+            m.Nome + m.Spiegazione + m.Dettagli + m.Formula + m.ComeLeggere));
     }
 
     [Fact]
@@ -83,9 +97,8 @@ public sealed class CatalogoMetricheTest
         var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
 
         Assert.All(tolte, t => { Assert.DoesNotContain(t, id); Assert.DoesNotContain(t + "_ecc", id); });
-        // in salita accelerazione e forza massima sono lo stesso istante (F = m · (a + g)); ampiezza della discesa =
-        // Ecc. V media × Ecc. durata
-        Assert.All(new[] { "acc_max", "tempo_acc_max", "spazio_acc_max", "ampiezza_ecc" }, t => Assert.DoesNotContain(t, id));
+        // in salita accelerazione e forza massima sono lo stesso istante (F = m · (a + g))
+        Assert.All(new[] { "acc_max", "tempo_acc_max", "spazio_acc_max" }, t => Assert.DoesNotContain(t, id));
     }
 
     [Fact]

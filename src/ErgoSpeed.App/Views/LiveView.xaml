@@ -27,21 +27,30 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" MinHeight="280" />
-            <RowDefinition Height="*" MinHeight="150" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <!-- se la finestra è bassa la pagina scorre invece di schiacciare i grafici (altezza calcolata nel codice) -->
+    <ScrollViewer x:Name="Pagina" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid x:Name="Contenuto" VerticalAlignment="Top" Margin="0,0,14,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="1.2*" MinHeight="140" />
+                <RowDefinition Height="1.3*" MinHeight="160" />
+                <RowDefinition Height="1.3*" MinHeight="160" />
+                <RowDefinition Height="0.9*" MinHeight="120" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <!-- configurazione della serie -->
-        <DockPanel Grid.Row="0">
-            <Button DockPanel.Dock="Right" Content="{Binding TestoAvviaFerma}" Command="{Binding AvviaFermaCommand}"
-                    MinHeight="72" MinWidth="240" FontSize="24" FontWeight="Bold" VerticalAlignment="Top"
-                    Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
-            <WrapPanel IsEnabled="{Binding ConfigurazioneModificabile}">
+            <DockPanel Grid.Row="0">
+                <Button x:Name="PulsanteAvvia" DockPanel.Dock="Right" Content="{Binding TestoAvviaFerma}" Command="{Binding AvviaFermaCommand}"
+                        MinHeight="60" MinWidth="240" FontSize="24" FontWeight="Bold"
+                        Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
+                <TextBlock Text="{Binding Intestazione}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Intestazione}" />
+            </DockPanel>
+
+            <!-- preparazione della serie: nascosta durante la serie per lasciare spazio ai display e ai grafici -->
+            <WrapPanel x:Name="Configurazione" Grid.Row="1" Margin="0,8,0,0"
+                       Visibility="{Binding ConfigurazioneModificabile, Converter={StaticResource Visibile}}">
                 <StackPanel Style="{StaticResource Campo}">
                     <TextBlock Style="{StaticResource Etichetta}" Text="Atleta" />
                     <ComboBox Width="260" ItemsSource="{Binding Atleti}" SelectedItem="{Binding AtletaSelezionato}"
@@ -76,55 +85,59 @@
                         <TextBox Width="70" Text="{Binding ZonaMaxTesto, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                 </StackPanel>
+                <StackPanel Style="{StaticResource Campo}">
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Obiettivo di profondità (mm, facoltativo)" />
+                    <TextBox Width="140" HorizontalAlignment="Left" Text="{Binding ObiettivoTesto, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Spostamento eccentrico da raggiungere. Si salva per questo atleta e questo esercizio; vuoto = nessun obiettivo." />
+                </StackPanel>
                 <CheckBox Content="Sessione di profilo (carichi crescenti)" IsChecked="{Binding SessioneProfilo}"
                           FontSize="16" VerticalAlignment="Bottom" Margin="0,0,18,18" />
             </WrapPanel>
-        </DockPanel>
 
-        <TextBlock Grid.Row="1" Text="{Binding Intestazione}" FontSize="22" FontWeight="SemiBold" Margin="0,10,0,12"
-                   TextTrimming="CharacterEllipsis" />
-
-        <!-- numero grande e grafici -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="440" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,16,0" Padding="12,8">
-                <!-- il contenuto si rimpicciolisce (mai ingrandisce) per stare sempre tutto dentro il riquadro -->
-                <Viewbox StretchDirection="DownOnly" Stretch="Uniform">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ValoreGrande}" FontSize="160" FontWeight="Bold" HorizontalAlignment="Center"
-                               Foreground="{StaticResource TestoSuColore}" />
-                    <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="20" HorizontalAlignment="Center"
-                               Foreground="{StaticResource TestoSuColore}" />
-                    <TextBlock Text="{Binding DiscesaTesto}" FontSize="20" HorizontalAlignment="Center"
-                               Foreground="{StaticResource TestoSuColore}" />
-                    <TextBlock Text="{Binding PerditaTesto}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center"
-                               Margin="0,10,0,0" Foreground="{StaticResource TestoSuColore}" />
-                    <TextBlock Text="{Binding RiferimentoTesto}" FontSize="16" HorizontalAlignment="Center"
-                               Foreground="{StaticResource TestoSuColore}" />
-                </StackPanel>
-                </Viewbox>
-            </Border>
-            <Grid Grid.Column="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <sp:WpfPlot x:Name="GraficoBarre" Grid.Row="0" Margin="0,0,0,8" />
-                <sp:WpfPlot x:Name="GraficoTraccia" Grid.Row="1" />
+            <!-- display per chi si allena: velocità e profondità, leggibili da lontano -->
+            <Grid Grid.Row="2" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+                <Border CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,8,0" Padding="16,6">
+                    <Viewbox Stretch="Uniform">
+                        <StackPanel TextElement.Foreground="{StaticResource TestoSuColore}">
+                            <TextBlock Text="{Binding TitoloGrande}" FontSize="18" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding ValoreGrande}" FontSize="120" FontWeight="Bold" HorizontalAlignment="Center"
+                                       LineHeight="112" LineStackingStrategy="BlockLineHeight" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" MinHeight="30">
+                                <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="22" FontWeight="Bold" />
+                                <TextBlock Text="{Binding PerditaTesto}" FontSize="22" Margin="18,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Viewbox>
+                </Border>
+                <Border Grid.Column="1" CornerRadius="14" Background="{Binding SfondoProfondita}" Margin="8,0,0,0" Padding="16,6"
+                        BorderBrush="{StaticResource Arancione}" BorderThickness="2">
+                    <Viewbox Stretch="Uniform">
+                        <StackPanel TextElement.Foreground="{Binding ColoreProfondita}">
+                            <TextBlock Text="Spostamento eccentrico (mm)" FontSize="18" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding ProfonditaTesto}" FontSize="120" FontWeight="Bold" HorizontalAlignment="Center"
+                                       LineHeight="112" LineStackingStrategy="BlockLineHeight" />
+                            <TextBlock Text="{Binding ProfonditaDettaglio}" FontSize="22" HorizontalAlignment="Center" MinHeight="30" />
+                        </StackPanel>
+                    </Viewbox>
+                </Border>
             </Grid>
-        </Grid>
 
-        <!-- tabella delle ripetizioni -->
-        <DockPanel Grid.Row="3" Margin="0,16,0,0">
-            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0">
-                <Button Content="Annulla ultima (Ctrl+Z)" Command="{Binding AnnullaUltimaCommand}" Margin="0,0,0,8" />
-                <Button Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" />
-            </StackPanel>
-            <DataGrid ItemsSource="{Binding Righe}" SelectedItem="{Binding RipetizioneSelezionata}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
-                      HeadersVisibility="Column" CanUserSortColumns="False" SelectionMode="Single">
+            <Grid Grid.Row="3" Margin="0,8,0,0">
+                <sp:WpfPlot x:Name="GraficoBarre" />
+                <ComboBox x:Name="SceltaBarre" HorizontalAlignment="Right" VerticalAlignment="Top" Width="290" MinHeight="34" FontSize="14"
+                          Margin="0,4,8,0" ItemsSource="{Binding MisureBarre}" SelectedItem="{Binding MisuraScelta}"
+                          DisplayMemberPath="Nome" ToolTip="Misura mostrata nel grafico delle ripetizioni" />
+            </Grid>
+            <sp:WpfPlot x:Name="GraficoTraccia" Grid.Row="4" Margin="0,8,0,0" />
+
+            <DataGrid x:Name="TabellaRipetizioni" Grid.Row="5" Margin="0,8,0,0" ItemsSource="{Binding Righe}"
+                      SelectedItem="{Binding RipetizioneSelezionata}" IsReadOnly="True" AutoGenerateColumns="False" FontSize="16"
+                      HeadersVisibility="Column" CanUserSortColumns="False" SelectionMode="Single" FrozenColumnCount="1"
+                      HorizontalScrollBarVisibility="Auto">
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                         <Setter Property="Foreground" Value="{Binding Colore}" />
@@ -133,26 +146,43 @@
                     </Style>
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
-                    <!-- una sola velocità della salita: quella della metrica principale della serie (la sceglie il codice) -->
-                    <DataGridTextColumn x:Name="ColonnaMpv" Header="MPV (m/s)" Binding="{Binding Mpv}" />
-                    <DataGridTextColumn x:Name="ColonnaVMedia" Header="V media (m/s)" Binding="{Binding VelocitaMedia}" Visibility="Collapsed" />
-                    <DataGridTextColumn Header="V picco (m/s)" Binding="{Binding VelocitaPicco}" />
-                    <DataGridTextColumn Header="Spazio al picco di V (mm)" Binding="{Binding SpazioPicco}" />
-                    <DataGridTextColumn Header="Ampiezza (mm)" Binding="{Binding Ampiezza}" />
-                    <DataGridTextColumn Header="Durata (s)" Binding="{Binding Durata}" />
-                    <DataGridTextColumn Header="Percentuale propulsiva (%)" Binding="{Binding PercentualePropulsiva}" />
-                    <DataGridTextColumn Header="Potenza media di spinta (W)" Binding="{Binding Potenza}" />
-                    <DataGridTextColumn Header="Ecc. durata (s)" Binding="{Binding EccDurata}" />
-                    <DataGridTextColumn Header="Ecc. V media (m/s)" Binding="{Binding EccVelocitaMedia}" />
-                    <DataGridTextColumn Header="Ecc. V picco (m/s)" Binding="{Binding EccVelocitaPicco}" />
-                    <DataGridTextColumn Header="Ecc./Conc." Binding="{Binding RapportoTempi}" />
-                    <DataGridTextColumn Header="Perdita (%)" Binding="{Binding Perdita}" />
+                    <DataGridTextColumn Header="N°" Binding="{Binding Numero}" MinWidth="50" />
+                    <!-- le colonne delle metriche si aggiungono dal codice, dall'elenco unico (§8) -->
                 </DataGrid.Columns>
             </DataGrid>
-        </DockPanel>
 
-        <TextBlock Grid.Row="4" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16"
-                   TextWrapping="Wrap" Margin="0,10,0,0" />
-    </Grid>
+            <DockPanel Grid.Row="6" Margin="0,8,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                    <Button x:Name="PulsanteColonne" Content="Colonne…" Click="MostraColonne" Margin="0,0,8,0"
+                            ToolTip="Scegli quali metriche mostrare nella tabella" />
+                    <Button Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" Margin="0,0,8,0" />
+                    <Button Content="Annulla ultima (Ctrl+Z)" Command="{Binding AnnullaUltimaCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16" VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+            </DockPanel>
+
+            <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Top"
+                   StaysOpen="False" AllowsTransparency="True" Closed="RiportaFuoco">
+                <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
+                        CornerRadius="6" Padding="14,10">
+                    <StackPanel>
+                        <TextBlock Text="Colonne della tabella: le prime sono quelle fondamentali" Foreground="{StaticResource TestoSecondario}"
+                                   Margin="0,0,0,6" />
+                        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Colonne}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Margin="0,2,18,2"
+                                                  Foreground="{StaticResource Testo}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <Button Content="Torna alle fondamentali" Command="{Binding RipristinaColonneCommand}" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
+    </ScrollViewer>
 </UserControl>

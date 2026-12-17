@@ -163,7 +163,7 @@ public sealed partial class Archivio
         if (!(e.QuotaMassaCorporea >= 0 && e.QuotaMassaCorporea <= 1))
             throw new ArgumentException("Quota di massa corporea non valida: inserire un valore tra 0% e 100%.");
         if (!(e.AmpiezzaMinimaMm >= 10 && e.AmpiezzaMinimaMm <= 2000))
-            throw new ArgumentException("Ampiezza minima non valida: inserire un valore tra 10 e 2000 mm.");
+            throw new ArgumentException("Spostamento minimo non valido: inserire un valore tra 10 e 2000 mm.");
         if (e.SogliaPerdita is { } s) ValidaSoglia(s);
     }
 
@@ -223,6 +223,33 @@ public sealed partial class Archivio
             "SELECT Soglia FROM SogliaAtletaEsercizio WHERE AtletaId = $a AND EsercizioId = $e",
             ("$a", atletaId), ("$e", esercizioId));
         return cmd.ExecuteScalar() is double s ? s : null;
+    }
+
+    // ---- obiettivo di profondità (§13)
+
+    /// <summary>Spostamento eccentrico da raggiungere, in mm; null se non impostato.</summary>
+    public double? ObiettivoProfondita(long atletaId, long esercizioId)
+    {
+        using var c = Apri();
+        using var cmd = Comando(c, null,
+            "SELECT Mm FROM ObiettivoProfondita WHERE AtletaId = $a AND EsercizioId = $e", ("$a", atletaId), ("$e", esercizioId));
+        return cmd.ExecuteScalar() is double mm ? mm : null;
+    }
+
+    /// <summary>Salva l'obiettivo per la coppia atleta-esercizio; null lo toglie.</summary>
+    public void ImpostaObiettivoProfondita(long atletaId, long esercizioId, double? obiettivoMm)
+    {
+        if (obiettivoMm is { } v && !(v >= 10 && v <= 2000))
+            throw new ArgumentException("Obiettivo di profondità non valido: inserire un valore tra 10 e 2000 mm, o lasciarlo vuoto.");
+        using var c = Apri();
+        using var cmd = obiettivoMm is { } mm
+            ? Comando(c, null,
+                "INSERT INTO ObiettivoProfondita (AtletaId, EsercizioId, Mm) VALUES ($a, $e, $mm) " +
+                "ON CONFLICT (AtletaId, EsercizioId) DO UPDATE SET Mm = excluded.Mm",
+                ("$a", atletaId), ("$e", esercizioId), ("$mm", mm))
+            : Comando(c, null, "DELETE FROM ObiettivoProfondita WHERE AtletaId = $a AND EsercizioId = $e",
+                ("$a", atletaId), ("$e", esercizioId));
+        cmd.ExecuteNonQuery();
     }
 
     // ---- soglie di rilevamento (§7)

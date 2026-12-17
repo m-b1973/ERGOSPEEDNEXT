@@ -94,7 +94,7 @@ public sealed class PdfSessioneTest : IDisposable
 
         Assert.Equal(["N°", .. salita.Select(m => m.Intestazione), .. discesa.Select(m => m.Intestazione)],
             PdfSessione.Colonne(MetricaPrincipale.Mpv));
-        Assert.Contains("V media (m/s)", PdfSessione.Colonne(MetricaPrincipale.VelocitaMedia));
+        Assert.Contains("V media concentrica (m/s)", PdfSessione.Colonne(MetricaPrincipale.VelocitaMedia));
         Assert.DoesNotContain("MPV (m/s)", PdfSessione.Colonne(MetricaPrincipale.VelocitaMedia));
     }
 }

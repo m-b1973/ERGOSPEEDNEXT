@@ -36,18 +36,18 @@ internal static class TestiGuida
         ["v_media"] =
             "Comprende tutta la salita, anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi più bassa dell'MPV. " +
             "Quando la percentuale propulsiva è 100 le due velocità sono lo stesso numero: per questo il programma ne mostra " +
-            "una sola, quella scelta come metrica principale nelle Impostazioni. V media compare nelle serie registrate con " +
-            "«Velocità media» e in quelle importate dal vecchio programma. Si ritrova anche come ampiezza ÷ durata.",
+            "una sola, quella scelta come metrica principale nelle Impostazioni. V media concentrica compare nelle serie registrate con " +
+            "«Velocità media» e in quelle importate dal vecchio programma. Si ritrova anche come spostamento concentrico ÷ durata concentrica.",
         ["v_media_ecc"] =
             "Descrive il ritmo con cui si scende. La velocità è scritta come numero positivo, anche se il movimento va verso il " +
-            "basso. Moltiplicata per la durata della discesa dà lo spazio percorso scendendo, che perciò non ha una colonna sua.",
+            "basso. Moltiplicata per la durata della discesa dà lo spostamento eccentrico.",
         ["v_picco"] =
             "È un solo istante della salita, il momento in cui il carico smette di accelerare e comincia a rallentare. Ha senso " +
             "soprattutto nei gesti esplosivi (salti, squat veloci), dove la media nasconde il momento migliore. " +
             "Dipende da un istante solo, quindi cambia da una ripetizione all'altra più della media.",
         ["v_picco_ecc"] =
             "È l'istante in cui la discesa è più veloce: prima il carico prende velocità, dopo lo si frena. Va letta insieme a " +
-            "Ecc. V media: se le due sono vicine la discesa è stata a ritmo costante.",
+            "V media eccentrica: se le due sono vicine la discesa è stata a ritmo costante.",
         ["tempo_picco_v"] =
             "Dice quanto dura la parte di salita che porta alla velocità massima, quella in cui la forza supera il peso. " +
             "Confrontata con la durata dice quanta parte della salita serve a prendere velocità. Da non confondere con la fase " +
@@ -56,8 +56,8 @@ internal static class TestiGuida
             "Divide la discesa in due: fino a questo istante il carico prende velocità, da qui in poi l'atleta lo frena. " +
             "Durata della discesa meno questo tempo = durata della frenata.",
         ["spazio_picco_v"] =
-            "È lo spostamento dall'inizio della salita fino al punto in cui la velocità è massima; l'ampiezza è invece lo " +
-            "spostamento totale della salita. Esempio: 420 mm con ampiezza 700 mm vuol dire picco al 60% del movimento. Se, a " +
+            "È la strada fatta dall'inizio della salita fino al punto in cui la velocità è massima; lo spostamento concentrico è " +
+            "invece quella di tutta la salita. Esempio: 420 mm con spostamento 700 mm vuol dire picco al 60% del movimento. Se, a " +
             "parità di carico, si sposta molto tra una ripetizione e l'altra, è cambiato il modo di spingere.",
         ["spazio_picco_v_ecc"] =
             "È la strada fatta scendendo prima di cominciare a frenare. Più il valore è vicino allo spazio totale della discesa, " +
@@ -92,7 +92,7 @@ internal static class TestiGuida
             "tutto in fondo; se arriva prima, la frenata è distribuita.",
         ["spazio_forza_max"] =
             "Indica il punto del movimento in cui si produce più forza: 0 mm vuol dire subito, all'uscita dal fondo. " +
-            "Rapportato all'ampiezza permette di confrontare atleti con altezze diverse.",
+            "Rapportato allo spostamento concentrico permette di confrontare atleti con altezze diverse.",
         ["spazio_forza_max_ecc"] =
             "Indica a che profondità la frenata è più forte. Vicino allo spazio totale della discesa vuol dire che si " +
             "frena sul fondo.",
@@ -140,12 +140,16 @@ internal static class TestiGuida
 
         // Ripetizione
         ["ampiezza"] =
-            "È lo spostamento totale della salita, dall'inizio alla fine. Dipende dalla statura e dalla profondità. Se cala durante " +
-            "la serie, le ultime ripetizioni sono più corte e la loro velocità non è confrontabile con le prime. Lo spostamento " +
-            "fino al momento più veloce è invece lo Spazio al picco di V.",
+            "È la strada fatta dal filo in tutta la salita, dall'inizio alla fine. Dipende dalla statura e dalla profondità. Se cala durante " +
+            "la serie, le ultime ripetizioni sono più corte e la loro velocità non è confrontabile con le prime. La strada " +
+            "fatta fino al momento più veloce è invece lo Spazio al picco di V.",
+        ["ampiezza_ecc"] =
+            "È la strada fatta dal filo in tutta la discesa, dall'inizio alla fine: dice quanto si è scesi. Se cala durante la " +
+            "serie, l'atleta sta riducendo la profondità. Corrisponde a V media eccentrica × durata eccentrica. Manca nelle " +
+            "ripetizioni senza discesa.",
         ["durata"] =
             "Comprende tutta la salita: accelerazione, rallentamento ed eventuale frenata finale. Dipende sia dalla velocità sia " +
-            "dall'ampiezza: a parità di velocità, un atleta più alto ci mette di più.",
+            "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più.",
         ["durata_ecc"] =
             "È il tempo impiegato a scendere, dall'alto fino al fondo, pausa esclusa. È il valore da controllare " +
             "quando si prescrive un ritmo, per esempio 3 secondi di discesa.",
@@ -190,7 +194,7 @@ internal static class TestiGuida
             "programma sono 0,30 m/s per lo squat e 0,17 per la panca. Una MVT troppo bassa fa stimare un 1RM troppo alto.",
         ["r2"] =
             "1 vuol dire punti perfettamente allineati. Valori bassi indicano ripetizioni non fatte alla massima velocità, " +
-            "ampiezze diverse o fatica tra un carico e l'altro. Non garantisce che il valore stimato sia giusto: dice solo che i " +
+            "spostamenti diversi o fatica tra un carico e l'altro. Non garantisce che il valore stimato sia giusto: dice solo che i " +
             "punti sono coerenti tra loro.",
         ["f0"] =
             "Per ogni carico si prende la ripetizione con l'MPV più alta e si segna la sua forza media di spinta (media di F sulla " +
