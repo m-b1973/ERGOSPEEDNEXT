@@ -45,23 +45,24 @@ public class SerieDalVivoTest
     }
 
     [Fact]
-    public async Task TracciaConPausa_FermaSullUltimaRipetizione_ERiparteColMovimento()
+    public async Task TracciaConPausa_MostraTuttaLaSerie_ERiparteColMovimento()
     {
         var serie = Crea();
         var campioni = new Traiettoria(700).Fermo(0.5).VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6)
-            .Fermo(20).VaiA(400, 0.6).Campioni();
+            .Fermo(0.5).VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6).Fermo(18).VaiA(400, 0.6).Campioni();
         await serie.AvviaAsync();
 
-        _adesso = _sensore.EmettiFinoA(campioni, 3);
+        _adesso = _sensore.EmettiFinoA(campioni, 5);
         serie.Aggiorna();
         Assert.False(serie.TracciaConPausa(6).Ferma);
 
-        _adesso = _sensore.EmettiFinoA(campioni, 20, daS: 3);
+        _adesso = _sensore.EmettiFinoA(campioni, 20, daS: 5);
         serie.Aggiorna();
+        Assert.Equal(2, serie.Ripetizioni.Count);
         var pausa = serie.TracciaConPausa(6);
         Assert.True(pausa.Ferma);
         Assert.InRange(pausa.Punti[0].TempoS, 0, 0.6);
-        Assert.InRange(pausa.Punti[^1].TempoS, 2.1, 2.8);
+        Assert.InRange(pausa.Punti[^1].TempoS, 4.3, 5.2);
         Assert.True(pausa.Punti.Max(p => p.PosizioneMm) - pausa.Punti.Min(p => p.PosizioneMm) > 595);
 
         _adesso = _sensore.EmettiFinoA(campioni, 23, daS: 20);
@@ -69,7 +70,51 @@ public class SerieDalVivoTest
         var ripresa = serie.TracciaConPausa(6);
         Assert.False(ripresa.Ferma);
         Assert.True(ripresa.Punti[^1].TempoS > 22);
-        Assert.True(serie.Discesa.InCorso);
+        Assert.InRange(serie.Posizione.Mm!.Value, -301, -299);
+        serie.AzzeraPosizione();
+        Assert.Equal(new StatoPosizione(0, null), serie.Posizione);
+    }
+
+    [Fact]
+    public async Task TracciaIntera_SenzaLeAttese_AncheSeAllaFineSiToccaIlFilo()
+    {
+        var serie = Crea();
+        var campioni = new Traiettoria(700).Fermo(60).VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6).Fermo(500).VaiA(650, 0.2)
+            .Fermo(1).Campioni();
+        await serie.AvviaAsync();
+        _adesso = _sensore.EmettiFinoA(campioni, 570);
+        serie.Aggiorna();
+        await serie.FermaAsync();
+
+        var traccia = serie.TracciaIntera();
+
+        Assert.InRange(traccia[0].TempoS, 59.3, 60.2);
+        Assert.InRange(traccia[^1].TempoS, 62, 65.5);
+    }
+
+    [Fact]
+    public async Task Trazioni_LaSalitaAllaSbarra_LasciaIlPostoAllaPrimaTrazione()
+    {
+        var serie = new SerieDalVivo(_sensore, Impostazioni with { Parametri = new ParametriRilevamento { IniziaConEccentrica = false } }, () => _adesso);
+        var campioni = new Traiettoria(0).Fermo(1).VaiA(600, 0.6).Fermo(3).VaiA(1100, 0.9).Fermo(0.3).VaiA(600, 1).Fermo(1).Campioni();
+        var nuove = new List<double>();
+        serie.NuovaRipetizione += (_, r) => nuove.Add(r.Misure.Concentrica.AmpiezzaMm);
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(campioni, 3);
+        serie.Aggiorna();
+        Assert.Single(serie.Ripetizioni);
+        serie.AnnullaUltima(); // l'allenatore la esclude a mano
+
+        _adesso = _sensore.EmettiFinoA(campioni, 7, daS: 3);
+        serie.Aggiorna();
+
+        var trazione = Assert.Single(serie.Ripetizioni);
+        Assert.False(trazione.Esclusa);
+        Assert.InRange(trazione.Misure.Concentrica.AmpiezzaMm, 490, 502);
+        Assert.Equal(2, nuove.Count);
+        Assert.InRange(serie.Posizione.Mm!.Value, -5, 5);
+        Assert.InRange(serie.Posizione.EstremoMm!.Value, 490, 502);
     }
 
     [Fact]

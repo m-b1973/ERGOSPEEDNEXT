@@ -23,6 +23,8 @@ public static class AnalisiSerie
     /// chiuse. Il sensore invia un campione per millimetro, o uno ogni 0,224 s da fermo, consegnandoli a gruppi
     /// di 8: se da più di AttesaCampioneFermoS non arrivano campioni, il filo è fermo e si aggiunge un campione
     /// all'ultima posizione fino a tempoCorrenteS, così l'ultima fase si chiude senza aspettare il gruppo successivo.
+    /// Negli esercizi che iniziano in discesa le salite prima della prima discesa non contano: è l'atleta che si alza o
+    /// stacca il bilanciere. Negli altri non conta la salita per mettersi in posizione, come quella fino alla sbarra.
     /// </summary>
     public static IReadOnlyList<Ripetizione> Analizza(IReadOnlyList<Campione> campioni, ParametriRilevamento p,
         double massaSistemaKg, double? tempoCorrenteS = null)
@@ -36,9 +38,15 @@ public static class AnalisiSerie
         var fasi = RilevatoreFasi.Trova(segnale, p, soloChiuse: dalVivo);
 
         var ripetizioni = new List<Ripetizione>();
-        for (int k = 0; k < fasi.Count; k++)
+        bool discesaVista = false;
+        for (int k = p.IniziaConEccentrica ? 0 : PrimaFaseUtile(segnale, fasi); k < fasi.Count; k++)
         {
-            if (fasi[k].Verso != VersoFase.Concentrica) continue;
+            if (fasi[k].Verso != VersoFase.Concentrica)
+            {
+                discesaVista = true;
+                continue;
+            }
+            if (p.IniziaConEccentrica && !discesaVista) continue;
             int vicina = p.IniziaConEccentrica ? k - 1 : k + 1;
             Fase? eccentrica = vicina >= 0 && vicina < fasi.Count && fasi[vicina].Verso == VersoFase.Eccentrica
                 ? fasi[vicina]
@@ -55,5 +63,27 @@ public static class AnalisiSerie
             });
         }
         return ripetizioni;
+    }
+
+    /// <summary>Sosta minima tra la salita per mettersi in posizione e la prima ripetizione.</summary>
+    private const double SostaInPosizioneS = 1;
+
+    /// <summary>
+    /// Esercizi che iniziano in salita: la prima salita è una ripetizione solo se poi si torna giù. Se la salita successiva
+    /// comincia, dopo una sosta, ancora oltre metà strada, era quella per raggiungere la posizione di partenza (nelle
+    /// trazioni, da terra alla sbarra).
+    /// </summary>
+    private static int PrimaFaseUtile(SegnaleFiltrato s, IReadOnlyList<Fase> fasi)
+    {
+        var salite = Enumerable.Range(0, fasi.Count).Where(i => fasi[i].Verso == VersoFase.Concentrica).ToList();
+        int prima = 0;
+        for (; prima + 1 < salite.Count; prima++)
+        {
+            Fase questa = fasi[salite[prima]], prossima = fasi[salite[prima + 1]];
+            double salita = s.PosizioneM[questa.Fine] - s.PosizioneM[questa.Inizio];
+            double rimasta = s.PosizioneM[prossima.Inizio] - s.PosizioneM[questa.Inizio];
+            if (rimasta / salita < 0.5 || (prossima.Inizio - questa.Fine) / s.Fs < SostaInPosizioneS) break;
+        }
+        return salite.Count == 0 ? 0 : salite[prima];
     }
 }

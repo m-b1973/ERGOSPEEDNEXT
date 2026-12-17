@@ -33,20 +33,29 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="1.2*" MinHeight="140" />
-                <RowDefinition Height="1.3*" MinHeight="160" />
-                <RowDefinition Height="1.3*" MinHeight="160" />
-                <RowDefinition Height="0.9*" MinHeight="120" />
+                <RowDefinition Height="1.2*" MinHeight="125" />
+                <RowDefinition Height="1.3*" MinHeight="140" />
+                <RowDefinition Height="1.3*" MinHeight="140" />
+                <RowDefinition Height="0.9*" MinHeight="110" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0">
-                <Button x:Name="PulsanteAvvia" DockPanel.Dock="Right" Content="{Binding TestoAvviaFerma}" Command="{Binding AvviaFermaCommand}"
+            <!-- due colonne uguali ai lati: Avvia/Ferma resta al centro -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="PulsanteAvvia" Grid.Column="1" Content="{Binding TestoAvviaFerma}" Command="{Binding AvviaFermaCommand}"
                         MinHeight="60" MinWidth="240" FontSize="24" FontWeight="Bold"
                         Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
                 <TextBlock Text="{Binding Intestazione}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Intestazione}" />
-            </DockPanel>
+                           MaxHeight="60" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Intestazione}" />
+                <Button Grid.Column="2" Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" HorizontalAlignment="Right"
+                        VerticalAlignment="Center" Margin="16,0,0,0"
+                        ToolTip="Durante la serie il punto attuale diventa 0 mm nel display e nel grafico. Se non lo premi, lo zero è dove comincia la prima ripetizione. Le misure salvate non cambiano." />
+            </Grid>
 
             <!-- preparazione della serie: nascosta durante la serie per lasciare spazio ai display e ai grafici -->
             <WrapPanel x:Name="Configurazione" Grid.Row="1" Margin="0,8,0,0"
@@ -88,7 +97,7 @@
                 <StackPanel Style="{StaticResource Campo}">
                     <TextBlock Style="{StaticResource Etichetta}" Text="Obiettivo di profondità (mm, facoltativo)" />
                     <TextBox Width="140" HorizontalAlignment="Left" Text="{Binding ObiettivoTesto, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Spostamento eccentrico da raggiungere. Si salva per questo atleta e questo esercizio; vuoto = nessun obiettivo." />
+                             ToolTip="Quanti mm scendere dalla posizione di partenza (salire, negli esercizi che partono dal basso). Si salva per questo atleta e questo esercizio; vuoto = nessun obiettivo." />
                 </StackPanel>
                 <CheckBox Content="Sessione di profilo (carichi crescenti)" IsChecked="{Binding SessioneProfilo}"
                           FontSize="16" VerticalAlignment="Bottom" Margin="0,0,18,18" />
@@ -117,7 +126,7 @@
                         BorderBrush="{StaticResource Arancione}" BorderThickness="2">
                     <Viewbox Stretch="Uniform">
                         <StackPanel TextElement.Foreground="{Binding ColoreProfondita}">
-                            <TextBlock Text="Spostamento eccentrico (mm)" FontSize="18" HorizontalAlignment="Center" />
+                            <TextBlock Text="Posizione (mm)" FontSize="18" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding ProfonditaTesto}" FontSize="120" FontWeight="Bold" HorizontalAlignment="Center"
                                        LineHeight="112" LineStackingStrategy="BlockLineHeight" />
                             <TextBlock Text="{Binding ProfonditaDettaglio}" FontSize="22" HorizontalAlignment="Center" MinHeight="30" />
@@ -155,7 +164,6 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
                     <Button x:Name="PulsanteColonne" Content="Colonne…" Click="MostraColonne" Margin="0,0,8,0"
                             ToolTip="Scegli quali metriche mostrare nella tabella" />
-                    <Button Content="Azzera posizione" Command="{Binding AzzeraPosizioneCommand}" Margin="0,0,8,0" />
                     <Button Content="Annulla ultima (Ctrl+Z)" Command="{Binding AnnullaUltimaCommand}" />
                 </StackPanel>
                 <TextBlock Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="16" VerticalAlignment="Center"

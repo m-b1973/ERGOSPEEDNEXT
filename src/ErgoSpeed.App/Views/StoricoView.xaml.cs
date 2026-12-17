@@ -145,6 +145,9 @@ public partial class StoricoView : UserControl
             linea.LineWidth = 2;
             linea.Color = Accento;
             traccia.Axes.AutoScale();
+            // le attese prima e dopo la serie schiaccerebbero le curve; si possono ancora vedere trascinando il grafico
+            if (IntervalloRipetizione.DellaSerie(serie.Ripetizioni.Select(r => r.Misure).ToList()) is { } intervallo)
+                traccia.Axes.SetLimitsX(intervallo.Inizio, intervallo.Fine);
         }
         GraficoBarre.Refresh();
         GraficoTraccia.Refresh();

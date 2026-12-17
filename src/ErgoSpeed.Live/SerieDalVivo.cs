@@ -21,10 +21,13 @@ public sealed record RipetizioneDalVivo(Ripetizione Misure, bool Esclusa, EsitoP
 public sealed record EsitoSerie(StatoSerie Stato, IReadOnlyList<Campione> Campioni,
     IReadOnlyList<RipetizioneDalVivo> Ripetizioni);
 
-/// <summary>Quanto si sta scendendo (o si è scesi l'ultima volta); Mm null finché non c'è stata una discesa valida.</summary>
-public readonly record struct StatoDiscesa(bool InCorso, double? Mm);
+/// <summary>
+/// Posizione rispetto allo zero (negativa sotto) e punto più lontano della ripetizione in corso o dell'ultima; null
+/// finché non ci sono.
+/// </summary>
+public readonly record struct StatoPosizione(double? Mm, double? EstremoMm);
 
-/// <summary>Punti da disegnare; Ferma: il tempo non scorre e si vede l'ultima ripetizione.</summary>
+/// <summary>Punti da disegnare; Ferma: il tempo non scorre e si vede tutta la serie fin qui.</summary>
 public sealed record TracciaMostrata(IReadOnlyList<PuntoTraccia> Punti, bool Ferma);
 
 /// <summary>
@@ -34,9 +37,8 @@ public sealed record TracciaMostrata(IReadOnlyList<PuntoTraccia> Punti, bool Fer
 /// </summary>
 public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazioni, Func<double>? orologio = null)
 {
-    /// <summary>Tempo senza movimento dopo il quale la traccia si ferma sull'ultima ripetizione.</summary>
+    /// <summary>Tempo senza movimento dopo il quale la traccia si ferma e mostra tutta la serie.</summary>
     public const double PausaS = 2;
-    private const double MargineS = 0.5;
 
     private readonly object _lock = new();
     private readonly List<Campione> _campioni = [];
@@ -100,11 +102,21 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             if (!_inCorso || _campioni.Count == 0) return;
             double adesso = Math.Max(orologio?.Invoke() ?? _cronometro.Elapsed.TotalSeconds, _campioni[^1].TempoS);
             var misure = AnalisiSerie.Analizza(_campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg, adesso);
+            // la prima "ripetizione" era la salita per mettersi in posizione (trazioni): al suo posto c'è quella vera
+            bool sostituita = misure.Count > 0 && _misure.Count > 0
+                && misure[0].Concentrica.InizioS > _misure[0].Concentrica.InizioS + _misure[0].Concentrica.DurataS;
             // stesso numero di ripetizioni: si notifica solo se l'ultima ha appena chiuso la discesa (esercizi che
             // iniziano in concentrica), senza segnalarla di nuovo come ripetizione nuova
-            if (misure.Count == _misure.Count
+            if (!sostituita && misure.Count == _misure.Count
                 && (misure.Count == 0 || (misure[^1].Eccentrica is null) == (_misure[^1].Eccentrica is null))) return;
-            int primaNuova = Math.Min(_misure.Count, misure.Count);
+            int primaNuova = sostituita ? misure.Count - 1 : Math.Min(_misure.Count, misure.Count);
+            if (sostituita)
+            {
+                // un'esclusione fatta finora riguardava quella salita, non la prima ripetizione vera
+                _escluse.Clear();
+                double inizio = misure[0].Concentrica.InizioS;
+                _movimento.CorreggiZero(_campioni.FindLast(c => c.TempoS <= inizio).PosizioneMm);
+            }
             _misure = misure;
             _ripetizioni = Valuta(misure);
             tutte = _ripetizioni;
@@ -163,29 +175,55 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
         return VelocitaDalVivo.Calcola(finestra);
     }
 
-    /// <summary>Profondità dal vivo, per il display durante la discesa.</summary>
-    public StatoDiscesa Discesa
+    /// <summary>Posizione dal vivo, per il display. Lo zero è la posizione all'avvio della serie.</summary>
+    public StatoPosizione Posizione
     {
-        get { lock (_lock) return new StatoDiscesa(_movimento.InDiscesa, _movimento.DiscesaMm); }
+        get { lock (_lock) return new StatoPosizione(_movimento.PosizioneMm, _movimento.EstremoMm); }
+    }
+
+    /// <summary>Posizione del sensore che vale 0 nel display e nella traccia.</summary>
+    public double ZeroMm
+    {
+        get { lock (_lock) return _movimento.ZeroMm; }
+    }
+
+    /// <summary>La posizione attuale diventa lo zero. Le misure non cambiano.</summary>
+    public void AzzeraPosizione()
+    {
+        lock (_lock) _movimento.Azzera();
+    }
+
+    /// <summary>true dopo più di PausaS senza movimento, se c'è almeno una ripetizione da mostrare.</summary>
+    public bool InPausa
+    {
+        get
+        {
+            lock (_lock)
+                return _misure.Count > 0 && _campioni.Count > 0 && _campioni[^1].TempoS - _movimento.UltimoMovimentoS > PausaS;
+        }
     }
 
     /// <summary>
-    /// Come Traccia, ma in pausa (più di PausaS senza movimento) resta sull'ultima ripetizione; i campioni si continuano
-    /// a raccogliere e al movimento successivo la traccia torna a scorrere.
+    /// Come Traccia, ma in pausa mostra tutta la serie fin qui; i campioni si continuano a raccogliere e al movimento
+    /// successivo la traccia torna a scorrere.
     /// </summary>
-    public TracciaMostrata TracciaConPausa(double ultimiSecondi)
+    public TracciaMostrata TracciaConPausa(double ultimiSecondi) =>
+        InPausa ? new TracciaMostrata(TracciaIntera(), true) : new TracciaMostrata(Traccia(ultimiSecondi), false);
+
+    /// <summary>Tutta la serie, dalla prima ripetizione all'ultimo movimento: senza le attese all'inizio e alla fine.</summary>
+    public IReadOnlyList<PuntoTraccia> TracciaIntera()
     {
         List<Campione> finestra;
         lock (_lock)
         {
-            if (_campioni.Count == 0 || _misure.Count == 0 || _campioni[^1].TempoS - _movimento.UltimoMovimentoS <= PausaS)
-                return new TracciaMostrata(Traccia(ultimiSecondi), false);
-            var (inizio, fine) = IntervalloRipetizione.Di(_misure[^1]);
-            int prima = _campioni.FindLastIndex(c => c.TempoS < inizio - MargineS) + 1;
-            int dopo = _campioni.FindIndex(prima, c => c.TempoS > fine + MargineS);
+            if (_campioni.Count == 0 || IntervalloRipetizione.DellaSerie(_misure, _movimento.UltimoMovimentoS) is not { } intervallo)
+                return Traccia(double.MaxValue);
+            var (inizio, fine) = intervallo;
+            int prima = _campioni.FindLastIndex(c => c.TempoS < inizio) + 1;
+            int dopo = _campioni.FindIndex(prima, c => c.TempoS > fine);
             finestra = _campioni.GetRange(prima, (dopo < 0 ? _campioni.Count : dopo) - prima);
         }
-        return new TracciaMostrata(VelocitaDalVivo.Calcola(finestra), true);
+        return VelocitaDalVivo.Calcola(finestra);
     }
 
     private void AlCampioni(object? mittente, IReadOnlyList<Campione> lotto)

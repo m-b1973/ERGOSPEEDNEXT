@@ -17,7 +17,9 @@ internal static class TestiGuida
             "La salita (concentrica) è il tratto in cui si solleva il carico, la discesa (eccentrica) quello in cui lo si riporta " +
             "giù. L'inizio e la fine sono i punti in cui la velocità supera e poi scende sotto 0,05 m/s: i pochi millimetri " +
             "fatti più lentamente, all'inizio e alla fine, non contano. I movimenti troppo piccoli o troppo brevi vengono " +
-            "scartati, così togliere il bilanciere dal supporto non diventa una ripetizione.",
+            "scartati, così togliere il bilanciere dal supporto non diventa una ripetizione. Negli esercizi che iniziano con la " +
+            "discesa, come lo squat, non conta nemmeno la salita fatta prima della prima discesa. Nelle " +
+            "trazioni non conta la salita per raggiungere la sbarra, se poi si resta appesi almeno un secondo.",
         ["base_massa"] =
             "Nello squat non si solleva solo il bilanciere ma anche il proprio corpo, nella panca solo il bilanciere. La quota di " +
             "massa corporea è scritta in ogni esercizio: 1 = tutto il corpo, 0 = niente. Esempio: squat con 40 kg e atleta di " +
@@ -145,13 +147,13 @@ internal static class TestiGuida
             "fatta fino al momento più veloce è invece lo Spazio al picco di V.",
         ["ampiezza_ecc"] =
             "È la strada fatta dal filo in tutta la discesa, dall'inizio alla fine: dice quanto si è scesi. Se cala durante la " +
-            "serie, l'atleta sta riducendo la profondità. Corrisponde a V media eccentrica × durata eccentrica. Manca nelle " +
-            "ripetizioni senza discesa.",
+            "serie, l'atleta sta riducendo la profondità. Corrisponde a V media eccentrica × durata eccentrica. Una sosta fino " +
+            "a mezzo secondo a metà discesa non la interrompe. Manca nelle ripetizioni senza discesa.",
         ["durata"] =
             "Comprende tutta la salita: accelerazione, rallentamento ed eventuale frenata finale. Dipende sia dalla velocità sia " +
             "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più.",
         ["durata_ecc"] =
-            "È il tempo impiegato a scendere, dall'alto fino al fondo, pausa esclusa. È il valore da controllare " +
+            "È il tempo impiegato a scendere, dall'alto fino al fondo. La pausa in fondo è esclusa; una breve sosta a metà discesa è compresa. È il valore da controllare " +
             "quando si prescrive un ritmo, per esempio 3 secondi di discesa.",
         ["rapporto_ecc_conc"] =
             "Riassume il ritmo della ripetizione in un numero. Esempio: discesa di 2,0 s e salita di 0,8 s = 2,5. Durante la " +

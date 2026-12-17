@@ -65,7 +65,6 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private double? _massaLetta;
     private Esercizio? _esercizioSerie;
     private double? _obiettivoMm;
-    private bool _inDiscesa;
     private bool _ripristino;
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
 
@@ -190,8 +189,8 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     public string TestoAvviaFerma => SerieInCorso ? "FERMA SERIE" : "AVVIA SERIE";
     public bool ConfigurazioneModificabile => !SerieInCorso;
 
-    /// <summary>Spostamento sottratto alla posizione nella traccia (pulsante Azzera posizione).</summary>
-    public double OffsetPosizioneMm { get; private set; }
+    /// <summary>Zero della posizione nella traccia: lo stesso del display.</summary>
+    public double OffsetPosizioneMm => _serie?.ZeroMm ?? 0;
 
     /// <summary>I grafici si disegnano nella vista: ScottPlot non si collega con i binding.</summary>
     public event EventHandler<DatiBarre>? BarreAggiornate;
@@ -202,7 +201,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     public IReadOnlyList<PuntoTraccia>? UltimaTraccia { get; private set; }
 
-    /// <summary>true in pausa durante la serie: la traccia è ferma sull'ultima ripetizione.</summary>
+    /// <summary>true in pausa durante la serie: la traccia è ferma e mostra tutta la serie.</summary>
     public bool TracciaFerma { get; private set; }
 
     /// <summary>Ripetizione scelta nella tabella o con un clic sui grafici: i grafici la evidenziano.</summary>
@@ -215,7 +214,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     public int IndiceSelezionato => RipetizioneSelezionata is { } r ? Righe.IndexOf(r) : -1;
 
     /// <summary>Tutta la traccia della serie (per evidenziare una ripetizione a serie finita).</summary>
-    public IReadOnlyList<PuntoTraccia> TracciaSerie() => _serie?.Traccia(double.MaxValue) ?? [];
+    public IReadOnlyList<PuntoTraccia> TracciaSerie() => _serie?.TracciaIntera() ?? [];
 
     public void SelezionaRipetizione(int indice)
     {
@@ -346,11 +345,16 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     [RelayCommand]
     private void AzzeraPosizione()
     {
-        var traccia = _serie?.Traccia(0.5);
-        OffsetPosizioneMm = traccia is { Count: > 0 } ? traccia[^1].PosizioneMm : 0;
+        if (_serie is not { InCorso: true } serie)
+        {
+            MostraMessaggio("Lo zero è dove comincia la prima ripetizione. Per sceglierlo tu, premi questo pulsante durante la serie.", errore: false);
+            return;
+        }
+        serie.AzzeraPosizione();
+        MostraPosizione(serie.Posizione);
         // in pausa la traccia è ferma e non si ridisegna da sola
         SelezioneCambiata?.Invoke(this, EventArgs.Empty);
-        MostraMessaggio("Posizione azzerata nella traccia.", errore: false);
+        MostraMessaggio("Posizione azzerata: questo punto ora vale 0 mm.", errore: false);
     }
 
     private async Task AvviaAsync()
@@ -440,9 +444,8 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             _serie = serie;
             _esercizioSerie = esercizio;
             _obiettivoMm = obiettivo;
-            _inDiscesa = false;
             TracciaFerma = false;
-            MostraProfondita(null);
+            MostraPosizione(serie.Posizione);
             serie.RipetizioniAggiornate += (_, r) => SulThreadGrafico(() =>
             {
                 if (ReferenceEquals(_serie, serie)) MostraRipetizioni(r);
@@ -472,8 +475,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     partial void OnSerieInCorsoChanged(bool value)
     {
-        // a serie finita il titolo della traccia non deve più dire "in pausa"
-        if (!value && UltimaTraccia is { } traccia) TracciaAggiornata?.Invoke(this, traccia);
+        if (value || _serie is null) return;
+        MostraPosizione(_serie.Posizione);
+        TracciaFerma = false;
+        UltimaTraccia = TracciaSerie();
+        TracciaAggiornata?.Invoke(this, UltimaTraccia);
     }
 
     private async Task FermaAsync()
@@ -499,31 +505,38 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     {
         if (_serie is not { InCorso: true } serie) return;
         serie.Aggiorna();
-        var discesa = serie.Discesa;
-        // anche al tick in cui la discesa finisce: il display resta sul punto più basso
-        if (discesa.InCorso || _inDiscesa) MostraProfondita(discesa.Mm);
-        _inDiscesa = discesa.InCorso;
+        MostraPosizione(serie.Posizione);
         if (++_tick % 2 == 0)
         {
+            // già ferma: non si ridisegna, così si può ingrandire con il mouse
+            if (TracciaFerma && serie.InPausa) return;
             var traccia = serie.TracciaConPausa(SecondiTraccia);
-            // già ferma sulla stessa ripetizione: non si ridisegna, così si può ingrandire con il mouse
-            if (traccia.Ferma && TracciaFerma && UltimaTraccia is { Count: > 0 } u && u.Count == traccia.Punti.Count
-                && u[0] == traccia.Punti[0]) return;
             TracciaFerma = traccia.Ferma;
             UltimaTraccia = traccia.Punti;
             TracciaAggiornata?.Invoke(this, UltimaTraccia);
         }
     }
 
-    private void MostraProfondita(double? mm)
+    /// <summary>
+    /// Numero grande: posizione adesso, 0 alla partenza e negativa sotto. Sotto resta il punto più lontano della
+    /// ripetizione, perché risalendo il numero grande torna subito verso 0.
+    /// </summary>
+    private void MostraPosizione(StatoPosizione stato)
     {
-        ProfonditaTesto = Formato.Num(mm ?? double.NaN, "0");
-        bool raggiunto = mm >= _obiettivoMm - TolleranzaObiettivoMm;
+        ProfonditaTesto = Formato.Num(stato.Mm ?? double.NaN, "0");
+        bool raggiunto = Math.Abs(stato.EstremoMm ?? 0) >= _obiettivoMm - TolleranzaObiettivoMm;
         SfondoProfondita = raggiunto ? Colori.Verde : Colori.Pannello;
         ColoreProfondita = raggiunto ? Colori.TestoSuColore : Colori.Testo;
-        ProfonditaDettaglio = _obiettivoMm is not { } o ? ""
-            : $"obiettivo {Formato.Num(o, "0")}" +
-              (mm is not { } v ? "" : raggiunto ? " · raggiunto" : $" · mancano {Formato.Num(o - v, "0")}");
+        var parti = new List<string>();
+        if (stato.EstremoMm is { } estremo)
+            parti.Add($"punto più {(estremo < 0 ? "basso" : "alto")} {Formato.Num(estremo, "0")}");
+        if (_obiettivoMm is { } mm && _serie is not null)
+        {
+            string obiettivo = Formato.Num(InseguitoreMovimento.VersoPartenza(_serie.Impostazioni.Parametri) * mm, "0");
+            parti.Add(raggiunto ? $"obiettivo {obiettivo} raggiunto"
+                : stato.EstremoMm is { } e ? $"mancano {Formato.Num(mm - Math.Abs(e), "0")} a {obiettivo}" : $"obiettivo {obiettivo}");
+        }
+        ProfonditaDettaglio = string.Join(" · ", parti);
     }
 
     private static string TitoloMetrica(MetricaPrincipale m) =>
@@ -590,8 +603,6 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
                 : "rif. serie";
             PerditaTesto = ultima.Perdita is { } p
                 ? $"Perdita {Math.Max(0, p.Perdita).ToString("P0", CultureInfo.CurrentCulture)} · {riferimento}" : "";
-            // durante la serie, se è già cominciata la discesa successiva il display segue quella
-            if (_serie is not { InCorso: true, Discesa.InCorso: true } && ultima.Misure.Eccentrica is { } e) MostraProfondita(e.AmpiezzaMm);
         }
         AggiornaBarre();
     }

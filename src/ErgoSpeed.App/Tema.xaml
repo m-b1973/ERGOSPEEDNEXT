@@ -12,6 +12,24 @@
     <SolidColorBrush x:Key="Rosso" Color="#EB5757" />
     <SolidColorBrush x:Key="TestoSuColore" Color="#101214" />
     <BooleanToVisibilityConverter x:Key="Visibile" />
+
+    <!-- Cornici di pulsanti, caselle, tendine e date: quelle del tema di Windows quasi non si vedono sul fondo scuro.
+         Sono le chiavi del tema Fluent: ridefinite qui valgono per tutte le schermate. -->
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#8A929C" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#D5DAE0" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#2D9CDB" />
+    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#454B53" />
+    <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#8A929C" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#D5DAE0" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2D9CDB" />
+    <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="#2D9CDB" />
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#454B53" />
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">2</Thickness>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#8A929C" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#D5DAE0" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#2D9CDB" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#454B53" />
+
     <!-- intestazioni lunghe delle metriche: vanno a capo invece di allargare la colonna -->
     <DataTemplate x:Key="IntestazioneACapo">
         <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="130" />

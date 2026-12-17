@@ -22,7 +22,7 @@ public partial class LiveView : UserControl
     private const string TitoloTraccia = "Posizione (blu) e velocità (giallo)";
 
     /// <summary>Spazio minimo per display, grafici, tabella e barre dei pulsanti, margini compresi.</summary>
-    private const double AltezzaMinima = 730;
+    private const double AltezzaMinima = 665;
 
     private readonly List<(DataGridColumn Colonna, DefinizioneMetrica Metrica)> _colonne = [];
     private LiveViewModel? _vm;
@@ -165,7 +165,7 @@ public partial class LiveView : UserControl
                 linea.LinePattern = ScottPlot.LinePattern.Dashed;
             }
             double massimo = Math.Max(dati.Valori.Where(double.IsFinite).DefaultIfEmpty(0).Max(), dati.Linea ?? 0);
-            plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, 0, massimo > 0 ? massimo * 1.25 : 1);
+            plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, 0, massimo > 0 ? massimo * 1.45 : 1);
             plot.Axes.Bottom.TickGenerator = TacchePerRipetizione(dati.Valori.Count);
         }
         GraficoBarre.Refresh();
@@ -175,7 +175,7 @@ public partial class LiveView : UserControl
     {
         var plot = GraficoTraccia.Plot;
         plot.Clear();
-        plot.Title(_vm is { SerieInCorso: true, TracciaFerma: true } ? TitoloTraccia + " · in pausa: ultima ripetizione" : TitoloTraccia);
+        plot.Title(_vm is { SerieInCorso: true, TracciaFerma: true } ? TitoloTraccia + " · in pausa: tutta la serie" : TitoloTraccia);
         if (traccia.Count > 1)
         {
             if (_vm?.RipetizioneSelezionata is { } scelta)
@@ -196,8 +196,33 @@ public partial class LiveView : UserControl
             velocita.Axes.YAxis = plot.Axes.Right;
             plot.Axes.Right.Label.Text = "velocità (m/s)";
             plot.Axes.AutoScale();
+            NumeraRipetizioni(plot, traccia, offset);
         }
         GraficoTraccia.Refresh();
+    }
+
+    /// <summary>Il numero di ogni ripetizione sopra la sua salita, lo stesso delle barre.</summary>
+    private void NumeraRipetizioni(ScottPlot.Plot plot, IReadOnlyList<PuntoTraccia> traccia, double offset)
+    {
+        if (_vm is null) return;
+        double alto = traccia.Max(p => p.PosizioneMm) - offset, basso = traccia.Min(p => p.PosizioneMm) - offset;
+        if (alto - basso < 1) return;
+        foreach (var riga in _vm.Righe)
+        {
+            var salita = riga.Misure.Concentrica;
+            double centro = salita.InizioS + salita.DurataS / 2;
+            if (centro < traccia[0].TempoS || centro > traccia[^1].TempoS) continue;
+            var numero = plot.Add.Text(riga.Numero.ToString(System.Globalization.CultureInfo.CurrentCulture), centro, alto + (alto - basso) * 0.1);
+            numero.LabelFontColor = Testo;
+            numero.LabelFontSize = 15;
+            numero.LabelBold = true;
+            numero.LabelAlignment = ScottPlot.Alignment.LowerCenter;
+        }
+        // stesso spazio in alto per le due curve, così i numeri restano liberi
+        plot.Axes.SetLimitsY(basso - (alto - basso) * 0.08, alto + (alto - basso) * 0.42);
+        double veloce = traccia.Max(p => p.VelocitaMs), lenta = traccia.Min(p => p.VelocitaMs);
+        if (veloce > lenta)
+            plot.Axes.SetLimitsY(lenta - (veloce - lenta) * 0.08, veloce + (veloce - lenta) * 0.42, plot.Axes.Right);
     }
 
     /// <summary>Una tacca per ripetizione (1, 2, 3…), senza valori intermedi come 0,4 o 1,2.</summary>

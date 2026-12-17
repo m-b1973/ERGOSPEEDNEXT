@@ -1,5 +1,4 @@
 using ErgoSpeed.Analysis;
-using ErgoSpeed.Analysis.Formati;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Tests.Supporto;
 
@@ -7,65 +6,92 @@ namespace ErgoSpeed.Tests;
 
 public sealed class InseguitoreMovimentoTest
 {
-    private static List<double> Profondita(IReadOnlyList<Campione> campioni, ParametriRilevamento p)
+    private static InseguitoreMovimento Segui(Traiettoria t, ParametriRilevamento? p = null)
     {
-        var inseguitore = new InseguitoreMovimento(p);
-        var finite = new List<double>();
-        bool prima = false;
-        foreach (var c in campioni)
+        var inseguitore = new InseguitoreMovimento(p ?? new ParametriRilevamento());
+        foreach (var c in t.Campioni()) inseguitore.Aggiungi(c);
+        return inseguitore;
+    }
+
+    private static Traiettoria InPiedi() => new Traiettoria(700).Fermo(0.5);
+
+    [Fact]
+    public void Squat_ZeroInPiedi_NegativoSotto_ERestaIlPuntoPiuBasso()
+    {
+        var inFondo = Segui(InPiedi().VaiA(210, 0.8));
+        Assert.InRange(inFondo.PosizioneMm!.Value, -491, -489);
+        Assert.InRange(inFondo.EstremoMm!.Value, -491, -489);
+
+        var risalito = Segui(InPiedi().VaiA(210, 0.8).Fermo(0.3).VaiA(700, 0.6).Fermo(3));
+        Assert.InRange(risalito.PosizioneMm!.Value, -1, 1);
+        Assert.InRange(risalito.EstremoMm!.Value, -491, -489);
+    }
+
+    [Fact]
+    public void SostaInDiscesa_NonCambiaIlPuntoPiuBasso() =>
+        Assert.InRange(Segui(InPiedi().VaiA(400, 0.5).Fermo(2).VaiA(210, 0.8).Fermo(1)).EstremoMm!.Value, -491, -489);
+
+    [Fact]
+    public void Salto_LAtterraggioNonCancellaIlPuntoPiuBasso()
+    {
+        var salto = Segui(InPiedi().VaiA(210, 0.8).VaiA(1150, 0.6).VaiA(700, 0.4).Fermo(1));
+
+        Assert.InRange(salto.EstremoMm!.Value, -491, -489);
+    }
+
+    [Fact]
+    public void RipetizioneSuccessiva_MenoProfonda_SostituisceLaPrecedente() =>
+        Assert.InRange(Segui(InPiedi().VaiA(100, 0.8).VaiA(700, 0.6).VaiA(300, 0.8).VaiA(700, 0.6)).EstremoMm!.Value, -401, -399);
+
+    [Fact]
+    public void OscillazioniPiccole_NessunPuntoPiuBasso() =>
+        Assert.Null(Segui(InPiedi().VaiA(640, 0.3).Fermo(0.3).VaiA(700, 0.3).Fermo(0.5)).EstremoMm);
+
+    [Fact]
+    public void SerieAvviataPrimaDiAlzarsi_LoZeroEInPiedi()
+    {
+        var seduto = new Traiettoria(0).Fermo(3).VaiA(540, 1);
+
+        Assert.InRange(Segui(seduto.Fermo(2)).PosizioneMm!.Value, -1, 1);
+        var squat = Segui(new Traiettoria(0).Fermo(3).VaiA(540, 1).Fermo(1).VaiA(30, 0.8).Fermo(2));
+        Assert.InRange(squat.PosizioneMm!.Value, -511, -509);
+        Assert.InRange(squat.EstremoMm!.Value, -511, -509);
+        var senzaSosta = Segui(new Traiettoria(0).Fermo(3).VaiA(540, 1).VaiA(30, 0.8).Fermo(2));
+        Assert.InRange(senzaSosta.EstremoMm!.Value, -511, -509);
+    }
+
+    [Fact]
+    public void ZeroScelto_NonSiSpostaDaSolo()
+    {
+        var inseguitore = new InseguitoreMovimento(new ParametriRilevamento());
+        int i = 0;
+        foreach (var c in new Traiettoria(0).Fermo(1).VaiA(540, 1).Fermo(2).Campioni())
         {
             inseguitore.Aggiungi(c);
-            if (prima && !inseguitore.InDiscesa) finite.Add(inseguitore.DiscesaMm!.Value);
-            prima = inseguitore.InDiscesa;
+            if (i++ == 0) inseguitore.Azzera();
         }
-        return finite;
+
+        Assert.InRange(inseguitore.PosizioneMm!.Value, 539, 541);
     }
 
     [Fact]
-    public void RegistrazioneVera_UgualeAlloSpostamentoEccentricoSalvato()
+    public void EsercizioCheParteDalBasso_PuntoPiuAltoPositivo()
     {
-        var campioni = FormatoErgoSpeed.LeggiFileGrezzo(Directory.GetFiles(AppContext.BaseDirectory, "registrazione_2024-11-02.csv",
-            SearchOption.AllDirectories)[0]);
-        var p = new ParametriRilevamento();
+        var stacco = Segui(new Traiettoria(100).Fermo(0.5).VaiA(650, 0.8).Fermo(0.3).VaiA(100, 0.8).Fermo(0.5),
+            new ParametriRilevamento { IniziaConEccentrica = false });
 
-        var dalVivo = Profondita(campioni, p);
-        var salvate = AnalisiSerie.Analizza(campioni, p, 100).Select(r => r.Eccentrica!.AmpiezzaMm).ToList();
-
-        Assert.Equal(salvate.Count, dalVivo.Count);
-        Assert.All(salvate.Zip(dalVivo), x => Assert.InRange(x.Second - x.First, -2, 2));
+        Assert.InRange(stacco.EstremoMm!.Value, 549, 551);
+        Assert.InRange(stacco.PosizioneMm!.Value, -1, 1);
     }
 
     [Fact]
-    public void DuranteLaDiscesa_IlValoreCresce_EPoiRestaFermo()
+    public void Azzera_LaPosizioneAttualeDiventaZero()
     {
-        var inseguitore = new InseguitoreMovimento(new ParametriRilevamento());
-        foreach (var c in new Traiettoria(700).Fermo(0.5).VaiA(300, 0.6).Campioni()) inseguitore.Aggiungi(c);
-        Assert.True(inseguitore.InDiscesa);
-        Assert.InRange(inseguitore.DiscesaMm!.Value, 390, 402);
+        var inseguitore = Segui(InPiedi().VaiA(210, 0.8));
+        inseguitore.Azzera();
 
-        inseguitore = new InseguitoreMovimento(new ParametriRilevamento());
-        foreach (var c in new Traiettoria(700).Fermo(0.5).VaiA(100, 0.8).Fermo(0.3).VaiA(700, 0.6).Fermo(3).Campioni())
-            inseguitore.Aggiungi(c);
-        Assert.False(inseguitore.InDiscesa);
-        Assert.InRange(inseguitore.DiscesaMm!.Value, 595, 602);
-    }
-
-    [Fact]
-    public void OscillazioniPiccole_NonContano()
-    {
-        var inseguitore = new InseguitoreMovimento(new ParametriRilevamento());
-        foreach (var c in new Traiettoria(700).Fermo(0.5).VaiA(640, 0.3).Fermo(0.3).VaiA(700, 0.3).Fermo(0.5).Campioni())
-            inseguitore.Aggiungi(c);
-
-        Assert.Null(inseguitore.DiscesaMm);
-    }
-
-    [Fact]
-    public void ConcentricaConFiloCheRientra_DiscesaNellAltroVerso()
-    {
-        var p = new ParametriRilevamento { ConcentricaVersoAlto = false };
-        var finite = Profondita(new Traiettoria(100).Fermo(0.5).VaiA(700, 0.8).Fermo(0.3).VaiA(100, 0.6).Fermo(0.5).Campioni(), p);
-
-        Assert.InRange(Assert.Single(finite), 595, 602);
+        Assert.Equal(0, inseguitore.PosizioneMm);
+        Assert.Null(inseguitore.EstremoMm);
+        Assert.InRange(inseguitore.ZeroMm, 209, 211);
     }
 }

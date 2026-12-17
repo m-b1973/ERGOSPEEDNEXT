@@ -8,6 +8,8 @@ public sealed record ParametriRilevamento
     public double DurataMinimaS { get; init; } = 0.15;
     public double SogliaVelocitaMs { get; init; } = 0.05;
     public double FermoFineFaseS { get; init; } = 0.10;
+    /// <summary>Una sosta a metà discesa fino a questa durata non divide la discesa in due.</summary>
+    public double SostaDiscesaS { get; init; } = 0.5;
     /// <summary>
     /// Dal vivo: tempo senza nuovi campioni dopo il quale il filo si considera fermo. Il sensore consegna i campioni
     /// a gruppi di 8 (8 mm): a 0,05 m/s (soglia di movimento) un gruppo arriva ogni 160 ms. Con 0,16 s un filo che si

@@ -102,7 +102,7 @@ public class AnalisiSerieTest
             int arrivati = 0;
             while (arrivati + 8 <= campioni.Count && campioni[arrivati + 7].TempoS <= adesso) arrivati += 8;
             var disponibili = campioni.Take(arrivati).ToList();
-            conteggi.Add((adesso, AnalisiSerie.Analizza(disponibili, Predefiniti, 10, tempoCorrenteS: adesso).Count));
+            conteggi.Add((adesso, AnalisiSerie.Analizza(disponibili, Predefiniti with { IniziaConEccentrica = false }, 10, tempoCorrenteS: adesso).Count));
         }
 
         for (int i = 1; i < conteggi.Count; i++)

@@ -106,7 +106,7 @@ Se il passo 2 non porta a un risultato, il progetto si ferma e se ne riparla pri
 
 ## 7. Rilevamento delle ripetizioni
 
-È una macchina a stati sulla posizione filtrata: fermo → fase concentrica → fase eccentrica → fermo.
+È una macchina a stati sulla posizione filtrata: fermo → fase concentrica → fase eccentrica → fermo. Una sosta fino a 0,5 s a metà discesa non divide la discesa; una sosta all'altezza di partenza sì (in piedi, per esempio dopo un salto). Negli esercizi che iniziano in discesa le salite prima della prima discesa non sono ripetizioni (l'atleta si alza o stacca il bilanciere). Negli altri la prima salita non conta se la successiva comincia dopo almeno 1 s ancora oltre metà della sua altezza (nelle trazioni, la salita da terra alla sbarra).
 
 - **Verso.** Ogni esercizio dice se la fase concentrica corrisponde a un aumento o a una diminuzione della posizione. Il valore predefinito è "aumento".
 - **Inizio di una fase.** Una fase inizia nel primo istante in cui la velocità supera 0,05 m/s nel verso della fase. Le attese e le pause, in cui la velocità è sotto soglia, non entrano nella fase.
@@ -304,11 +304,11 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 1. **Atleti.** Elenco con ricerca e filtro per squadra. Cliccando un atleta si apre la sua scheda: dati, massa corporea, ultime sessioni, 1RM stimato e indicatori forza-velocità per esercizio, con l'andamento nel tempo.
 2. **Allenamento dal vivo.**
    - In alto: atleta, esercizio, carico, numero di serie e stato del sensore.
-   - Layout del 17 dicembre 2026, su richiesta dell'utente: quattro righe a tutta larghezza (display, grafico delle ripetizioni, posizione e velocità, tabella). Durante la serie i campi di preparazione sono nascosti; se la finestra è bassa la pagina scorre.
-   - **Due display affiancati.** Velocità: la metrica principale dell'ultima ripetizione, colorata secondo il §10, con numero di ripetizione, perdita e riferimento. Profondità: lo spostamento eccentrico, che si aggiorna durante la discesa e resta sul valore raggiunto.
+   - Layout del 17 dicembre 2026, su richiesta dell'utente: quattro righe a tutta larghezza (display, grafico delle ripetizioni, posizione e velocità, tabella). Durante la serie i campi di preparazione sono nascosti; se la finestra è bassa la pagina scorre. Avvia/Ferma sta in alto al centro e Azzera posizione alla sua destra. Le cornici di pulsanti, caselle e tendine si ridefiniscono in Tema.xaml per tutte le schermate.
+   - **Due display affiancati.** Velocità: la metrica principale dell'ultima ripetizione, colorata secondo il §10, con numero di ripetizione, perdita e riferimento. Posizione: dal vivo rispetto allo zero (0 alla partenza, negativa sotto), con accanto all'obiettivo il punto più lontano dell'ultima ripetizione. Lo zero è dove comincia la prima ripetizione (l'ultima sosta prima di partire); "Azzera posizione" lo rifà durante la serie e vale anche per la traccia.
    - **Obiettivo di profondità** (facoltativo, in mm, salvato per atleta ed esercizio): il display diventa verde quando è raggiunto, con 2 mm di tolleranza.
    - **Grafico delle ripetizioni:** velocità principale con la linea della soglia, oppure spostamento o durata delle due fasi. I colori della perdita valgono solo per la velocità.
-   - **Posizione e velocità:** ultimi 6 secondi; dopo 2 s senza movimento resta ferma sull'ultima ripetizione e riparte al movimento successivo. L'acquisizione non si ferma mai.
+   - **Posizione e velocità:** ultimi 6 secondi con i numeri delle ripetizioni; dopo 2 s senza movimento, e a serie finita, mostra dalla prima all'ultima ripetizione, senza le attese prima e dopo (così anche nello Storico), e riparte al movimento successivo. L'acquisizione non si ferma mai.
    - **Tabella:** 8 metriche fondamentali; con "Colonne…" si aggiungono o tolgono tutte quelle dell'elenco unico. Le scelte vengono ricordate.
    - Pulsanti: Avvia/Ferma serie, Azzera posizione, Annulla ultima ripetizione.
    - Quando la serie finisce viene salvata da sola. Per la serie successiva basta cambiare il carico; esercizio e atleta restano.
