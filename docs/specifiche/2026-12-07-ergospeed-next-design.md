@@ -106,7 +106,7 @@ Se il passo 2 non porta a un risultato, il progetto si ferma e se ne riparla pri
 
 ## 7. Rilevamento delle ripetizioni
 
-È una macchina a stati sulla posizione filtrata: fermo → fase concentrica → fase eccentrica → fermo. Una sosta fino a 0,5 s a metà discesa non divide la discesa; una sosta all'altezza di partenza sì (in piedi, per esempio dopo un salto). Negli esercizi che iniziano in discesa le salite prima della prima discesa non sono ripetizioni (l'atleta si alza o stacca il bilanciere). Negli altri la prima salita non conta se la successiva comincia dopo almeno 1 s ancora oltre metà della sua altezza (nelle trazioni, la salita da terra alla sbarra).
+È una macchina a stati sulla posizione filtrata: fermo → fase concentrica → fase eccentrica → fermo. Una sosta fino a 0,5 s a metà discesa non divide la discesa; una sosta all'altezza di partenza sì (in piedi, per esempio dopo un salto). Negli esercizi che iniziano in discesa le salite prima della prima discesa non sono ripetizioni (l'atleta si alza o stacca il bilanciere). Negli altri la prima salita non conta se la successiva comincia dopo almeno 1 s ancora oltre metà della sua altezza (nelle trazioni, la salita da terra alla sbarra). Durante la serie queste salite si vedono nella traccia con una fascia e la scritta "non conta"; negli esercizi che iniziano in salita la prima ripetizione è "provvisoria", in grigio, finché non si torna giù.
 
 - **Verso.** Ogni esercizio dice se la fase concentrica corrisponde a un aumento o a una diminuzione della posizione. Il valore predefinito è "aumento".
 - **Inizio di una fase.** Una fase inizia nel primo istante in cui la velocità supera 0,05 m/s nel verso della fase. Le attese e le pause, in cui la velocità è sotto soglia, non entrano nella fase.

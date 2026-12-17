@@ -93,6 +93,28 @@ public class SerieDalVivoTest
     }
 
     [Fact]
+    public async Task Squat_LAlzataIniziale_SiNotificaSenzaRipetizioni_ESiVedeNellaTraccia()
+    {
+        var serie = Crea();
+        var campioni = new Traiettoria(0).Fermo(1).VaiA(540, 1).Fermo(2).VaiA(30, 0.8).Fermo(0.3).VaiA(540, 0.6).Fermo(1).Campioni();
+        var conteggi = new List<int>();
+        serie.RipetizioniAggiornate += (_, r) => conteggi.Add(r.Count);
+        await serie.AvviaAsync();
+
+        _adesso = _sensore.EmettiFinoA(campioni, 3);
+        serie.Aggiorna();
+        Assert.Equal([0], conteggi);
+        var (inizio, fine) = Assert.Single(serie.SaliteIniziali);
+        Assert.InRange(inizio, 0.9, 1.2);
+        Assert.InRange(fine, 1.8, 2.1);
+
+        _adesso = _sensore.EmettiFinoA(campioni, 7, daS: 3);
+        serie.Aggiorna();
+        Assert.Single(serie.Ripetizioni);
+        Assert.InRange(serie.TracciaIntera()[0].TempoS, 0.4, 1.1);
+    }
+
+    [Fact]
     public async Task Trazioni_LaSalitaAllaSbarra_LasciaIlPostoAllaPrimaTrazione()
     {
         var serie = new SerieDalVivo(_sensore, Impostazioni with { Parametri = new ParametriRilevamento { IniziaConEccentrica = false } }, () => _adesso);
@@ -104,6 +126,7 @@ public class SerieDalVivoTest
         _adesso = _sensore.EmettiFinoA(campioni, 3);
         serie.Aggiorna();
         Assert.Single(serie.Ripetizioni);
+        Assert.True(serie.PrimaProvvisoria);
         serie.AnnullaUltima(); // l'allenatore la esclude a mano
 
         _adesso = _sensore.EmettiFinoA(campioni, 7, daS: 3);
@@ -111,6 +134,8 @@ public class SerieDalVivoTest
 
         var trazione = Assert.Single(serie.Ripetizioni);
         Assert.False(trazione.Esclusa);
+        Assert.Single(serie.SaliteIniziali);
+        Assert.False(serie.PrimaProvvisoria);
         Assert.InRange(trazione.Misure.Concentrica.AmpiezzaMm, 490, 502);
         Assert.Equal(2, nuove.Count);
         Assert.InRange(serie.Posizione.Mm!.Value, -5, 5);

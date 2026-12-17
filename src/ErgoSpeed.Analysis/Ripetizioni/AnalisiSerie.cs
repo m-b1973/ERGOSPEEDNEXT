@@ -16,6 +16,9 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
     public MisureDinamiche? DinamicaEccentrica { get; init; }
 }
 
+/// <summary>Ripetizioni di una serie e, a parte, le salite iniziali che non contano (inizio e fine in secondi).</summary>
+public sealed record EsitoAnalisi(IReadOnlyList<Ripetizione> Ripetizioni, IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali);
+
 public static class AnalisiSerie
 {
     /// <summary>
@@ -27,6 +30,11 @@ public static class AnalisiSerie
     /// stacca il bilanciere. Negli altri non conta la salita per mettersi in posizione, come quella fino alla sbarra.
     /// </summary>
     public static IReadOnlyList<Ripetizione> Analizza(IReadOnlyList<Campione> campioni, ParametriRilevamento p,
+        double massaSistemaKg, double? tempoCorrenteS = null) =>
+        AnalizzaTutto(campioni, p, massaSistemaKg, tempoCorrenteS).Ripetizioni;
+
+    /// <summary>Come Analizza, con anche le salite iniziali scartate, per farle vedere a chi si allena.</summary>
+    public static EsitoAnalisi AnalizzaTutto(IReadOnlyList<Campione> campioni, ParametriRilevamento p,
         double massaSistemaKg, double? tempoCorrenteS = null)
     {
         bool dalVivo = tempoCorrenteS is not null;
@@ -38,15 +46,10 @@ public static class AnalisiSerie
         var fasi = RilevatoreFasi.Trova(segnale, p, soloChiuse: dalVivo);
 
         var ripetizioni = new List<Ripetizione>();
-        bool discesaVista = false;
-        for (int k = p.IniziaConEccentrica ? 0 : PrimaFaseUtile(segnale, fasi); k < fasi.Count; k++)
+        int prima = PrimaFaseUtile(segnale, fasi, p);
+        for (int k = prima; k < fasi.Count; k++)
         {
-            if (fasi[k].Verso != VersoFase.Concentrica)
-            {
-                discesaVista = true;
-                continue;
-            }
-            if (p.IniziaConEccentrica && !discesaVista) continue;
+            if (fasi[k].Verso != VersoFase.Concentrica) continue;
             int vicina = p.IniziaConEccentrica ? k - 1 : k + 1;
             Fase? eccentrica = vicina >= 0 && vicina < fasi.Count && fasi[vicina].Verso == VersoFase.Eccentrica
                 ? fasi[vicina]
@@ -62,19 +65,22 @@ public static class AnalisiSerie
                 DinamicaEccentrica = eccentrica is null ? null : CalcoloDinamica.Misura(segnale, eccentrica, p, massaSistemaKg),
             });
         }
-        return ripetizioni;
+        double Tempo(int i) => segnale.T0 + i / segnale.Fs;
+        return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
+            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList());
     }
 
     /// <summary>Sosta minima tra la salita per mettersi in posizione e la prima ripetizione.</summary>
     private const double SostaInPosizioneS = 1;
 
     /// <summary>
-    /// Esercizi che iniziano in salita: la prima salita è una ripetizione solo se poi si torna giù. Se la salita successiva
+    /// Esercizi che iniziano in discesa: si parte dalla prima discesa. Negli altri la prima salita è una ripetizione solo se poi si torna giù. Se la salita successiva
     /// comincia, dopo una sosta, ancora oltre metà strada, era quella per raggiungere la posizione di partenza (nelle
     /// trazioni, da terra alla sbarra).
     /// </summary>
-    private static int PrimaFaseUtile(SegnaleFiltrato s, IReadOnlyList<Fase> fasi)
+    private static int PrimaFaseUtile(SegnaleFiltrato s, IReadOnlyList<Fase> fasi, ParametriRilevamento p)
     {
+        if (p.IniziaConEccentrica) return fasi.TakeWhile(f => f.Verso != VersoFase.Eccentrica).Count();
         var salite = Enumerable.Range(0, fasi.Count).Where(i => fasi[i].Verso == VersoFase.Concentrica).ToList();
         int prima = 0;
         for (; prima + 1 < salite.Count; prima++)

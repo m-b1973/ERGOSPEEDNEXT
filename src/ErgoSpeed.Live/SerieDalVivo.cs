@@ -39,6 +39,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
 {
     /// <summary>Tempo senza movimento dopo il quale la traccia si ferma e mostra tutta la serie.</summary>
     public const double PausaS = 2;
+    private const double AttesaMassimaS = 10;
 
     private readonly object _lock = new();
     private readonly List<Campione> _campioni = [];
@@ -46,6 +47,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     private readonly Stopwatch _cronometro = new();
     private readonly InseguitoreMovimento _movimento = new(impostazioni.Parametri);
     private IReadOnlyList<Ripetizione> _misure = [];
+    private IReadOnlyList<(double InizioS, double FineS)> _saliteIniziali = [];
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
     private bool _inCorso;
     private bool _partita;
@@ -62,6 +64,21 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     public IReadOnlyList<RipetizioneDalVivo> Ripetizioni
     {
         get { lock (_lock) return _ripetizioni; }
+    }
+
+    /// <summary>Salite prima della prima ripetizione (alzarsi, raggiungere la sbarra): non contano in nessuna misura.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali
+    {
+        get { lock (_lock) return _saliteIniziali; }
+    }
+
+    /// <summary>
+    /// true negli esercizi che iniziano in salita finché la prima ripetizione non è tornata giù: potrebbe essere la salita
+    /// per mettersi in posizione, e in quel caso sparirà.
+    /// </summary>
+    public bool PrimaProvvisoria
+    {
+        get { lock (_lock) return _inCorso && !impostazioni.Parametri.IniziaConEccentrica && _misure is [{ Eccentrica: null }]; }
     }
 
     public event EventHandler<IReadOnlyList<RipetizioneDalVivo>>? RipetizioniAggiornate;
@@ -101,13 +118,16 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
         {
             if (!_inCorso || _campioni.Count == 0) return;
             double adesso = Math.Max(orologio?.Invoke() ?? _cronometro.Elapsed.TotalSeconds, _campioni[^1].TempoS);
-            var misure = AnalisiSerie.Analizza(_campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg, adesso);
+            var analisi = AnalisiSerie.AnalizzaTutto(_campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg, adesso);
+            var misure = analisi.Ripetizioni;
             // la prima "ripetizione" era la salita per mettersi in posizione (trazioni): al suo posto c'è quella vera
             bool sostituita = misure.Count > 0 && _misure.Count > 0
                 && misure[0].Concentrica.InizioS > _misure[0].Concentrica.InizioS + _misure[0].Concentrica.DurataS;
+            bool altraSalita = analisi.SaliteIniziali.Count != _saliteIniziali.Count;
+            _saliteIniziali = analisi.SaliteIniziali;
             // stesso numero di ripetizioni: si notifica solo se l'ultima ha appena chiuso la discesa (esercizi che
             // iniziano in concentrica), senza segnalarla di nuovo come ripetizione nuova
-            if (!sostituita && misure.Count == _misure.Count
+            if (!sostituita && !altraSalita && misure.Count == _misure.Count
                 && (misure.Count == 0 || (misure[^1].Eccentrica is null) == (_misure[^1].Eccentrica is null))) return;
             int primaNuova = sostituita ? misure.Count - 1 : Math.Min(_misure.Count, misure.Count);
             if (sostituita)
@@ -219,6 +239,9 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             if (_campioni.Count == 0 || IntervalloRipetizione.DellaSerie(_misure, _movimento.UltimoMovimentoS) is not { } intervallo)
                 return Traccia(double.MaxValue);
             var (inizio, fine) = intervallo;
+            // anche le salite iniziali, se non c'è in mezzo una lunga attesa
+            for (int i = _saliteIniziali.Count - 1; i >= 0 && inizio - _saliteIniziali[i].FineS <= AttesaMassimaS; i--)
+                inizio = _saliteIniziali[i].InizioS - 0.5;
             int prima = _campioni.FindLastIndex(c => c.TempoS < inizio) + 1;
             int dopo = _campioni.FindIndex(prima, c => c.TempoS > fine);
             finestra = _campioni.GetRange(prima, (dopo < 0 ? _campioni.Count : dopo) - prima);
@@ -262,7 +285,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             }
             _inCorso = false;
             var campioni = _campioni.ToList();
-            _misure = AnalisiSerie.Analizza(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
+            (_misure, _saliteIniziali) = AnalisiSerie.AnalizzaTutto(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
             _ripetizioni = Valuta(_misure);
             _esito = new EsitoSerie(stato, campioni, _ripetizioni);
             primaVolta = true;

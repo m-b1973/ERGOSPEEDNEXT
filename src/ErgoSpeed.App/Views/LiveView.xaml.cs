@@ -183,6 +183,9 @@ public partial class LiveView : UserControl
                 var (da, a) = IntervalloRipetizione.Di(scelta.Misure);
                 if (a >= traccia[0].TempoS && da <= traccia[^1].TempoS) InterazioneGrafici.Evidenzia(plot, da, a);
             }
+            foreach (var (da, a) in _vm?.SaliteIniziali ?? [])
+                if (a > traccia[0].TempoS && da < traccia[^1].TempoS)
+                    InterazioneGrafici.Evidenzia(plot, Math.Max(da, traccia[0].TempoS), Math.Min(a, traccia[^1].TempoS));
             double offset = _vm?.OffsetPosizioneMm ?? 0;
             double[] tempi = traccia.Select(p => p.TempoS).ToArray();
             var posizione = plot.Add.Scatter(tempi, traccia.Select(p => p.PosizioneMm - offset).ToArray());
@@ -207,17 +210,19 @@ public partial class LiveView : UserControl
         if (_vm is null) return;
         double alto = traccia.Max(p => p.PosizioneMm) - offset, basso = traccia.Min(p => p.PosizioneMm) - offset;
         if (alto - basso < 1) return;
-        foreach (var riga in _vm.Righe)
+        void Scrivi(string testo, double centro, ScottPlot.Color colore)
         {
-            var salita = riga.Misure.Concentrica;
-            double centro = salita.InizioS + salita.DurataS / 2;
-            if (centro < traccia[0].TempoS || centro > traccia[^1].TempoS) continue;
-            var numero = plot.Add.Text(riga.Numero.ToString(System.Globalization.CultureInfo.CurrentCulture), centro, alto + (alto - basso) * 0.1);
-            numero.LabelFontColor = Testo;
-            numero.LabelFontSize = 15;
-            numero.LabelBold = true;
-            numero.LabelAlignment = ScottPlot.Alignment.LowerCenter;
+            if (centro < traccia[0].TempoS || centro > traccia[^1].TempoS) return;
+            var scritta = plot.Add.Text(testo, centro, alto + (alto - basso) * 0.1);
+            scritta.LabelFontColor = colore;
+            scritta.LabelFontSize = 15;
+            scritta.LabelBold = true;
+            scritta.LabelAlignment = ScottPlot.Alignment.LowerCenter;
         }
+        foreach (var (da, a) in _vm.SaliteIniziali) Scrivi("non conta", (da + a) / 2, Arancione);
+        foreach (var riga in _vm.Righe)
+            Scrivi(riga.Numero.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                riga.Misure.Concentrica.InizioS + riga.Misure.Concentrica.DurataS / 2, Testo);
         // stesso spazio in alto per le due curve, così i numeri restano liberi
         plot.Axes.SetLimitsY(basso - (alto - basso) * 0.08, alto + (alto - basso) * 0.42);
         double veloce = traccia.Max(p => p.VelocitaMs), lenta = traccia.Min(p => p.VelocitaMs);

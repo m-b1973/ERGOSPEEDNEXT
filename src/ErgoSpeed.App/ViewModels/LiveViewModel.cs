@@ -36,13 +36,13 @@ public sealed partial class ColonnaVisibile(string id, string nome, bool visibil
 }
 
 /// <summary>Una ripetizione nella tabella: i testi delle metriche dell'elenco unico per Id.</summary>
-public sealed class RigaRipetizione(RipetizioneDalVivo r, ContestoMetrica c)
+public sealed class RigaRipetizione(RipetizioneDalVivo r, ContestoMetrica c, bool provvisoria = false)
 {
     public int Numero => r.Numero;
     public Ripetizione Misure => r.Misure;
     public IReadOnlyDictionary<string, string> Testi { get; } = CatalogoMetriche.DiRipetizione.ToDictionary(m => m.Id,
-        m => m.Id == "perdita" ? TestoPerdita(r, m, c) : Formato.Num(m.Valore!(c), m.Formato));
-    public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
+        m => m.Id == "perdita" ? provvisoria ? "provvisoria" : TestoPerdita(r, m, c) : Formato.Num(m.Valore!(c), m.Formato));
+    public Brush Colore => r.Esclusa || provvisoria ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
 
     private static string TestoPerdita(RipetizioneDalVivo r, DefinizioneMetrica m, ContestoMetrica c) =>
         r.Esclusa ? "esclusa" : r.Perdita is null ? "" : Formato.Num(m.Valore!(c), m.Formato) + "%";
@@ -188,6 +188,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     public string TestoAvviaFerma => SerieInCorso ? "FERMA SERIE" : "AVVIA SERIE";
     public bool ConfigurazioneModificabile => !SerieInCorso;
+
+    /// <summary>Salite iniziali che non contano, da segnare nella traccia.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali => _serie?.SaliteIniziali ?? [];
 
     /// <summary>Zero della posizione nella traccia: lo stesso del display.</summary>
     public double OffsetPosizioneMm => _serie?.ZeroMm ?? 0;
@@ -583,21 +586,23 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList(), metrica,
             _sessione?.MassaCorporeaKg ?? double.NaN, _sessione?.ProfiloSerieCorrente?.CaricoVelocita,
             _esercizioSerie?.MvtMs ?? double.NaN);
+        bool provvisoria = _serie?.PrimaProvvisoria == true;
         Righe.Clear();
-        for (int i = 0; i < ripetizioni.Count; i++) Righe.Add(new RigaRipetizione(ripetizioni[i], contesti[i]));
+        for (int i = 0; i < ripetizioni.Count; i++) Righe.Add(new RigaRipetizione(ripetizioni[i], contesti[i], provvisoria));
 
         var ultima = ripetizioni.LastOrDefault(r => !r.Esclusa);
         if (ultima is null)
         {
             ValoreGrande = "–";
             ColoreGrande = Colori.Accento;
-            DettaglioRipetizione = PerditaTesto = "";
+            DettaglioRipetizione = _serie is { SaliteIniziali.Count: > 0 } && ripetizioni.Count == 0 ? "Salita iniziale: non conta" : "";
+            PerditaTesto = "";
         }
         else
         {
             ValoreGrande = ultima.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
             ColoreGrande = Colori.Zona(ultima.Perdita?.Colore);
-            DettaglioRipetizione = $"Ripetizione {ultima.Numero}";
+            DettaglioRipetizione = $"Ripetizione {ultima.Numero}" + (provvisoria ? " (provvisoria)" : "");
             string riferimento = ultima.Perdita?.Tipo == TipoRiferimento.Profilo
                 ? $"rif. profilo {_sessione?.ProfiloSerieCorrente?.Data.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture)}"
                 : "rif. serie";
@@ -626,7 +631,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             _ => null,
         };
         UltimeBarre = new DatiBarre(misura, _ripetizioni.Select(r => Valore(r.Misure)).ToList(),
-            _ripetizioni.Select(r => r.Esclusa ? (ColoreZona?)null : r.Perdita?.Colore ?? ColoreZona.Verde).ToList(), linea);
+            _ripetizioni.Select(r => r.Esclusa || _serie?.PrimaProvvisoria == true ? (ColoreZona?)null : r.Perdita?.Colore ?? ColoreZona.Verde).ToList(), linea);
         BarreAggiornate?.Invoke(this, UltimeBarre);
     }
 
