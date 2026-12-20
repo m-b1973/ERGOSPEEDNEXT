@@ -134,14 +134,22 @@ internal static class TestiGuida
             "Comprende tutta la salita: accelerazione, rallentamento ed eventuale frenata finale. Dipende sia dalla velocità sia " +
             "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più. Nei salti il volo non è compreso.",
         ["durata_ecc"] =
-            "È il tempo impiegato a scendere, dall'alto fino al fondo. La pausa in fondo è esclusa; una breve sosta a metà discesa è compresa. È il valore da controllare " +
+            "È il tempo impiegato a scendere, dall'alto fino al fondo. La fase isometrica in fondo è esclusa; una breve sosta a metà discesa è compresa. È il valore da controllare " +
             "quando si prescrive un ritmo, per esempio 3 secondi di discesa.",
         ["rapporto_ecc_conc"] =
             "Riassume il ritmo della ripetizione in un numero. Esempio: discesa di 2,0 s e salita di 0,8 s = 2,5. Durante la " +
             "serie cala se, con la fatica, la salita rallenta e la discesa resta uguale.",
         ["pausa"] =
-            "È il tempo passato sotto la soglia di 0,05 m/s in fondo al movimento. Nel movimento continuo è brevissimo. " +
-            "Non compare negli esercizi che cominciano con la salita, come lo stacco.",
+            "È il passaggio tra la frenata della discesa e la spinta della salita, spesso chiamato anche fase di ammortizzazione: il " +
+            "bilanciere è quasi fermo, sotto 0,05 m/s, mentre i muscoli smettono di frenare e cominciano a spingere. Il nome dice " +
+            "che il bilanciere non si sposta, non che i muscoli abbiano lunghezza costante. Ha due significati diversi secondo come " +
+            "si esegue. Con una sosta vera in fondo misura la sosta. Nel movimento continuo il bilanciere passa per lo zero in un " +
+            "istante, e allora misura quanto è rapida l'inversione: più forte si frena e si riparte, più è breve. Sui tracciati " +
+            "veri: rimbalzi e salti 0,02–0,05 s, squat continui 0,06–0,13 s, squat con sosta 0,17–0,19 s. Una fase breve sfrutta " +
+            "il rimbalzo elastico dei muscoli; una lunga lo toglie e rende la salita più faticosa. Cambiando il filtro varia di " +
+            "pochi millesimi, ma dipende molto dalla soglia: la stessa inversione vale 0,03 s con 0,03 m/s e 0,07 s con 0,08 m/s. " +
+            "Per questo il numero va confrontato con lo stesso atleta e lo stesso esercizio, non con valori di libri o di pedane " +
+            "di forza. Non compare negli esercizi che cominciano con la salita, come lo stacco.",
         ["tempo_sotto_tensione"] =
             "È la somma delle parti della ripetizione e non comprende il tempo fermo in alto tra una ripetizione e l'altra. " +
             "Serve quando si programma il lavoro a tempo. Senza discesa è uguale alla durata della salita.",

@@ -225,12 +225,17 @@ public static class CatalogoMetriche
         l.Add(new("rapporto_ecc_conc", "Ecc./Conc.", "", GruppoMetrica.Ripetizione,
             "Quante volte la discesa dura più della salita.", "durata della discesa ÷ durata della salita", DovePdf, null,
             "Sopra 1 la discesa è più lenta della salita.", "0.0", true, c => MisureEccentriche.RapportoTempi(c.Ripetizione)));
-        l.Add(new("pausa", "Pausa", "s", GruppoMetrica.Ripetizione,
-            "Tempo fermo tra la fine della discesa e l'inizio della salita.",
-            "inizio della salita − fine della discesa; solo se la discesa viene prima", DoveRip, null,
-            "Una pausa lunga riduce il rimbalzo elastico.", "0.00", false, c => MisureRipetizione.Pausa(c.Ripetizione)));
+        // id "pausa" invariato: è la colonna dell'archivio e delle colonne scelte in Allenamento
+        l.Add(new("pausa", "Fase isometrica", "s", GruppoMetrica.Ripetizione,
+            "Tempo tra la frenata della discesa e la spinta della salita, con il bilanciere quasi fermo.",
+            "inizio della salita − fine della discesa, cioè il tempo sotto 0,05 m/s in fondo; solo se la discesa viene prima",
+            DoveRip,
+            "Cambia di pochi millesimi con il filtro, ma molto con la soglia di 0,05 m/s: confrontare solo valori dello stesso " +
+            "atleta e dello stesso esercizio, non con libri o pedane di forza.",
+            "Brevissima (0,02–0,05 s) = rimbalzo rapido; 0,06–0,13 s = inversione normale; lunga = sosta vera in fondo, meno " +
+            "rimbalzo elastico.", "0.00", false, c => MisureRipetizione.Pausa(c.Ripetizione)));
         l.Add(new("tempo_sotto_tensione", "Tempo sotto tensione", "s", GruppoMetrica.Ripetizione,
-            "Tempo totale in cui i muscoli lavorano nella ripetizione.", "discesa + pausa + salita", DoveRip, null,
+            "Tempo totale in cui i muscoli lavorano nella ripetizione.", "discesa + fase isometrica + salita", DoveRip, null,
             "Più lungo = più lavoro per ripetizione a parità di carico.", "0.00", false,
             c => MisureRipetizione.TempoSottoTensione(c.Ripetizione)));
         l.Add(new("perdita", "Perdita", "%", GruppoMetrica.Ripetizione,

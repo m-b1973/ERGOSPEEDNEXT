@@ -106,6 +106,6 @@ public sealed class EsportazioneExcelTest : IDisposable
 
         var intestazioni = ColonneReport.Ripetizioni.Select(c => c.Intestazione).ToList();
         Assert.True(intestazioni.IndexOf("Durata concentrica (s)") < intestazioni.IndexOf("V media eccentrica (m/s)"));
-        Assert.True(intestazioni.IndexOf("Spostamento eccentrico totale (mm)") < intestazioni.IndexOf("Pausa (s)"));
+        Assert.True(intestazioni.IndexOf("Spostamento eccentrico totale (mm)") < intestazioni.IndexOf("Fase isometrica (s)"));
     }
 }

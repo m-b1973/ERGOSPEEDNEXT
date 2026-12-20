@@ -40,7 +40,7 @@ public static class ColonneReport
 
     /// <summary>
     /// Nell'esportazione delle ripetizioni prima tutte le metriche della salita (concentriche), poi tutte quelle della
-    /// discesa (eccentriche), infine quelle dell'intera ripetizione (rapporto, pausa, perdita, stime).
+    /// discesa (eccentriche), infine quelle dell'intera ripetizione (rapporto, fase isometrica, perdita, stime).
     /// </summary>
     public static BloccoEsportazione Blocco(DefinizioneMetrica m) =>
         m.Id.EndsWith("_ecc", StringComparison.Ordinal) ? BloccoEsportazione.Eccentrica

@@ -182,8 +182,8 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
 - **Per ripetizione.**
   - Restano: rapporto Ecc./Conc., perdita.
   - **Nuove:**
-    - **pausa tra discesa e salita (s)**: inizio della salita − fine della discesa; solo se la discesa precede la salita;
-    - **tempo sotto tensione (s)** = discesa + pausa + salita.
+    - **fase isometrica (s)**, prima "pausa tra discesa e salita": inizio della salita − fine della discesa; solo se la discesa precede la salita;
+    - **tempo sotto tensione (s)** = discesa + fase isometrica + salita.
 - **Relative al peso (nuove).** Forza massima e potenza massima della salita, divise per la massa corporea della sessione (N/kg, W/kg).
 - **Stime dal profilo (nuove).**
   - **% 1RM stimata:** dalla retta carico-velocità dell'ultimo profilo dell'atleta per quell'esercizio, usando la metrica principale. Manca senza profilo, e fuori da 0–150%, dove la retta non vale più.
@@ -213,6 +213,7 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
     - Motivo: vengono dalla derivata seconda o dall'istante di un massimo, che salta da un picco all'altro. Su 31 ripetizioni vere, passando il filtro da 10 a 8, 12 e 15 Hz, velocità, durate e spostamenti cambiano di solito dell'1% o meno; RFD 9% e RFD di frenata 13% (24% e 30% nel decimo peggiore), tempo alla forza massima in salita fino al 78%. In letteratura le misure forza-tempo ricavate dalla posizione hanno una variazione dal 7,7 al 93,6% (Hansen 2011).
     - Restano calcolate e salvate in archivio (nessuna migrazione), così si possono rimettere. Le colonne scelte in Allenamento che non esistono più si ignorano.
     - Forza, potenza massima e potenza media restano, con l'avviso di non leggerle come valori assoluti nei salti (un solo encoder le sovrastima: Cormie 2007).
+  - Fase isometrica (1.0.17, 20 dicembre 2026, su richiesta dell'utente): la "pausa tra discesa e salita" si chiama "Fase isometrica"; id e calcolo invariati, quindi nessuna migrazione. Verifica su 27 ripetizioni vere del 20/12: con il filtro a 8, 12 e 15 Hz cambia di pochi millesimi; con la soglia a 0,03 o 0,08 m/s invece di 0,05 lo stesso salto va da 0,027 a 0,073 s. Nel movimento continuo misura la rapidità dell'inversione (circa 2 × 0,05 m/s ÷ accelerazione in fondo), con una sosta vera misura la sosta. La Guida lo spiega e avverte di confrontarla solo con lo stesso atleta ed esercizio. Nella Guida, gruppo "Come si misura", due grafici di una ripetizione intera di squat e di salto (serie del 20/12 ore 10:37) con velocità, spostamento e forza.
 - **Affidabilità.** Forza e potenza vengono dalla derivata seconda della posizione filtrata (10 Hz) e sono meno precise delle velocità. La Guida lo scrive accanto a ciascuna.
 - **Archivio e sessioni vecchie.**
   - Le nuove metriche si salvano come colonne della ripetizione (migrazione 5).
@@ -342,7 +343,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 - **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici (comprese le curve carico-potenza e potenza-velocità), andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
 - **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni (colonne concentriche ed eccentriche) e uno di profili.
 - **CSV.** Ripetizioni di una sessione (con le colonne eccentriche), con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
-- **Ordine delle colonne delle ripetizioni (1.0.16, 20 dicembre 2026, su richiesta dell'utente).** In CSV ed Excel, dopo le colonne di identità, prima tutte le metriche concentriche, poi tutte le eccentriche, infine quelle dell'intera ripetizione (Ecc./Conc., pausa, tempo sotto tensione, perdita, % 1RM stimata, ripetizioni rimaste). Dentro ogni blocco resta l'ordine dell'elenco unico; Storico, Allenamento e Guida non cambiano.
+- **Ordine delle colonne delle ripetizioni (1.0.16, 20 dicembre 2026, su richiesta dell'utente).** In CSV ed Excel, dopo le colonne di identità, prima tutte le metriche concentriche, poi tutte le eccentriche, infine quelle dell'intera ripetizione (Ecc./Conc., fase isometrica, tempo sotto tensione, perdita, % 1RM stimata, ripetizioni rimaste). Dentro ogni blocco resta l'ordine dell'elenco unico; Storico, Allenamento e Guida non cambiano.
 - **Decisioni del 9 dicembre 2026 sui report.**
   - **Lettori:** i PDF servono sia all'atleta sia all'allenatore. Per questo si apre con un riassunto leggibile (numeri chiave, grafici grandi) e si chiude con le tabelle complete e una breve spiegazione dei termini.
   - **Excel per periodo:** contiene le sessioni che corrispondono ai filtri dello Storico (atleta, esercizio, dal–al), senza il limite di 500 dell'elenco. Se è scelto un esercizio, entrano solo le sue serie.

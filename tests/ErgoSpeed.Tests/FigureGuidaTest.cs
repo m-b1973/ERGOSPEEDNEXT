@@ -33,6 +33,8 @@ public sealed class FigureGuidaTest
 
         Assert.Equal(FigureGuida.Tutte.Select(f => f.Nome).Order(), perGruppo.SelectMany(g => g).Select(f => f.Nome).Order());
         Assert.Contains(perGruppo[GruppoMetrica.Spinta], f => f.Nome == "mpv");
+        Assert.Equal(["segnale", "ripetizione_squat", "ripetizione_salto", "salita_lenta"],
+            perGruppo[GruppoMetrica.Basi].Select(f => f.Nome));
     }
 
     [Fact]

@@ -24,6 +24,8 @@ public static class FigureGuida
     public static IReadOnlyList<FiguraGuida> Tutte { get; } =
     [
         new("segnale", "Dal filo ai numeri, e le fasi", ["base_segnale", "base_fasi"]),
+        new("ripetizione_squat", "Una ripetizione di squat", ["base_fasi", "pausa"]),
+        new("ripetizione_salto", "Una ripetizione di squat con salto", ["base_fasi"]),
         new("salita_lenta", "Fase propulsiva in una salita lenta", ["base_propulsiva"]),
         new("velocita", "Velocità massima (V picco)", ["v_picco", "tempo_picco_v", "spazio_picco_v"]),
         new("discesa", "La discesa controllata", ["v_media_ecc", "v_picco_ecc", "spazio_picco_v_ecc"]),
@@ -32,7 +34,7 @@ public static class FigureGuida
         new("potenza", "Potenza", ["potenza_max", "potenza_media_spinta", "potenza_max_kg"]),
         new("mpv", "MPV: velocità media propulsiva", ["mpv", "percentuale_propulsiva", "v_media"]),
         new("spostamenti", "Spostamenti e durate",
-            ["ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "parziale_ecc", "oltre_iniziale", "durata", "durata_ecc", "rapporto_ecc_conc", "pausa", "tempo_sotto_tensione"]),
+            ["ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "parziale_ecc", "oltre_iniziale", "durata", "durata_ecc", "rapporto_ecc_conc", "tempo_sotto_tensione"]),
         new("perdita", "Perdita di velocità", ["perdita"]),
     ];
 

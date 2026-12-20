@@ -31,7 +31,7 @@ internal static class EsempiGuida
         ["durata"] = "0,345 s fino allo stacco; il volo non conta.",
         ["durata_ecc"] = "1,612 s.",
         ["rapporto_ecc_conc"] = "1,612 ÷ 0,345 = 4,7.",
-        ["pausa"] = "0,568 s.",
+        ["pausa"] = "serie del 20/12: squat continuo 0,088 s, salto 0,047 s; con una sosta vera in fondo 0,19 s.",
         ["tempo_sotto_tensione"] = "1,612 + 0,568 + 0,345 = 2,525 s.",
         ["perdita"] = "Ripetizione 3: (0,954 − 0,871) ÷ 0,954 × 100 = 8,7%.",
         ["forza_max_kg"] = "1865 N ÷ 77 kg = 24,2 N/kg.",
