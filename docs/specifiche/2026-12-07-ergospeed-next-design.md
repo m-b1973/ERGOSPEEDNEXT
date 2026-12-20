@@ -342,6 +342,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
 - **Report PDF per atleta.** Profili carico-velocità e forza-velocità più recenti per esercizio con i grafici (comprese le curve carico-potenza e potenza-velocità), andamento di 1RM, F0, V0 e Pmax nel tempo, e una nota sulla quota di massa corporea usata.
 - **Excel.** Un file per sessione o periodo, con un foglio di ripetizioni (colonne concentriche ed eccentriche) e uno di profili.
 - **CSV.** Ripetizioni di una sessione (con le colonne eccentriche), con separatore `;` e virgola decimale (formato italiano), più i campioni grezzi di una serie.
+- **Ordine delle colonne delle ripetizioni (1.0.16, 20 dicembre 2026, su richiesta dell'utente).** In CSV ed Excel, dopo le colonne di identità, prima tutte le metriche concentriche, poi tutte le eccentriche, infine quelle dell'intera ripetizione (Ecc./Conc., pausa, tempo sotto tensione, perdita, % 1RM stimata, ripetizioni rimaste). Dentro ogni blocco resta l'ordine dell'elenco unico; Storico, Allenamento e Guida non cambiano.
 - **Decisioni del 9 dicembre 2026 sui report.**
   - **Lettori:** i PDF servono sia all'atleta sia all'allenatore. Per questo si apre con un riassunto leggibile (numeri chiave, grafici grandi) e si chiude con le tabelle complete e una breve spiegazione dei termini.
   - **Excel per periodo:** contiene le sessioni che corrispondono ai filtri dello Storico (atleta, esercizio, dal–al), senza il limite di 500 dell'elenco. Se è scelto un esercizio, entrano solo le sue serie.
