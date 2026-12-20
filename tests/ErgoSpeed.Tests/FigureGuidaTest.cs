@@ -38,10 +38,10 @@ public sealed class FigureGuidaTest
     [Fact]
     public void Ricerca_LaFiguraCompareNelGruppoDellaMetricaTrovata()
     {
-        // l'RFD sta nel gruppo Spinta, il suo grafico di solito nel gruppo Forza
-        var perGruppo = FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "rfd"));
+        // la potenza media sta nel gruppo Spinta, il suo grafico di solito nel gruppo Potenza
+        var perGruppo = FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "potenza_media_spinta"));
 
-        Assert.Equal("forza", Assert.Single(perGruppo[GruppoMetrica.Spinta]).Nome);
+        Assert.Equal("potenza", Assert.Single(perGruppo[GruppoMetrica.Spinta]).Nome);
         Assert.Empty(FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "uno_rm")));
     }
 

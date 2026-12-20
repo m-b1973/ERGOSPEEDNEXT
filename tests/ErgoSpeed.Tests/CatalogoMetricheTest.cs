@@ -19,7 +19,7 @@ public sealed class CatalogoMetricheTest
         Assert.Equal(tutte.Count, tutte.Select(m => m.Id).Distinct().Count());
         Assert.Equal(tutte.Count, tutte.Select(m => m.Intestazione).Distinct().Count());
         Assert.All(tutte, m => Assert.True(m.Spiegazione.Length > 0 && m.Formula.Length > 0 && m.ComeLeggere.Length > 0, m.Id));
-        Assert.All(tutte.Where(m => m.Gruppo is GruppoMetrica.Accelerazione or GruppoMetrica.Forza or GruppoMetrica.Potenza),
+        Assert.All(tutte.Where(m => m.Gruppo is GruppoMetrica.Forza or GruppoMetrica.Potenza),
             m => Assert.False(string.IsNullOrWhiteSpace(m.Affidabilita)));
         Assert.All(Enum.GetValues<GruppoMetrica>(), g => Assert.Contains(tutte, m => m.Gruppo == g));
     }
@@ -66,7 +66,7 @@ public sealed class CatalogoMetricheTest
     {
         Assert.Equal(
             new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "durata",
-                    "percentuale_propulsiva", "potenza_media_spinta", "rfd", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc", "rfd_ecc",
+                    "percentuale_propulsiva", "potenza_media_spinta", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc",
                     "rapporto_ecc_conc" }.Order(),
             CatalogoMetriche.Principali.Select(m => m.Id).Order());
         Assert.Equal("Potenza media di spinta (W)", CatalogoMetriche.Tutte.Single(m => m.Id == "potenza_media_spinta").Intestazione);
@@ -92,7 +92,7 @@ public sealed class CatalogoMetricheTest
     [Fact]
     public void Cerca_SenzaMaiuscoleNeAccenti()
     {
-        Assert.Contains(CatalogoMetriche.Cerca("rfd"), m => m.Id == "rfd");
+        Assert.Contains(CatalogoMetriche.Cerca("mpv"), m => m.Id == "mpv");
         Assert.Contains(CatalogoMetriche.Cerca("velocita"), m => m.Id == "v_media");
         Assert.Equal(CatalogoMetriche.Tutte.Count, CatalogoMetriche.Cerca("  ").Count());
     }
@@ -111,8 +111,25 @@ public sealed class CatalogoMetricheTest
         var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
 
         Assert.All(tolte, t => { Assert.DoesNotContain(t, id); Assert.DoesNotContain(t + "_ecc", id); });
-        // in salita accelerazione e forza massima sono lo stesso istante (F = m · (a + g))
-        Assert.All(new[] { "acc_max", "tempo_acc_max", "spazio_acc_max" }, t => Assert.DoesNotContain(t, id));
+    }
+
+    [Fact]
+    public void PocoAffidabiliConLEncoderAFilo_NonCiSono()
+    {
+        // 20/12/2026, scelta dell'utente: dipendono più dal filtro che dal gesto (letteratura e prova su 31 ripetizioni vere)
+        string[] tolte = ["rfd", "rfd_ecc", "acc_max", "acc_max_ecc", "tempo_acc_max", "tempo_acc_max_ecc", "spazio_acc_max",
+                          "spazio_acc_max_ecc", "tempo_forza_max", "tempo_forza_max_ecc", "spazio_forza_max", "spazio_forza_max_ecc",
+                          "tempo_potenza_max", "tempo_potenza_max_ecc", "spazio_potenza_max", "spazio_potenza_max_ecc",
+                          "tempo_picco_v_ecc"];
+        var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
+
+        Assert.All(tolte, t => Assert.DoesNotContain(t, id));
+        // quelle che restano ci sono ancora, e nessun testo rimanda a una metrica tolta
+        Assert.All(new[] { "forza_max", "forza_max_ecc", "potenza_max", "potenza_max_ecc", "potenza_media_spinta", "tempo_picco_v",
+                           "spazio_picco_v", "spazio_picco_v_ecc" }, t => Assert.Contains(t, id));
+        Assert.All(CatalogoMetriche.Tutte, m => Assert.All(
+            new[] { "RFD", "ccelerazione massima", "alla forza massima", "alla potenza massima" },
+            t => Assert.DoesNotContain(t, string.Join(" ", m.Nome, m.Spiegazione, m.Formula, m.ComeLeggere, m.Dettagli, m.Esempio, m.Affidabilita))));
     }
 
     [Fact]
@@ -150,9 +167,6 @@ public sealed class CatalogoMetricheTest
             else if (m.Spiegazione.StartsWith("Salita", StringComparison.Ordinal))
                 Assert.DoesNotContain("in discesa", testo, StringComparison.OrdinalIgnoreCase);
         }
-        // l'accelerazione si misura nel verso della fase: in discesa è la caduta, non la frenata
-        Assert.All(CatalogoMetriche.Tutte.Where(m => m.Gruppo == GruppoMetrica.Accelerazione),
-            m => Assert.DoesNotContain("frenata", m.Spiegazione, StringComparison.OrdinalIgnoreCase));
     }
 }
 

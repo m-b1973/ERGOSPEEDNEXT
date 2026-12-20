@@ -12,7 +12,7 @@ internal static class TestiGuida
             "Il sensore misura una sola cosa: di quanto è uscito il filo, un campione ogni millimetro, con l'istante preciso. " +
             "Tutto il resto si ricava da lì. La velocità dice quanto in fretta cambia la posizione, l'accelerazione quanto in " +
             "fretta cambia la velocità. A ogni passaggio i piccoli disturbi si ingrandiscono: per questo le misure di spazio e " +
-            "durata sono le più precise, poi vengono le velocità, e infine accelerazione, forza, potenza e RFD.",
+            "durata sono le più precise, poi vengono le velocità, e infine forza e potenza.",
         ["base_fasi"] =
             "La salita (concentrica) è il tratto in cui si solleva il carico, la discesa (eccentrica) quello in cui lo si riporta " +
             "giù. L'inizio e la fine sono i punti in cui la velocità supera e poi scende sotto 0,05 m/s: i pochi millimetri " +
@@ -58,9 +58,6 @@ internal static class TestiGuida
             "Dice quanto dura la parte di salita che porta alla velocità massima, quella in cui la forza supera il peso. " +
             "Confrontata con la durata dice quanta parte della salita serve a prendere velocità. Da non confondere con la fase " +
             "propulsiva, che continua anche dopo il picco finché si spinge.",
-        ["tempo_picco_v_ecc"] =
-            "Divide la discesa in due: fino a questo istante il carico prende velocità, da qui in poi l'atleta lo frena. " +
-            "Durata della discesa meno questo tempo = durata della frenata.",
         ["spazio_picco_v"] =
             "È la strada fatta dall'inizio della salita fino al punto in cui la velocità è massima; lo spostamento concentrico è " +
             "invece quella di tutta la salita. Esempio: 420 mm con spostamento 700 mm vuol dire picco al 60% del movimento. Se, a " +
@@ -68,18 +65,6 @@ internal static class TestiGuida
         ["spazio_picco_v_ecc"] =
             "È la strada fatta scendendo prima di cominciare a frenare. Più il valore è vicino allo spazio totale della discesa, " +
             "più la frenata è concentrata negli ultimi centimetri.",
-
-        // Accelerazione (solo discesa)
-        ["acc_max_ecc"] =
-            "Dice quanto ci si lascia andare nella discesa. 0 = velocità costante, 9,81 m/s² = caduta libera. Per la " +
-            "salita non c'è una colonna corrispondente: l'accelerazione massima cade nello stesso istante della forza massima e si " +
-            "ricava da lei (forza massima ÷ massa del sistema − 9,81), quindi ripeteva la stessa informazione.",
-        ["tempo_acc_max_ecc"] =
-            "Segna l'istante di massimo scarico: il momento in cui l'atleta sostiene meno il carico. È anche il punto da cui " +
-            "parte la misura della RFD di frenata, che va dalla forza minima alla massima.",
-        ["spazio_acc_max_ecc"] =
-            "È la strada fatta fino all'istante di massimo scarico. Un valore piccolo vuol dire che ci si lascia andare subito, " +
-            "uno grande che la discesa comincia controllata e accelera più in basso.",
 
         // Forza
         ["forza_max"] =
@@ -93,25 +78,6 @@ internal static class TestiGuida
             "In discesa la forza serve a trattenere il carico: sotto il peso lo si lascia scendere più in fretta, sopra il peso lo si " +
             "frena. Il valore massimo arriva di solito in fondo, all'inversione, e misura quanto è intensa la frenata. " +
             "Scendendo piano resta vicino al peso. Se la discesa comincia in volo, dopo un salto, misura l'atterraggio.",
-        ["tempo_forza_max"] =
-            "Negli esercizi che cominciano con la discesa è spesso vicino a 0: la forza è già alta all'uscita dal fondo, quando si " +
-            "inverte il movimento. Se si parte da fermi, dice quanto tempo serve per arrivare al massimo. È anche il tempo usato " +
-            "per calcolare l'RFD.",
-        ["tempo_forza_max_ecc"] =
-            "Confrontato con la durata della discesa dice quando arriva la frenata più forte: se coincide quasi con la fine, si frena " +
-            "tutto in fondo; se arriva prima, la frenata è distribuita.",
-        ["spazio_forza_max"] =
-            "Indica il punto del movimento in cui si produce più forza: 0 mm vuol dire subito, all'uscita dal fondo. " +
-            "Rapportato allo spostamento concentrico permette di confrontare atleti con altezze diverse.",
-        ["spazio_forza_max_ecc"] =
-            "Indica a che profondità la frenata è più forte. Vicino allo spazio totale della discesa vuol dire che si " +
-            "frena sul fondo.",
-        ["rfd_ecc"] =
-            "Misura la capacità di passare in fretta dal lasciar scendere il carico al frenarlo. È la pendenza media della forza nel " +
-            "tratto tra i due istanti, non la pendenza massima. Esempio: da 400 N a 1.200 N in 0,20 s = 4.000 N/s. Scendendo " +
-            "piano la forza oscilla intorno al peso e la pendenza sarebbe casuale: per questo resta vuota se la forza massima non " +
-            "arriva a 1,2 volte il peso. Nei salti consecutivi la discesa comincia in volo e il valore, molto alto, misura " +
-            "l'atterraggio: non va confrontato con quello di una discesa controllata.",
 
         // Potenza
         ["potenza_max"] =
@@ -121,16 +87,6 @@ internal static class TestiGuida
         ["potenza_max_ecc"] =
             "È la potenza che i muscoli assorbono, non quella che producono: forza con cui si trattiene il carico per velocità di " +
             "discesa. Cresce scendendo più in fretta e frenando più forte.",
-        ["tempo_potenza_max"] =
-            "Sta di solito tra il tempo alla forza massima e il tempo al picco di velocità, perché la potenza è il prodotto delle due.",
-        ["tempo_potenza_max_ecc"] =
-            "È l'istante in cui si assorbe più energia. Sta di solito tra il picco di velocità della discesa e la forza massima di " +
-            "frenata.",
-        ["spazio_potenza_max"] =
-            "È la posizione in cui forza e velocità insieme rendono di più. Utile per capire in quale parte del movimento " +
-            "lavorare per la potenza.",
-        ["spazio_potenza_max_ecc"] =
-            "È la profondità a cui si assorbe più energia. Un valore vicino al fondo indica una frenata tardiva e intensa.",
 
         // Spinta
         ["mpv"] =
@@ -148,9 +104,6 @@ internal static class TestiGuida
             "confrontare carichi diversi, per vedere a quale si produce più potenza. " +
             "La forza media di spinta non ha una colonna: quando la spinta è tutta la salita è sempre uguale al peso del " +
             "sistema. Resta usata nel profilo forza-velocità.",
-        ["rfd"] =
-            "È la pendenza media della forza tra l'inizio della salita e il suo massimo, non la pendenza massima. Ha senso " +
-            "soprattutto quando si parte da fermi (stacco, squat con pausa). Esempio: da 900 N a 1.500 N in 0,15 s = 4.000 N/s.",
 
         // Ripetizione
         ["ampiezza"] =

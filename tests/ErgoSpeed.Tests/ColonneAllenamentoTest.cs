@@ -25,8 +25,15 @@ public sealed class ColonneAllenamentoTest
     [Fact]
     public void ScriviELeggi_AndataERitorno_AncheNessuna()
     {
-        Assert.True(ColonneAllenamento.Leggi(ColonneAllenamento.Scrivi(["rfd", "durata"])).SetEquals(["rfd", "durata"]));
+        Assert.True(ColonneAllenamento.Leggi(ColonneAllenamento.Scrivi(["forza_max", "durata"])).SetEquals(["forza_max", "durata"]));
         Assert.Empty(ColonneAllenamento.Leggi(ColonneAllenamento.Scrivi([])));
+    }
+
+    [Fact]
+    public void Leggi_ScelteSalvateConMetricheTolte_RestanoLeAltre()
+    {
+        Assert.True(ColonneAllenamento.Leggi("rfd;durata;tempo_forza_max").SetEquals(["durata"]));
+        Assert.Equal(ColonneAllenamento.Predefinite, ColonneAllenamento.Leggi("rfd;rfd_ecc"));
     }
 
     [Fact]
@@ -35,6 +42,6 @@ public sealed class ColonneAllenamentoTest
         var vMedia = CatalogoMetriche.DiRipetizione.Single(m => m.Id == "v_media");
 
         Assert.True(ColonneAllenamento.Visibile(vMedia, new HashSet<string> { "mpv" }));
-        Assert.False(ColonneAllenamento.Visibile(vMedia, new HashSet<string> { "rfd" }));
+        Assert.False(ColonneAllenamento.Visibile(vMedia, new HashSet<string> { "durata" }));
     }
 }
