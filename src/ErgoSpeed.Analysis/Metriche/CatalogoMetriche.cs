@@ -36,7 +36,7 @@ public static class CatalogoMetriche
 
     /// <summary>Colonne di partenza della tabella di Allenamento; le altre si aggiungono con il pulsante Colonne….</summary>
     public static IReadOnlyList<string> PredefiniteAllenamento { get; } =
-        ["mpv", "v_media", "v_picco", "ampiezza", "ampiezza_ecc", "durata", "durata_ecc", "potenza_media_spinta", "perdita"];
+        ["mpv", "v_media", "v_picco", "ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "durata", "durata_ecc", "potenza_media_spinta", "perdita"];
 
     public static IReadOnlyList<DefinizioneMetrica> Tutte { get; } = Costruisci();
     public static IReadOnlyList<DefinizioneMetrica> DiRipetizione { get; } = Tutte.Where(m => m.Valore is not null).ToList();
@@ -241,6 +241,23 @@ public static class CatalogoMetriche
             "|posizione a fine fase − posizione a inizio fase|", "Controlla che il movimento sia completo e sempre uguale.",
             "0", true, true, f => f.AmpiezzaMm,
             leggereDiscesa: "Di solito è simile a quello concentrico: se è molto diverso, la ripetizione potrebbe essere incompleta.");
+        int totale = l.FindIndex(m => m.Id == "ampiezza_ecc");
+        l[totale] = l[totale] with { Nome = "Spostamento eccentrico totale" };
+        l.Insert(totale, new("da_iniziale_ecc", "Spostamento eccentrico dalla posizione iniziale", "mm", GruppoMetrica.Ripetizione,
+            "Discesa (eccentrica): dalla posizione iniziale (nello squat, in piedi) al punto più basso, cioè la profondità.",
+            "posizione all'inizio della prima discesa della serie − posizione nel punto più basso", DovePdf, null,
+            "È la misura da guardare per confrontare serie ed esercizi: la forza dipende dall'angolo, e quindi dalla profondità.", "0",
+            true, c => c.Ripetizione.EccentricoDaInizialeMm));
+        l.Add(new("parziale_ecc", "Spostamento eccentrico parziale", "mm", GruppoMetrica.Ripetizione,
+            "Discesa (eccentrica): la parte fatta sopra la posizione iniziale, quando si parte sulle punte o da un salto.",
+            "spostamento eccentrico totale − spostamento eccentrico dalla posizione iniziale", DoveRip, null,
+            "Vicino a 0 = discesa cominciata dalla posizione iniziale. Positivo = cominciata più in alto, negativo = più in basso.", "0",
+            false, c => c.Ripetizione.EccentricoParzialeMm));
+        l.Add(new("oltre_iniziale", "Spostamento concentrico oltre la posizione iniziale", "mm", GruppoMetrica.Ripetizione,
+            "Salita (concentrica): quanto si sale oltre la posizione iniziale, andando sulle punte o saltando.",
+            "posizione a fine salita − posizione all'inizio della prima discesa della serie", DoveRip, null,
+            "Vicino a 0 = ritorno alla posizione iniziale. Positivo = punte o salto, negativo = salita incompleta.", "0",
+            false, c => c.Ripetizione.ConcentricoOltreInizialeMm));
         Fase("durata", "Durata", "s", GruppoMetrica.Ripetizione, "quanto dura la fase.", "fine della fase − inizio della fase",
             "Più breve = salita più veloce.", "0.00", true, true, f => f.DurataS,
             leggereDiscesa: "Più lunga = discesa più controllata.");

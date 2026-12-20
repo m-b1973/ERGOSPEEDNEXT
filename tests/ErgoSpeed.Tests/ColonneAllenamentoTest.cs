@@ -6,11 +6,12 @@ namespace ErgoSpeed.Tests;
 public sealed class ColonneAllenamentoTest
 {
     [Fact]
-    public void Predefinite_OttoFondamentali_PrimeNellaScelta()
+    public void Predefinite_NoveFondamentali_PrimeNellaScelta()
     {
-        Assert.Equal(8, ColonneAllenamento.Predefinite.Count);
+        Assert.Equal(9, ColonneAllenamento.Predefinite.Count);
         Assert.Contains("ampiezza_ecc", ColonneAllenamento.Predefinite);
-        Assert.True(ColonneAllenamento.Scelte.Take(8).All(m => ColonneAllenamento.Predefinite.Contains(m.Id)));
+        Assert.Contains("da_iniziale_ecc", ColonneAllenamento.Predefinite);
+        Assert.True(ColonneAllenamento.Scelte.Take(9).All(m => ColonneAllenamento.Predefinite.Contains(m.Id)));
         Assert.Equal(CatalogoMetriche.DiRipetizione.Count - 1, ColonneAllenamento.Scelte.Count);
     }
 

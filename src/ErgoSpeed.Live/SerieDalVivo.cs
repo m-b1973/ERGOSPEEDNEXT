@@ -48,6 +48,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     private readonly InseguitoreMovimento _movimento = new(impostazioni.Parametri);
     private IReadOnlyList<Ripetizione> _misure = [];
     private IReadOnlyList<(double InizioS, double FineS)> _saliteIniziali = [];
+    private IReadOnlyList<(double InizioS, double FineS)> _atterraggi = [];
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
     private bool _inCorso;
     private bool _partita;
@@ -70,6 +71,12 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     public IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali
     {
         get { lock (_lock) return _saliteIniziali; }
+    }
+
+    /// <summary>Atterraggi ammortizzati dopo un salto: non sono ripetizioni e non contano in nessuna misura.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> Atterraggi
+    {
+        get { lock (_lock) return _atterraggi; }
     }
 
     /// <summary>
@@ -125,6 +132,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
                 && misure[0].Concentrica.InizioS > _misure[0].Concentrica.InizioS + _misure[0].Concentrica.DurataS;
             bool altraSalita = analisi.SaliteIniziali.Count != _saliteIniziali.Count;
             _saliteIniziali = analisi.SaliteIniziali;
+            _atterraggi = analisi.Atterraggi;
             // stesso numero di ripetizioni: si notifica solo se l'ultima ha appena chiuso la discesa (esercizi che
             // iniziano in concentrica), senza segnalarla di nuovo come ripetizione nuova
             if (!sostituita && !altraSalita && misure.Count == _misure.Count
@@ -285,7 +293,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             }
             _inCorso = false;
             var campioni = _campioni.ToList();
-            (_misure, _saliteIniziali) = AnalisiSerie.AnalizzaTutto(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
+            (_misure, _saliteIniziali, _atterraggi) = AnalisiSerie.AnalizzaTutto(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
             _ripetizioni = Valuta(_misure);
             _esito = new EsitoSerie(stato, campioni, _ripetizioni);
             primaVolta = true;

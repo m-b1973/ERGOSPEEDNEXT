@@ -5,7 +5,7 @@ namespace ErgoSpeed.Data;
 public sealed partial class Archivio
 {
     /// <summary>
-    /// Calcola le metriche estese delle serie salvate prima della migrazione 5, ricostruendo le fasi dai campioni grezzi.
+    /// Calcola le metriche estese e gli spostamenti dalla posizione iniziale delle serie salvate prima delle migrazioni 5 e 8, ricostruendo le fasi dai campioni grezzi.
     /// Le serie senza campioni (importate da riepilogo) o con campioni illeggibili vengono solo segnate, così l'avvio non
     /// si blocca e la serie resta con "–". Usa la direzione e la quota di massa corporea attuali dell'esercizio: se sono
     /// cambiate dopo la registrazione, le forze ricalcolate non corrispondono a quelle di allora. Restituisce il numero di
@@ -25,6 +25,7 @@ public sealed partial class Archivio
         foreach (long id in daFare)
         {
             var misure = new List<(MisureDinamiche?, MisureDinamiche?)>();
+            var daIniziale = new List<(double, double, double)>();
             IReadOnlyList<RipetizioneArchiviata> ripetizioni;
             try
             {
@@ -34,8 +35,10 @@ public sealed partial class Archivio
                 if (esercizi.TryGetValue(serie.EsercizioId, out var esercizio))
                 {
                     double massa = serie.CaricoKg + esercizio.QuotaMassaCorporea * sessione.MassaCorporeaKg;
-                    misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni,
-                        serie.Ripetizioni.Select(x => x.Misure).ToList(), esercizio.ConcentricaVersoAlto, massa));
+                    var rilevate = serie.Ripetizioni.Select(x => x.Misure).ToList();
+                    misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni, rilevate, esercizio.ConcentricaVersoAlto, massa));
+                    daIniziale.AddRange(RicostruzioneFasi.DallaPosizioneIniziale(serie.Campioni, rilevate,
+                        esercizio.ConcentricaVersoAlto, esercizio.IniziaConEccentrica));
                 }
             }
             catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException
@@ -43,16 +46,18 @@ public sealed partial class Archivio
             {
                 // campioni illeggibili: la serie resta senza metriche estese, ma viene segnata per non riprovarci a ogni avvio
                 misure.Clear();
+                daIniziale.Clear();
                 ripetizioni = LeggiSerie(id, conCampioni: false).Ripetizioni;
             }
-            ScriviDinamiche(id, ripetizioni, misure);
+            ScriviDinamiche(id, ripetizioni, misure, daIniziale);
             if (misure.Any(m => m.Item1 is not null)) ricalcolate++;
         }
         return ricalcolate;
     }
 
     private void ScriviDinamiche(long serieId, IReadOnlyList<RipetizioneArchiviata> ripetizioni,
-        IReadOnlyList<(MisureDinamiche? Salita, MisureDinamiche? Discesa)> misure)
+        IReadOnlyList<(MisureDinamiche? Salita, MisureDinamiche? Discesa)> misure,
+        IReadOnlyList<(double Discesa, double Salita, double Totale)> daIniziale)
     {
         using var c = Apri();
         using var t = c.BeginTransaction();
@@ -62,10 +67,15 @@ public sealed partial class Archivio
         {
             var (salita, discesa) = k < misure.Count ? misure[k] : (null, null);
             var parametri = new List<(string, object?)> { ("$s", serieId), ("$n", ripetizioni[k].Misure.Numero) };
+            var (fondo, oltre, totale) = k < daIniziale.Count ? daIniziale[k] : (double.NaN, double.NaN, double.NaN);
+            parametri.Add(("$di", Finito(fondo)));
+            parametri.Add(("$oi", Finito(oltre)));
+            parametri.Add(("$to", Finito(totale)));
             parametri.AddRange(Dinamica(salita).Select((v, i) => ("$c" + i, Finito(v))));
             parametri.AddRange(Dinamica(discesa).Select((v, i) => ("$e" + i, Finito(v))));
             using var cmd = Comando(c, t,
-                $"UPDATE Ripetizione SET {assegnazioni}, DinamicaCalcolata = 1 WHERE SerieId = $s AND Numero = $n",
+                $"UPDATE Ripetizione SET {assegnazioni}, EccDaInizialeMm = $di, ConOltreInizialeMm = $oi, EccAmpiezzaMm = COALESCE($to, EccAmpiezzaMm), DinamicaCalcolata = 1 " +
+                "WHERE SerieId = $s AND Numero = $n",
                 [.. parametri]);
             cmd.ExecuteNonQuery();
         }

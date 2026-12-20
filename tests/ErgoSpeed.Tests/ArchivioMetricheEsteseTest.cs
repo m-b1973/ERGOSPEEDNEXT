@@ -32,6 +32,43 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
         cmd.ExecuteNonQuery();
     }
 
+    private const string TogliMigrazione8 =
+        "ALTER TABLE Ripetizione DROP COLUMN EccDaInizialeMm; ALTER TABLE Ripetizione DROP COLUMN ConOltreInizialeMm; ";
+
+    [Fact]
+    public void DallaPosizioneIniziale_SalvateRilette_ERicalcolateNelleSerieVecchie()
+    {
+        long id = SalvaSquat();
+        var originale = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
+        Assert.Equal(600, originale.EccentricoDaInizialeMm, 8.0);
+        Assert.Equal(0, originale.ConcentricoOltreInizialeMm, 8.0);
+        Esegui(TogliMigrazione8 + "PRAGMA user_version = 7"); // come una serie salvata con la 1.0.11
+
+        _db.Archivio.Inizializza();
+
+        var ricalcolata = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
+        Assert.Equal(originale.EccentricoDaInizialeMm, ricalcolata.EccentricoDaInizialeMm, 6);
+        Assert.Equal(originale.ConcentricoOltreInizialeMm, ricalcolata.ConcentricoOltreInizialeMm, 6);
+        Assert.Equal(0, _db.Archivio.RicalcolaMetricheEstese());
+    }
+
+    [Fact]
+    public void Migrazione9_AggiornaLoSpostamentoEccentricoTotale_LeSerieSenzaCampioniNo()
+    {
+        long id = SalvaSquat();
+        double atteso = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure.Eccentrica!.AmpiezzaMm;
+        long sessione = _db.Archivio.LeggiSerie(id).SessioneId;
+        long importata = _db.Archivio.SalvaSerie(new SerieDaSalvare(sessione, _db.Esercizio("Squat").Id, 60, StatoSerie.Completa,
+            "importato", 0.1, MetricaPrincipale.VelocitaMedia, [], [new RipetizioneArchiviata(DatiReportProva.Rip(1, 0.9, 0.8), false, null)]));
+        double diPrima = _db.Archivio.LeggiSerie(importata).Ripetizioni[0].Misure.Eccentrica!.AmpiezzaMm;
+        Esegui($"UPDATE Ripetizione SET EccAmpiezzaMm = EccAmpiezzaMm - 11 WHERE SerieId = {id}; PRAGMA user_version = 8");
+
+        _db.Archivio.Inizializza();
+
+        Assert.Equal(atteso, _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure.Eccentrica!.AmpiezzaMm, 6);
+        Assert.Equal(diPrima, _db.Archivio.LeggiSerie(importata).Ripetizioni[0].Misure.Eccentrica!.AmpiezzaMm);
+    }
+
     [Fact]
     public void SerieNuova_SalvaERileggeLeMetricheEstese()
     {
@@ -50,7 +87,7 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
         long id = SalvaSquat();
         var originale = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure;
         // come una serie salvata con la 1.0.4: RFD di frenata mai calcolata, metriche già segnate come fatte
-        Esegui("UPDATE Ripetizione SET EccRfdNs = NULL; DROP TABLE ObiettivoProfondita; PRAGMA user_version = 5");
+        Esegui("UPDATE Ripetizione SET EccRfdNs = NULL; DROP TABLE ObiettivoProfondita; " + TogliMigrazione8 + "PRAGMA user_version = 5");
 
         _db.Archivio.Inizializza();
 

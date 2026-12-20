@@ -115,6 +115,27 @@ public class SerieDalVivoTest
     }
 
     [Fact]
+    public async Task SaltiSingoli_LAtterraggioNonCompareMaiComeRipetizione()
+    {
+        var serie = Crea();
+        var campioni = DallaPosizioneInizialeTest.SaltoSingolo(DallaPosizioneInizialeTest.SaltoSingolo(new Traiettoria(700).Fermo(0.5))).Campioni();
+        var nuove = new List<int>();
+        serie.NuovaRipetizione += (_, r) => nuove.Add(r.Numero);
+        await serie.AvviaAsync();
+
+        double prima = 0;
+        for (double t = 0.05; t <= campioni[^1].TempoS; prima = t, t += 0.05)
+        {
+            _adesso = _sensore.EmettiFinoA(campioni, t, daS: prima);
+            serie.Aggiorna();
+        }
+
+        Assert.Equal([1, 2], nuove);
+        Assert.Equal(2, serie.Atterraggi.Count);
+        Assert.Equal(2, (await serie.FermaAsync()).Ripetizioni.Count);
+    }
+
+    [Fact]
     public async Task Trazioni_LaSalitaAllaSbarra_LasciaIlPostoAllaPrimaTrazione()
     {
         var serie = new SerieDalVivo(_sensore, Impostazioni with { Parametri = new ParametriRilevamento { IniziaConEccentrica = false } }, () => _adesso);

@@ -23,4 +23,11 @@ public static class RicostruzioneFasi
 
         return ripetizioni.Select(r => (Misura(r.Concentrica), Misura(r.Eccentrica))).ToList();
     }
+
+    /// <summary>Spostamenti dalla posizione iniziale per le serie salvate prima della 1.0.12; NaN senza campioni.</summary>
+    public static IReadOnlyList<(double Discesa, double Salita, double Totale)> DallaPosizioneIniziale(IReadOnlyList<Campione> campioni,
+        IReadOnlyList<Ripetizione> ripetizioni, bool concentricaVersoAlto, bool iniziaConEccentrica) =>
+        campioni.Count < 2
+            ? ripetizioni.Select(_ => (double.NaN, double.NaN, double.NaN)).ToList()
+            : PosizioneIniziale.Misura(ElaborazioneSegnale.Elabora(campioni), ripetizioni, concentricaVersoAlto, iniziaConEccentrica);
 }

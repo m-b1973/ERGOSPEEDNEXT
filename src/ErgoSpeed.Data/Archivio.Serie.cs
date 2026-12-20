@@ -16,6 +16,8 @@ public sealed partial class Archivio
     private static readonly string ColonneDinamica = string.Join(", ",
         new[] { "Con", "Ecc" }.SelectMany(f => MisureDinamiche.Nomi.Select(n => f + n)));
 
+    private const string ColonneDaIniziale = "DinamicaCalcolata, EccDaInizialeMm, ConOltreInizialeMm";
+
     /// <summary>Nuova sessione; la massa corporea viene registrata anche nello storico dell'atleta (§11).</summary>
     public long CreaSessione(long atletaId, DateTime dataOra, double massaCorporeaKg,
         TipoSessione tipo = TipoSessione.Allenamento, string? note = null, double? zonaMinPercento = null,
@@ -66,7 +68,7 @@ public sealed partial class Archivio
             ("$id", id), ("$d", CodificaCampioni.Comprimi(s.Campioni)), ("$v", CodificaCampioni.Versione));
         campioni.ExecuteNonQuery();
 
-        string segnaposti = string.Join(", ", Enumerable.Range(0, 54).Select(i => "$p" + i));
+        string segnaposti = string.Join(", ", Enumerable.Range(0, 56).Select(i => "$p" + i));
         foreach (var r in s.Ripetizioni)
         {
             var m = r.Misure;
@@ -81,10 +83,10 @@ public sealed partial class Archivio
                 m.Propulsiva.DurataPropulsivaS, m.Propulsiva.PercentualePropulsiva, m.Propulsiva.MpvMs,
                 m.Propulsiva.ForzaMediaN, m.Propulsiva.PotenzaMediaW, m.Propulsiva.PotenzaPiccoW,
                 .. Dinamica(m.DinamicaConcentrica), .. Dinamica(m.DinamicaEccentrica),
-                m.DinamicaConcentrica is null ? 0 : 1,
+                m.DinamicaConcentrica is null ? 0 : 1, m.EccentricoDaInizialeMm, m.ConcentricoOltreInizialeMm,
             ];
             using var rip = Comando(c, t,
-                $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}, {ColonneDinamica}, DinamicaCalcolata) VALUES ($id, {segnaposti})",
+                $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}, {ColonneDinamica}, {ColonneDaIniziale}) VALUES ($id, {segnaposti})",
                 [("$id", id), .. valori.Select((v, i) => ("$p" + i, Finito(v)))]);
             rip.ExecuteNonQuery();
         }
@@ -124,7 +126,7 @@ public sealed partial class Archivio
 
     private static List<RipetizioneArchiviata> LeggiRipetizioni(SqliteConnection c, long serieId)
     {
-        using var cmd = Comando(c, null, $"SELECT {ColonneRipetizione}, {ColonneDinamica}, DinamicaCalcolata FROM Ripetizione WHERE SerieId = $id ORDER BY Numero",
+        using var cmd = Comando(c, null, $"SELECT {ColonneRipetizione}, {ColonneDinamica}, {ColonneDaIniziale} FROM Ripetizione WHERE SerieId = $id ORDER BY Numero",
             ("$id", serieId));
         using var r = cmd.ExecuteReader();
         var elenco = new List<RipetizioneArchiviata>();
@@ -145,6 +147,8 @@ public sealed partial class Archivio
             {
                 DinamicaConcentrica = LeggiDinamica(23),
                 DinamicaEccentrica = eccentrica is null ? null : LeggiDinamica(38),
+                EccentricoDaInizialeMm = D(r, 54),
+                ConcentricoOltreInizialeMm = D(r, 55),
             };
             elenco.Add(new RipetizioneArchiviata(ripetizione, r.GetInt64(1) != 0, r.IsDBNull(2) ? null : r.GetDouble(2)));
         }

@@ -92,6 +92,14 @@ internal static class Migrazioni
             EsercizioId INTEGER NOT NULL REFERENCES Esercizio(Id) ON DELETE CASCADE,
             Mm REAL NOT NULL, PRIMARY KEY (AtletaId, EsercizioId));
         """,
+        // 1.0.12: spostamenti dalla posizione iniziale; come nella 1.0.5 le serie con campioni si ricalcolano all'avvio
+        """
+        ALTER TABLE Ripetizione ADD COLUMN EccDaInizialeMm REAL;
+        ALTER TABLE Ripetizione ADD COLUMN ConOltreInizialeMm REAL;
+        UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);
+        """,
+        // 1.0.13: discesa misurata fino al punto più basso, non fino a quando rallenta sotto la soglia
+        "UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);\n",
     ];
 
     public static int VersioneCorrente => Passi.Length;

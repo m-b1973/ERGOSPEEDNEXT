@@ -124,7 +124,7 @@ public static class PdfSessione
         }
         c.Item().Height(150).Image(GraficiReport.Ripetizioni(s)).FitArea();
         c.Item().Element(x => StilePdf.Tabella(x, Colonne(s.Serie.Metrica), s.Serie.Ripetizioni.Select((r, i) => (Valori(r, s.Contesti[i]), r.Esclusa)),
-            dimensioneIntestazione: 6.3f));
+            dimensioneIntestazione: 5.7f));
     });
 
     private static IReadOnlyList<string> Valori(RipetizioneArchiviata r, ContestoMetrica contesto) =>

@@ -114,21 +114,46 @@
             <!-- display per chi si allena: velocità e profondità, leggibili da lontano -->
             <Grid Grid.Row="2" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="7*" />
                     <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="2*" />
                 </Grid.ColumnDefinitions>
                 <Border CornerRadius="14" Background="{Binding ColoreGrande}" Margin="0,0,8,0" Padding="16,6">
-                    <Viewbox Stretch="Uniform">
-                        <StackPanel TextElement.Foreground="{StaticResource TestoSuColore}">
-                            <TextBlock Text="{Binding TitoloGrande}" FontSize="18" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding ValoreGrande}" FontSize="120" FontWeight="Bold" HorizontalAlignment="Center"
-                                       LineHeight="112" LineStackingStrategy="BlockLineHeight" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" MinHeight="30">
-                                <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="22" FontWeight="Bold" />
-                                <TextBlock Text="{Binding PerditaTesto}" FontSize="22" Margin="18,0,0,0" />
+                    <Grid TextElement.Foreground="{StaticResource TestoSuColore}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Viewbox Stretch="Uniform">
+                            <StackPanel>
+                                <TextBlock Text="{Binding TitoloGrande}" FontSize="18" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding ValoreGrande}" FontSize="120" FontWeight="Bold" HorizontalAlignment="Center"
+                                           LineHeight="112" LineStackingStrategy="BlockLineHeight" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" MinHeight="30">
+                                    <TextBlock Text="{Binding DettaglioRipetizione}" FontSize="22" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding PerditaTesto}" FontSize="22" Margin="18,0,0,0" />
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </Viewbox>
+                        </Viewbox>
+                        <!-- gli altri valori della stessa ripetizione, su due righe -->
+                        <Viewbox Grid.Column="1" Stretch="Uniform" Margin="16,0,0,0">
+                            <ItemsControl ItemsSource="{Binding ValoriDisplay}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="250" Margin="6,2">
+                                            <TextBlock Text="{Binding Nome}" FontSize="18" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding Testo}" FontSize="72" FontWeight="Bold" HorizontalAlignment="Center"
+                                                       LineHeight="70" LineStackingStrategy="BlockLineHeight" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Viewbox>
+                    </Grid>
                 </Border>
                 <Border Grid.Column="1" CornerRadius="14" Background="{Binding SfondoProfondita}" Margin="8,0,0,0" Padding="16,6"
                         BorderBrush="{StaticResource Arancione}" BorderThickness="2">

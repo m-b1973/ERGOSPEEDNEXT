@@ -1,4 +1,5 @@
 using System.Globalization;
+using ErgoSpeed.Reports;
 
 namespace ErgoSpeed.App;
 
@@ -6,7 +7,7 @@ namespace ErgoSpeed.App;
 public static class Formato
 {
     public static string Num(double valore, string formato) =>
-        double.IsFinite(valore) ? valore.ToString(formato, CultureInfo.CurrentCulture) : "–";
+        FormatoReport.Num(valore, formato, CultureInfo.CurrentCulture);
 
     public static string Data(DateTime d) => d.ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture);
 

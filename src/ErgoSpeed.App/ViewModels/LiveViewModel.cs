@@ -25,14 +25,29 @@ public sealed record DatiBarre(MisuraBarre Misura, IReadOnlyList<double> Valori,
 public enum TipoMisura { Velocita, Concentrica, Eccentrica }
 
 /// <summary>Una misura che si può scegliere per il grafico a barre.</summary>
-public sealed partial class MisuraBarre(string id, string nome, string unita, string formato, TipoMisura tipo) : ObservableObject
+public sealed partial class MisuraBarre(string id, string nome, string unita, string formato, TipoMisura tipo,
+    Func<Ripetizione, double>? valore = null) : ObservableObject
 {
+    public MisuraBarre(MisuraAllenamento m)
+        : this(m.Id, m.Intestazione, m.Unita, m.Formato, m.Eccentrica ? TipoMisura.Eccentrica : TipoMisura.Concentrica, m.Valore) { }
+
     public string Id => id;
     public string Unita => unita;
     public string Formato => formato;
     public TipoMisura Tipo => tipo;
+    /// <summary>null per la velocità principale: dipende dalla metrica della serie.</summary>
+    public Func<Ripetizione, double>? Valore => valore;
     /// <summary>Per la velocità è lo stesso nome del display e cambia con la metrica scelta in Impostazioni.</summary>
     [ObservableProperty] private string _nome = nome;
+}
+
+/// <summary>Un valore dell'ultima ripetizione nel display, accanto alla velocità principale.</summary>
+public sealed partial class ValoreDisplay(MisuraAllenamento misura) : ObservableObject
+{
+    public string Nome => misura.NomeDisplay ?? misura.Intestazione;
+    [ObservableProperty] private string _testo = "–";
+
+    public void Mostra(Ripetizione? r) => Testo = r is null ? "–" : Formato.Num(misura.Valore(r), misura.Formato);
 }
 
 /// <summary>Una colonna della tabella che si può mostrare o nascondere.</summary>
@@ -115,10 +130,10 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         IReadOnlySet<string> colonne = ColonneAllenamento.Predefinite;
         try
         {
+            ImpostaMetrica(servizi.Archivio.LeggiPreferenze().Metrica);
             string? barre = servizi.Archivio.LeggiImpostazione(ChiaveBarre);
             _misuraScelta = MisureBarre.FirstOrDefault(m => m.Id == barre) ?? _misuraScelta;
             colonne = ColonneAllenamento.Leggi(servizi.Archivio.LeggiImpostazione(ColonneAllenamento.Chiave));
-            _titoloGrande = MisureBarre[0].Nome = TitoloMetrica(servizi.Archivio.LeggiPreferenze().Metrica);
         }
         catch (SqliteException)
         {
@@ -130,6 +145,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         foreach (var e in servizi.Archivio.Esercizi()) Esercizi.Add(e);
         foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
         _esercizioSelezionato = Esercizi.FirstOrDefault();
+        AggiornaValori();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += AlTick;
         if (servizi.Avviso is { } avviso) MostraMessaggio(avviso, errore: true);
@@ -166,16 +182,44 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     }
 
     /// <summary>Misure del grafico a barre; la prima è la velocità principale della serie.</summary>
-    public IReadOnlyList<MisuraBarre> MisureBarre { get; } =
+    public ObservableCollection<MisuraBarre> MisureBarre { get; } =
     [
         new("velocita", TitoloMetrica(MetricaPrincipale.Mpv), "m/s", "0.00", TipoMisura.Velocita),
-        new("ampiezza", "Spostamento concentrico (mm)", "mm", "0", TipoMisura.Concentrica),
-        new("ampiezza_ecc", "Spostamento eccentrico (mm)", "mm", "0", TipoMisura.Eccentrica),
-        new("durata", "Durata concentrica (s)", "s", "0.00", TipoMisura.Concentrica),
-        new("durata_ecc", "Durata eccentrica (s)", "s", "0.00", TipoMisura.Eccentrica),
+        .. MisureAllenamento.DelGrafico(MetricaPrincipale.Mpv).Select(m => new MisuraBarre(m)),
     ];
 
-    partial void OnTitoloGrandeChanged(string value) => MisureBarre[0].Nome = value;
+    /// <summary>Valori dell'ultima ripetizione mostrati accanto alla velocità principale.</summary>
+    [ObservableProperty] private IReadOnlyList<ValoreDisplay> _valoriDisplay = Valori(iniziaConEccentrica: true);
+    private bool _valoriInDiscesa = true;
+
+    private static IReadOnlyList<ValoreDisplay> Valori(bool iniziaConEccentrica) =>
+        MisureAllenamento.Display(iniziaConEccentrica).Select(m => new ValoreDisplay(m)).ToList();
+
+    /// <summary>Esercizio della serie mostrata oppure, prima della prima ripetizione, quello scelto.</summary>
+    private bool IniziaInDiscesa => (_ripetizioni.Count > 0 ? _esercizioSerie : EsercizioSelezionato)?.IniziaConEccentrica ?? true;
+
+    private void AggiornaValori()
+    {
+        if (_valoriInDiscesa != IniziaInDiscesa)
+        {
+            _valoriInDiscesa = IniziaInDiscesa;
+            ValoriDisplay = Valori(_valoriInDiscesa);
+        }
+        var ultima = _ripetizioni.LastOrDefault(r => !r.Esclusa)?.Misure;
+        foreach (var v in ValoriDisplay) v.Mostra(ultima);
+    }
+
+    /// <summary>Titolo del display e voci del grafico secondo la velocità principale: la MPV è una voce a parte solo se non è quella.</summary>
+    private void ImpostaMetrica(MetricaPrincipale metrica)
+    {
+        TitoloGrande = MisureBarre[0].Nome = TitoloMetrica(metrica);
+        var voci = MisureAllenamento.DelGrafico(metrica);
+        // prima si cambia la scelta: togliere dalla tendina la voce selezionata la lascerebbe vuota
+        if (MisuraScelta.Id != MisureBarre[0].Id && voci.All(m => m.Id != MisuraScelta.Id)) MisuraScelta = MisureBarre[0];
+        foreach (var tolta in MisureBarre.Skip(1).Where(m => voci.All(v => v.Id != m.Id)).ToList()) MisureBarre.Remove(tolta);
+        for (int i = 0; i < voci.Count; i++)
+            if (MisureBarre.All(m => m.Id != voci[i].Id)) MisureBarre.Insert(i + 1, new MisuraBarre(voci[i]));
+    }
 
     partial void OnMisuraSceltaChanged(MisuraBarre value)
     {
@@ -200,6 +244,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     /// <summary>Salite iniziali che non contano, da segnare nella traccia.</summary>
     public IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali => _serie?.SaliteIniziali ?? [];
+
+    /// <summary>Atterraggi ammortizzati dopo un salto, che non contano, da segnare nella traccia.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> Atterraggi => _serie?.Atterraggi ?? [];
 
     /// <summary>Zero della posizione nella traccia: lo stesso del display.</summary>
     public double OffsetPosizioneMm => _serie?.ZeroMm ?? 0;
@@ -277,7 +324,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             // il testo scritto resta, a meno che nel frattempo sia stata registrata una massa nuova (scheda Atleti)
             if (AtletaSelezionato?.Id == atleta && atleta is not null && _massaLetta == letta) MassaCorporeaTesto = massa;
             if (AtletaSelezionato?.Id == atleta && atleta is not null && EsercizioSelezionato?.Id == esercizio) ObiettivoTesto = obiettivo;
-            if (Righe.Count == 0) TitoloGrande = TitoloMetrica(_servizi.Archivio.LeggiPreferenze().Metrica);
+            if (Righe.Count == 0) ImpostaMetrica(_servizi.Archivio.LeggiPreferenze().Metrica);
             // atleta modificato o eliminato: la prossima serie apre una sessione nuova con i dati aggiornati
             if (_sessione is not null && _sessione.Atleta != AtletaSelezionato) _sessione = null;
         }
@@ -287,7 +334,11 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         }
     }
 
-    partial void OnEsercizioSelezionatoChanged(Esercizio? value) => CaricaObiettivo();
+    partial void OnEsercizioSelezionatoChanged(Esercizio? value)
+    {
+        CaricaObiettivo();
+        AggiornaValori();
+    }
 
     /// <summary>L'obiettivo di profondità è salvato per atleta ed esercizio.</summary>
     private void CaricaObiettivo()
@@ -585,7 +636,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     {
         var metrica = MetricaSerie;
         _ripetizioni = ripetizioni;
-        TitoloGrande = TitoloMetrica(metrica);
+        ImpostaMetrica(metrica);
         var contesti = ContestiMetriche.DelleRipetizioni(
             ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList(), metrica,
             _sessione?.MassaCorporeaKg ?? double.NaN, _sessione?.ProfiloSerieCorrente?.CaricoVelocita,
@@ -595,6 +646,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         for (int i = 0; i < ripetizioni.Count; i++) Righe.Add(new RigaRipetizione(ripetizioni[i], contesti[i], provvisoria));
 
         var ultima = ripetizioni.LastOrDefault(r => !r.Esclusa);
+        AggiornaValori();
         if (ultima is null)
         {
             ValoreGrande = "–";
@@ -619,19 +671,14 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private void AggiornaBarre()
     {
         var misura = MisuraScelta;
-        double Valore(Ripetizione r) => misura.Id switch
-        {
-            "ampiezza" => r.Concentrica.AmpiezzaMm,
-            "ampiezza_ecc" => r.Eccentrica?.AmpiezzaMm ?? double.NaN,
-            "durata" => r.Concentrica.DurataS,
-            "durata_ecc" => r.Eccentrica?.DurataS ?? double.NaN,
-            _ => r.Valore(MetricaSerie),
-        };
+        double Valore(Ripetizione r) => misura.Valore?.Invoke(r) ?? r.Valore(MetricaSerie);
         double? linea = misura.Id switch
         {
             "velocita" => _ripetizioni.LastOrDefault(r => !r.Esclusa)?.Perdita is { } q && _serie is not null
                 ? q.RiferimentoMs * (1 - _serie.Impostazioni.Perdita.Soglia) : null,
-            "ampiezza_ecc" => _obiettivoMm,
+            // l'obiettivo si misura dalla posizione iniziale
+            "da_iniziale_ecc" => _obiettivoMm,
+            "ampiezza_ecc" when !IniziaInDiscesa => _obiettivoMm,
             _ => null,
         };
         UltimeBarre = new DatiBarre(misura, _ripetizioni.Select(r => Valore(r.Misure)).ToList(),

@@ -14,10 +14,26 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
 
     /// <summary>Misure da accelerazione della discesa; null senza discesa o nelle serie importate.</summary>
     public MisureDinamiche? DinamicaEccentrica { get; init; }
+
+    /// <summary>
+    /// Dalla posizione iniziale al punto più basso: la profondità, confrontabile anche tra squat e salti. NaN negli esercizi
+    /// che iniziano in salita e nelle serie importate da riepilogo, come le due misure qui sotto.
+    /// </summary>
+    public double EccentricoDaInizialeMm { get; init; } = double.NaN;
+
+    /// <summary>Quanto la salita finisce oltre la posizione iniziale (punte, salto); negativo se si ferma prima.</summary>
+    public double ConcentricoOltreInizialeMm { get; init; } = double.NaN;
+
+    /// <summary>Discesa totale meno quella dalla posizione iniziale: quanto più in alto è cominciata, per la salita precedente.</summary>
+    public double EccentricoParzialeMm => (Eccentrica?.AmpiezzaMm ?? double.NaN) - EccentricoDaInizialeMm;
 }
 
-/// <summary>Ripetizioni di una serie e, a parte, le salite iniziali che non contano (inizio e fine in secondi).</summary>
-public sealed record EsitoAnalisi(IReadOnlyList<Ripetizione> Ripetizioni, IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali);
+/// <summary>
+/// Ripetizioni di una serie e, a parte, i movimenti che non contano (inizio e fine in secondi): le salite iniziali e gli
+/// atterraggi ammortizzati dopo un salto.
+/// </summary>
+public sealed record EsitoAnalisi(IReadOnlyList<Ripetizione> Ripetizioni, IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali,
+    IReadOnlyList<(double InizioS, double FineS)> Atterraggi);
 
 public static class AnalisiSerie
 {
@@ -65,9 +81,47 @@ public static class AnalisiSerie
                 DinamicaEccentrica = eccentrica is null ? null : CalcoloDinamica.Misura(segnale, eccentrica, p, massaSistemaKg),
             });
         }
+        var daIniziale = PosizioneIniziale.Misura(segnale, ripetizioni, p.ConcentricaVersoAlto, p.IniziaConEccentrica);
+        for (int i = 0; i < ripetizioni.Count; i++)
+            ripetizioni[i] = ripetizioni[i] with
+            {
+                Eccentrica = ripetizioni[i].Eccentrica is { } e && double.IsFinite(daIniziale[i].Totale)
+                    ? e with { AmpiezzaMm = daIniziale[i].Totale } : ripetizioni[i].Eccentrica,
+                EccentricoDaInizialeMm = daIniziale[i].Discesa,
+                ConcentricoOltreInizialeMm = daIniziale[i].Salita,
+            };
+        var atterraggi = TogliAtterraggi(ripetizioni);
         double Tempo(int i) => segnale.T0 + i / segnale.Fs;
         return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
-            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList());
+            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);
+    }
+
+    /// <summary>Oltre questa altezza sulla posizione iniziale è un salto: gli squat, anche finendo sulle punte, restano sotto 60 mm.</summary>
+    private const double AltezzaSaltoMm = 100;
+
+    /// <summary>Quota della profondità abituale sotto la quale, dopo un salto, ci si sta solo ammortizzando (nelle prove 0,3–0,45).</summary>
+    private const double QuotaAmmortizzata = 0.6;
+
+    /// <summary>
+    /// Dopo un salto singolo ci si piega per ammortizzare e ci si rialza: sembra una ripetizione, ma non lo è. È così se la
+    /// discesa comincia in volo, arriva molto meno in basso delle ripetizioni precedenti e la salita non è un altro salto.
+    /// Toglie questi movimenti, rinumera le ripetizioni e restituisce gli intervalli tolti.
+    /// </summary>
+    private static List<(double InizioS, double FineS)> TogliAtterraggi(List<Ripetizione> ripetizioni)
+    {
+        var tolti = new List<(double, double)>();
+        var valide = new List<Ripetizione>();
+        foreach (var r in ripetizioni)
+        {
+            var profondita = valide.Select(v => v.EccentricoDaInizialeMm).Where(double.IsFinite).Order().ToList();
+            if (profondita.Count > 0 && r.EccentricoParzialeMm > AltezzaSaltoMm && r.ConcentricoOltreInizialeMm < AltezzaSaltoMm
+                && r.EccentricoDaInizialeMm < QuotaAmmortizzata * profondita[profondita.Count / 2])
+                tolti.Add(IntervalloRipetizione.Di(r));
+            else valide.Add(r with { Numero = valide.Count + 1 });
+        }
+        ripetizioni.Clear();
+        ripetizioni.AddRange(valide);
+        return tolti;
     }
 
     /// <summary>Sosta minima tra la salita per mettersi in posizione e la prima ripetizione.</summary>

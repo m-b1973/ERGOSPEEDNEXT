@@ -163,7 +163,12 @@ public partial class LiveView : UserControl
                 linea.LinePattern = ScottPlot.LinePattern.Dashed;
             }
             double massimo = Math.Max(dati.Valori.Where(double.IsFinite).DefaultIfEmpty(0).Max(), dati.Linea ?? 0);
-            plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, 0, massimo > 0 ? massimo * 1.45 : 1);
+            double minimo = Math.Min(dati.Valori.Where(double.IsFinite).DefaultIfEmpty(0).Min(), 0);
+            // spostamenti di pochi mm (parziale, oltre la posizione iniziale) non devono sembrare grandi
+            if (dati.Misura.Unita == "mm") massimo = Math.Max(massimo, 50);
+            // sotto le barre negative serve spazio per il numero
+            if (minimo < 0) minimo -= (massimo - minimo) * 0.35;
+            plot.Axes.SetLimits(0.4, dati.Valori.Count + 0.6, minimo, massimo > 0 ? massimo * 1.45 : 1);
             plot.Axes.Bottom.TickGenerator = TacchePerRipetizione(dati.Valori.Count);
         }
         GraficoBarre.Refresh();
@@ -181,7 +186,7 @@ public partial class LiveView : UserControl
                 var (da, a) = IntervalloRipetizione.Di(scelta.Misure);
                 if (a >= traccia[0].TempoS && da <= traccia[^1].TempoS) InterazioneGrafici.Evidenzia(plot, da, a);
             }
-            foreach (var (da, a) in _vm?.SaliteIniziali ?? [])
+            foreach (var (da, a) in _vm is null ? [] : _vm.SaliteIniziali.Concat(_vm.Atterraggi))
                 if (a > traccia[0].TempoS && da < traccia[^1].TempoS)
                     InterazioneGrafici.Evidenzia(plot, Math.Max(da, traccia[0].TempoS), Math.Min(a, traccia[^1].TempoS));
             double offset = _vm?.OffsetPosizioneMm ?? 0;
@@ -208,16 +213,17 @@ public partial class LiveView : UserControl
         if (_vm is null) return;
         double alto = traccia.Max(p => p.PosizioneMm) - offset, basso = traccia.Min(p => p.PosizioneMm) - offset;
         if (alto - basso < 1) return;
-        void Scrivi(string testo, double centro, ScottPlot.Color colore)
+        void Scrivi(string testo, double centro, ScottPlot.Color colore, bool inBasso = false)
         {
             if (centro < traccia[0].TempoS || centro > traccia[^1].TempoS) return;
-            var scritta = plot.Add.Text(testo, centro, alto + (alto - basso) * 0.1);
+            var scritta = plot.Add.Text(testo, centro, inBasso ? basso : alto + (alto - basso) * 0.1);
             scritta.LabelFontColor = colore;
             scritta.LabelFontSize = 15;
             scritta.LabelBold = true;
             scritta.LabelAlignment = ScottPlot.Alignment.LowerCenter;
         }
         foreach (var (da, a) in _vm.SaliteIniziali) Scrivi("non conta", (da + a) / 2, Arancione);
+        foreach (var (da, a) in _vm.Atterraggi) Scrivi("atterraggio", (da + a) / 2, Arancione, inBasso: true); // in alto coprirebbe il numero del salto
         foreach (var riga in _vm.Righe)
             Scrivi(riga.Numero.ToString(System.Globalization.CultureInfo.CurrentCulture),
                 riga.Misure.Concentrica.InizioS + riga.Misure.Concentrica.DurataS / 2, Testo);

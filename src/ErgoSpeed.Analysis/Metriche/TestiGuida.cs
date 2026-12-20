@@ -42,7 +42,7 @@ internal static class TestiGuida
             "«Velocità media» e in quelle importate dal vecchio programma. Si ritrova anche come spostamento concentrico ÷ durata concentrica.",
         ["v_media_ecc"] =
             "Descrive il ritmo con cui si scende. La velocità è scritta come numero positivo, anche se il movimento va verso il " +
-            "basso. Moltiplicata per la durata della discesa dà lo spostamento eccentrico.",
+            "basso. Moltiplicata per la durata della discesa dà quasi esattamente lo spostamento eccentrico totale.",
         ["v_picco"] =
             "È un solo istante della salita, il momento in cui il carico smette di accelerare e comincia a rallentare. Ha senso " +
             "soprattutto nei gesti esplosivi (salti, squat veloci), dove la media nasconde il momento migliore. " +
@@ -145,10 +145,25 @@ internal static class TestiGuida
             "È la strada fatta dal filo in tutta la salita, dall'inizio alla fine. Dipende dalla statura e dalla profondità. Se cala durante " +
             "la serie, le ultime ripetizioni sono più corte e la loro velocità non è confrontabile con le prime. La strada " +
             "fatta fino al momento più veloce è invece lo Spazio al picco di V.",
+        ["da_iniziale_ecc"] =
+            "Si misura fino al punto più basso raggiunto prima di risalire. La posizione iniziale è quella da cui comincia la prima discesa della serie, la stessa per tutte le ripetizioni. " +
+            "Per questo la misura non cambia se si scende dopo un salto o dalle punte: uno squat e un salto con la stessa " +
+            "profondità danno lo stesso valore. Se cala durante la serie, l'atleta sta riducendo la profondità. Tra atleti di " +
+            "statura diversa, gli stessi millimetri corrispondono ad angoli diversi. Manca negli esercizi che iniziano in " +
+            "concentrica, come stacco e trazioni, dove vale lo spostamento eccentrico totale. Se l'atleta si sposta durante la serie, il " +
+            "riferimento può cambiare di qualche centimetro.",
         ["ampiezza_ecc"] =
-            "È la strada fatta dal filo in tutta la discesa, dall'inizio alla fine: dice quanto si è scesi. Se cala durante la " +
-            "serie, l'atleta sta riducendo la profondità. Corrisponde a V media eccentrica × durata eccentrica. Una sosta fino " +
+            "È la strada fatta dal filo in tutta la discesa, dall'inizio alla fine, anche quando comincia sopra la posizione " +
+            "iniziale. Nei salti consecutivi comprende quindi il volo. Si misura fino al punto più basso. Una sosta fino " +
             "a mezzo secondo a metà discesa non la interrompe. Manca nelle ripetizioni senza discesa.",
+        ["parziale_ecc"] =
+            "Nello squat la discesa viene prima della spinta: il valore dice quindi quanto si era saliti nella ripetizione " +
+            "precedente. Nella prima ripetizione è sempre 0. Esempio: totale 850 mm e dalla posizione iniziale 600 mm = 250 mm. " +
+            "Differenze di 2 o 3 centimetri sono normali anche senza saltare.",
+        ["oltre_iniziale"] =
+            "Riguarda la stessa ripetizione, quindi mostra subito un salto, anche singolo o all'ultima ripetizione. Non è l'altezza " +
+            "del salto in senso stretto, perché comprende la spinta sulle punte prima dello stacco; da sola non distingue le punte " +
+            "da un salto basso. Manca negli esercizi che iniziano in concentrica.",
         ["durata"] =
             "Comprende tutta la salita: accelerazione, rallentamento ed eventuale frenata finale. Dipende sia dalla velocità sia " +
             "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più.",

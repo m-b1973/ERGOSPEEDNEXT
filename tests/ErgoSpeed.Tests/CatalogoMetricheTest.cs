@@ -39,6 +39,17 @@ public sealed class CatalogoMetricheTest
     }
 
     [Fact]
+    public void SpostamentiDallaPosizioneIniziale_LettiDallaRipetizione()
+    {
+        var salto = AnalisiSerie.Analizza(DallaPosizioneInizialeTest.Salti(), new ParametriRilevamento(), 100)[1];
+        var c = new ContestoMetrica(salto, 80, null, double.NaN, double.NaN, MetricaPrincipale.Mpv);
+
+        Assert.Equal(salto.EccentricoDaInizialeMm, Valore("da_iniziale_ecc", c));
+        Assert.Equal(Valore("ampiezza_ecc", c), Valore("da_iniziale_ecc", c) + Valore("parziale_ecc", c), 6);
+        Assert.Equal(salto.ConcentricoOltreInizialeMm, Valore("oltre_iniziale", c));
+    }
+
+    [Fact]
     public void SenzaDiscesaSenzaDinamicaESenzaMassa_ValoriAssenti()
     {
         var importata = new Ripetizione(1, Squat.Concentrica, Squat.Propulsiva, null);
@@ -54,7 +65,7 @@ public sealed class CatalogoMetricheTest
     public void Principali_ColonneDelPdf()
     {
         Assert.Equal(
-            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "ampiezza_ecc", "durata",
+            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "durata",
                     "percentuale_propulsiva", "potenza_media_spinta", "rfd", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc", "rfd_ecc",
                     "rapporto_ecc_conc" }.Order(),
             CatalogoMetriche.Principali.Select(m => m.Id).Order());
@@ -67,7 +78,10 @@ public sealed class CatalogoMetricheTest
         string Nome(string id) => CatalogoMetriche.Tutte.Single(m => m.Id == id).Intestazione;
 
         Assert.Equal("Spostamento concentrico (mm)", Nome("ampiezza"));
-        Assert.Equal("Spostamento eccentrico (mm)", Nome("ampiezza_ecc"));
+        Assert.Equal("Spostamento eccentrico totale (mm)", Nome("ampiezza_ecc"));
+        Assert.Equal("Spostamento eccentrico dalla posizione iniziale (mm)", Nome("da_iniziale_ecc"));
+        Assert.Equal("Spostamento eccentrico parziale (mm)", Nome("parziale_ecc"));
+        Assert.Equal("Spostamento concentrico oltre la posizione iniziale (mm)", Nome("oltre_iniziale"));
         Assert.Equal("Durata concentrica (s)", Nome("durata"));
         Assert.Equal("V media eccentrica (m/s)", Nome("v_media_ecc"));
         Assert.Equal("Tempo al picco di V in concentrica (s)", Nome("tempo_picco_v"));
