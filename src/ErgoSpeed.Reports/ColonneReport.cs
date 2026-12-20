@@ -17,6 +17,10 @@ public sealed record RigaEsportata(DatiSessione Sessione, SerieReport Serie, Rip
 /// <summary>Colonne comuni a CSV ed Excel (§14): identità della ripetizione e tutte le metriche dell'elenco unico (§8).</summary>
 public static class ColonneReport
 {
+    // prima di Ripetizioni: i campi statici si inizializzano nell'ordine in cui sono scritti
+    private static readonly HashSet<string> DiTuttaLaRipetizione =
+        ["rapporto_ecc_conc", "pausa", "tempo_sotto_tensione", "perdita", "percentuale_1rm", "ripetizioni_rimaste"];
+
     public static IReadOnlyList<Colonna<RigaEsportata>> Ripetizioni { get; } =
     [
         new("Data", r => r.Sessione.Sessione.DataOra),
@@ -27,8 +31,21 @@ public static class ColonneReport
         new("Carico (kg)", r => r.Serie.Serie.CaricoKg),
         new("Rip.", r => (double)r.Misure.Numero),
         new("Esclusa", r => r.Ripetizione.Esclusa ? "sì" : "no"),
-        .. CatalogoMetriche.DiRipetizione.Select(m => new Colonna<RigaEsportata>(m.Intestazione, r => m.Valore!(r.Contesto))),
+        .. CatalogoMetriche.DiRipetizione
+            .OrderBy(m => (int)Blocco(m)) // stabile: dentro ogni blocco resta l'ordine del catalogo
+            .Select(m => new Colonna<RigaEsportata>(m.Intestazione, r => m.Valore!(r.Contesto))),
     ];
+
+    public enum BloccoEsportazione { Concentrica, Eccentrica, Ripetizione }
+
+    /// <summary>
+    /// Nell'esportazione delle ripetizioni prima tutte le metriche della salita (concentriche), poi tutte quelle della
+    /// discesa (eccentriche), infine quelle dell'intera ripetizione (rapporto, pausa, perdita, stime).
+    /// </summary>
+    public static BloccoEsportazione Blocco(DefinizioneMetrica m) =>
+        m.Id.EndsWith("_ecc", StringComparison.Ordinal) ? BloccoEsportazione.Eccentrica
+        : DiTuttaLaRipetizione.Contains(m.Id) ? BloccoEsportazione.Ripetizione
+        : BloccoEsportazione.Concentrica;
 
     public static IReadOnlyList<Colonna<RigaProfiloReport>> Profili { get; } =
     [

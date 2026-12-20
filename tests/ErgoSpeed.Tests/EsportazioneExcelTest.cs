@@ -92,4 +92,20 @@ public sealed class EsportazioneExcelTest : IDisposable
         Assert.Contains("Potenza media di spinta (W)", intestazioni);
         Assert.Equal(intestazioni.Count, intestazioni.Distinct().Count());
     }
+
+    [Fact]
+    public void Ripetizioni_PrimaLeConcentricheePoiLeEccentriche()
+    {
+        var blocchi = ErgoSpeed.Analysis.Metriche.CatalogoMetriche.DiRipetizione
+            .ToDictionary(m => m.Intestazione, ColonneReport.Blocco);
+        var ordine = ColonneReport.Ripetizioni.Select(c => c.Intestazione).Where(blocchi.ContainsKey)
+            .Select(i => blocchi[i]).ToList();
+        Assert.Equal(ordine.OrderBy(b => (int)b), ordine);
+        Assert.Contains(ColonneReport.BloccoEsportazione.Concentrica, ordine);
+        Assert.Contains(ColonneReport.BloccoEsportazione.Eccentrica, ordine);
+
+        var intestazioni = ColonneReport.Ripetizioni.Select(c => c.Intestazione).ToList();
+        Assert.True(intestazioni.IndexOf("Durata concentrica (s)") < intestazioni.IndexOf("V media eccentrica (m/s)"));
+        Assert.True(intestazioni.IndexOf("Spostamento eccentrico totale (mm)") < intestazioni.IndexOf("Pausa (s)"));
+    }
 }
