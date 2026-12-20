@@ -20,6 +20,9 @@ public sealed record DefinizioneMetrica(string Id, string Nome, string Unita, Gr
     /// <summary>Spiegazione estesa, solo nella Guida (schermata e PDF).</summary>
     public string Dettagli { get; init; } = "";
 
+    /// <summary>Calcolo sui numeri veri dei grafici della Guida, con il nome del grafico; vuoto dove non c'è un esempio.</summary>
+    public string Esempio { get; init; } = "";
+
     public string Intestazione => Unita.Length == 0 ? Nome : $"{Nome} ({Unita})";
 }
 
@@ -99,7 +102,7 @@ public static class CatalogoMetriche
             "Fidarsi prima di spazi, tempi e velocità; usare forza, potenza e RFD per confronti sullo stesso atleta ed esercizio.");
         Base("base_fasi", "Salita e discesa", "Dove cominciano e finiscono le fasi di una ripetizione.",
             "tratto nello stesso verso con velocità di almeno 0,05 m/s; le soste fino a 0,10 s non lo interrompono. Vale se " +
-            "dura almeno 0,15 s e raggiunge lo spostamento minimo dell'esercizio",
+            "dura almeno 0,15 s e raggiunge lo spostamento minimo dell'esercizio. Nei salti la salita finisce allo stacco",
             "Se una ripetizione corta non viene contata, abbassare lo spostamento minimo dell'esercizio.");
         Base("base_massa", "Massa del sistema e forza", "Quanta massa si sposta davvero: serve per forza e potenza.",
             "massa m = carico + quota dell'esercizio × massa corporea; forza F = m · (a + 9,81); potenza P = F · v",
@@ -233,7 +236,8 @@ public static class CatalogoMetriche
             "massima che segue.",
             "(forza massima dopo la minima − forza minima della discesa) ÷ tempo tra le due", DovePdf, Derivata,
             "Più alta = frenata più rapida. Più stabile dell'RFD della salita perché misurata su un intervallo più lungo; " +
-            "vuota se tra minimo e massimo passano meno di 0,1 s e nelle ripetizioni senza discesa.", "0", true,
+            "vuota nelle discese lente (forza massima sotto 1,2 volte il peso), se tra minimo e massimo passano meno di 0,1 s e " +
+            "nelle ripetizioni senza discesa.", "0", true,
             c => c.Ripetizione.DinamicaEccentrica?.RfdNs ?? double.NaN));
 
         // Ripetizione
@@ -255,7 +259,7 @@ public static class CatalogoMetriche
             false, c => c.Ripetizione.EccentricoParzialeMm));
         l.Add(new("oltre_iniziale", "Spostamento concentrico oltre la posizione iniziale", "mm", GruppoMetrica.Ripetizione,
             "Salita (concentrica): quanto si sale oltre la posizione iniziale, andando sulle punte o saltando.",
-            "posizione a fine salita − posizione all'inizio della prima discesa della serie", DoveRip, null,
+            "posizione nel punto più alto − posizione all'inizio della prima discesa della serie", DoveRip, null,
             "Vicino a 0 = ritorno alla posizione iniziale. Positivo = punte o salto, negativo = salita incompleta.", "0",
             false, c => c.Ripetizione.ConcentricoOltreInizialeMm));
         Fase("durata", "Durata", "s", GruppoMetrica.Ripetizione, "quanto dura la fase.", "fine della fase − inizio della fase",
@@ -324,6 +328,7 @@ public static class CatalogoMetriche
         return l.Select(m => m with
         {
             Dettagli = TestiGuida.Dettagli(m.Id),
+            Esempio = FigureGuida.Esempio(m.Id),
             DoveCompare = m.Valore is null ? m.DoveCompare
                 : (PredefiniteAllenamento.Contains(m.Id) ? "Allenamento, " : "Allenamento (a scelta), ") + m.DoveCompare,
         }).ToList();

@@ -41,10 +41,17 @@ public static class CalcoloDinamica
     public const double IntervalloMinimoRfdS = 0.1;
 
     /// <summary>
+    /// L'RFD di frenata resta vuota se la forza massima non arriva a questa quota del peso del sistema: scendendo piano la
+    /// forza oscilla intorno al peso (fino a 1,16 volte nelle prove) e la pendenza tra due oscillazioni è casuale.
+    /// </summary>
+    public const double QuotaPesoMinimaFrenata = 1.2;
+
+    /// <summary>
     /// v e a nel verso della fase; la forza usa l'accelerazione nel verso della salita (aSalita = a in salita, −a in
     /// discesa): F = m·(aSalita + g), P = F·v. Lavoro = Σ P·dt, impulso = Σ F·dt. RFD in salita: dall'inizio della
     /// fase alla forza massima; in discesa è l'RFD di frenata: dalla forza minima alla forza massima che la segue.
-    /// Vuote se l'intervallo è sotto <see cref="IntervalloMinimoRfdS"/>.
+    /// Vuote se l'intervallo è sotto <see cref="IntervalloMinimoRfdS"/>; quella di frenata anche se la frenata è
+    /// debole (<see cref="QuotaPesoMinimaFrenata"/>).
     /// </summary>
     public static MisureDinamiche Misura(SegnaleFiltrato s, Fase f, ParametriRilevamento p, double massaSistemaKg)
     {
@@ -77,7 +84,7 @@ public static class CalcoloDinamica
         double tempoPicco = Tempo(iPiccoV);
         double rfd = f.Verso == VersoFase.Concentrica
             ? Rfd(forze, 0, iF - f.Inizio, s.Fs)
-            : RfdDiFrenata(forze, s.Fs);
+            : RfdDiFrenata(forze, s.Fs, massaSistemaKg * CalcoloMisure.G);
 
         return new MisureDinamiche(
             tempoPicco > 0 ? piccoV / tempoPicco : double.NaN, aMax, Tempo(iA), Spazio(iA),
@@ -94,12 +101,12 @@ public static class CalcoloDinamica
     }
 
     /// <summary>Dalla forza minima della discesa (scarico) alla forza massima che viene dopo (frenata).</summary>
-    private static double RfdDiFrenata(double[] forze, double fs)
+    private static double RfdDiFrenata(double[] forze, double fs, double pesoN)
     {
         int iMin = 0;
         for (int i = 1; i < forze.Length; i++) if (forze[i] < forze[iMin]) iMin = i;
         int iMax = iMin;
         for (int i = iMin + 1; i < forze.Length; i++) if (forze[i] > forze[iMax]) iMax = i;
-        return Rfd(forze, iMin, iMax, fs);
+        return forze[iMax] >= QuotaPesoMinimaFrenata * pesoN ? Rfd(forze, iMin, iMax, fs) : double.NaN;
     }
 }

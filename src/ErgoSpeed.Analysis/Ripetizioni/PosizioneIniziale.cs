@@ -10,7 +10,7 @@ public static class PosizioneIniziale
 {
     /// <summary>
     /// Per ogni ripetizione: Discesa, dalla posizione iniziale al punto più basso; Salita, quanto la salita finisce oltre la
-    /// posizione iniziale (negativa se si ferma prima); Totale, dall'inizio della discesa al punto più basso. NaN negli esercizi che iniziano in salita e senza la fase.
+    /// posizione iniziale (negativa se si ferma prima), nei salti fino al punto più alto del volo; Totale, dall'inizio della discesa al punto più basso. NaN negli esercizi che iniziano in salita e senza la fase.
     /// </summary>
     public static IReadOnlyList<(double Discesa, double Salita, double Totale)> Misura(SegnaleFiltrato s, IReadOnlyList<Ripetizione> ripetizioni,
         bool concentricaVersoAlto, bool iniziaConEccentrica)
@@ -26,9 +26,14 @@ public static class PosizioneIniziale
         double? iniziale = iniziaConEccentrica && ripetizioni.FirstOrDefault(r => r.Eccentrica is not null)?.Eccentrica is { } prima
             ? Posizione(prima.InizioS) : null;
         double alto = concentricaVersoAlto ? 1 : -1;
-        // di quanto la fine della fase sta sopra la posizione iniziale
-        double Oltre(MisureFase? f) =>
-            f is not null && (Posizione(f.InizioS + f.DurataS) - iniziale) is { } d ? d * alto : double.NaN;
+        double soglia = new ParametriRilevamento().SogliaVelocitaMs;
+        // di quanto il punto più alto sta sopra la posizione iniziale: nei salti la salita è finita allo stacco, ma si sale ancora
+        double Oltre(MisureFase f)
+        {
+            if (iniziale is null || Indice(f.InizioS + f.DurataS) is not { } i) return double.NaN;
+            while (i + 1 < s.Lunghezza && s.VelocitaMs[i + 1] * alto >= soglia) i++;
+            return (s.PosizioneM[i] * 1000 - iniziale.Value) * alto;
+        }
         // punto più basso tra l'inizio della discesa e quello della salita: la fase di discesa si chiude sotto 0,05 m/s, ma
         // chi arriva piano in fondo scende ancora di qualche millimetro
         (double Discesa, double Totale) FinoAlFondo(Ripetizione r)

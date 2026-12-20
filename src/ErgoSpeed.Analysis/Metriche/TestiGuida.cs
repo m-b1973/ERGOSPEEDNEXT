@@ -19,7 +19,10 @@ internal static class TestiGuida
             "fatti più lentamente, all'inizio e alla fine, non contano. I movimenti troppo piccoli o troppo brevi vengono " +
             "scartati, così togliere il bilanciere dal supporto non diventa una ripetizione. Negli esercizi che iniziano con la " +
             "discesa, come lo squat, non conta nemmeno la salita fatta prima della prima discesa. Nelle " +
-            "trazioni non conta la salita per raggiungere la sbarra, se poi si resta appesi almeno un secondo.",
+            "trazioni non conta la salita per raggiungere la sbarra, se poi si resta appesi almeno un secondo. Nei salti la salita " +
+            "finisce allo stacco, perché in volo non si spinge più: è l'istante in cui la forza a terra arriva a zero (l'accelerazione " +
+            "scende sotto −9,81 m/s²). Si riconosce un salto quando si sale almeno 100 mm oltre la posizione iniziale e allo stacco si va " +
+            "ad almeno 1 m/s. Lo stacco è stimato dal filo, non misurato sotto i piedi.",
         ["base_massa"] =
             "Nello squat non si solleva solo il bilanciere ma anche il proprio corpo, nella panca solo il bilanciere. La quota di " +
             "massa corporea è scritta in ogni esercizio: 1 = tutto il corpo, 0 = niente. Esempio: squat con 40 kg e atleta di " +
@@ -36,7 +39,8 @@ internal static class TestiGuida
 
         // Velocità
         ["v_media"] =
-            "Comprende tutta la salita, anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi più bassa dell'MPV. " +
+            "Comprende tutta la salita, anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi di solito più bassa " +
+            "dell'MPV. Nei salti finisce allo stacco, quindi è uguale all'MPV. " +
             "Quando la percentuale propulsiva è 100 le due velocità sono lo stesso numero: per questo il programma ne mostra " +
             "una sola, quella scelta come metrica principale nelle Impostazioni. V media concentrica compare nelle serie registrate con " +
             "«Velocità media» e in quelle importate dal vecchio programma. Si ritrova anche come spostamento concentrico ÷ durata concentrica.",
@@ -81,10 +85,14 @@ internal static class TestiGuida
         ["forza_max"] =
             "È il picco di forza applicato a tutto il sistema, peso compreso. Con il carico fermo la forza è uguale al peso; tutto " +
             "quello che c'è in più serve ad accelerare. Non è la forza massima dell'atleta (quella è stimata da F0 e 1RM): è la " +
-            "più alta espressa in questa ripetizione, e cresce sia con il carico sia con l'impegno.",
+            "più alta espressa in questa ripetizione, e cresce sia con il carico sia con l'impegno. Nei movimenti rapidi, come i " +
+            "salti, il filtro a 10 Hz smussa il picco e il valore risulta un po' più basso di quello vero (nelle prove, dal 5 al " +
+            "13% in meno rispetto a un filtro a 20 Hz): va bene per confrontare prove fatte con questo programma, non con una " +
+            "pedana di forza.",
         ["forza_max_ecc"] =
             "In discesa la forza serve a trattenere il carico: sotto il peso lo si lascia scendere più in fretta, sopra il peso lo si " +
-            "frena. Il valore massimo arriva di solito in fondo, all'inversione, e misura quanto è intensa la frenata.",
+            "frena. Il valore massimo arriva di solito in fondo, all'inversione, e misura quanto è intensa la frenata. " +
+            "Scendendo piano resta vicino al peso. Se la discesa comincia in volo, dopo un salto, misura l'atterraggio.",
         ["tempo_forza_max"] =
             "Negli esercizi che cominciano con la discesa è spesso vicino a 0: la forza è già alta all'uscita dal fondo, quando si " +
             "inverte il movimento. Se si parte da fermi, dice quanto tempo serve per arrivare al massimo. È anche il tempo usato " +
@@ -100,7 +108,10 @@ internal static class TestiGuida
             "frena sul fondo.",
         ["rfd_ecc"] =
             "Misura la capacità di passare in fretta dal lasciar scendere il carico al frenarlo. È la pendenza media della forza nel " +
-            "tratto tra i due istanti, non la pendenza massima. Esempio: da 400 N a 1.200 N in 0,20 s = 4.000 N/s.",
+            "tratto tra i due istanti, non la pendenza massima. Esempio: da 400 N a 1.200 N in 0,20 s = 4.000 N/s. Scendendo " +
+            "piano la forza oscilla intorno al peso e la pendenza sarebbe casuale: per questo resta vuota se la forza massima non " +
+            "arriva a 1,2 volte il peso. Nei salti consecutivi la discesa comincia in volo e il valore, molto alto, misura " +
+            "l'atterraggio: non va confrontato con quello di una discesa controllata.",
 
         // Potenza
         ["potenza_max"] =
@@ -125,12 +136,13 @@ internal static class TestiGuida
         ["mpv"] =
             "Toglie dalla media l'eventuale frenata finale, che con i carichi leggeri abbassa la V media anche se l'atleta ha spinto " +
             "al massimo. Così carichi leggeri e pesanti si confrontano alla pari: per questo è la metrica principale predefinita, " +
-            "usata per perdita, profili e stime. Quando la percentuale propulsiva è 100 è la media di tutta la salita, cioè lo " +
+            "usata per perdita, profili e stime. Nei salti è la media fino allo stacco, poco dopo il picco di velocità: " +
+            "tra i due si spinge ancora, ma meno del peso, e quindi si rallenta già. Quando la percentuale propulsiva è 100 è la media di tutta la salita, cioè lo " +
             "stesso numero della V media.",
         ["percentuale_propulsiva"] =
             "Dice se c'è stata una frenata finale e quanto è durata. 100 = il carico si è fermato senza che l'atleta lo trattenesse: " +
             "è normale con carichi medi e pesanti e nelle salite lente, di solito quando la velocità media è sotto circa 0,8 m/s. Con carichi leggeri " +
-            "scende anche al 70%. Durata propulsiva in secondi = durata × percentuale ÷ 100.",
+            "scende anche al 70%. Nei salti è sempre 100, perché la salita finisce allo stacco. Durata propulsiva in secondi = durata × percentuale ÷ 100.",
         ["potenza_media_spinta"] =
             "È la potenza tenuta in media durante la spinta. A parità di carico segue da vicino la velocità; serve soprattutto a " +
             "confrontare carichi diversi, per vedere a quale si produce più potenza. " +
@@ -143,7 +155,8 @@ internal static class TestiGuida
         // Ripetizione
         ["ampiezza"] =
             "È la strada fatta dal filo in tutta la salita, dall'inizio alla fine. Dipende dalla statura e dalla profondità. Se cala durante " +
-            "la serie, le ultime ripetizioni sono più corte e la loro velocità non è confrontabile con le prime. La strada " +
+            "la serie, le ultime ripetizioni sono più corte e la loro velocità non è confrontabile con le prime. Nei salti si ferma allo " +
+            "stacco: l'altezza raggiunta in volo si legge in Spostamento concentrico oltre la posizione iniziale. La strada " +
             "fatta fino al momento più veloce è invece lo Spazio al picco di V.",
         ["da_iniziale_ecc"] =
             "Si misura fino al punto più basso raggiunto prima di risalire. La posizione iniziale è quella da cui comincia la prima discesa della serie, la stessa per tutte le ripetizioni. " +
@@ -161,12 +174,12 @@ internal static class TestiGuida
             "precedente. Nella prima ripetizione è sempre 0. Esempio: totale 850 mm e dalla posizione iniziale 600 mm = 250 mm. " +
             "Differenze di 2 o 3 centimetri sono normali anche senza saltare.",
         ["oltre_iniziale"] =
-            "Riguarda la stessa ripetizione, quindi mostra subito un salto, anche singolo o all'ultima ripetizione. Non è l'altezza " +
+            "Nei salti arriva al punto più alto del volo, anche se la salita finisce allo stacco. Riguarda la stessa ripetizione, quindi mostra subito un salto, anche singolo o all'ultima ripetizione. Non è l'altezza " +
             "del salto in senso stretto, perché comprende la spinta sulle punte prima dello stacco; da sola non distingue le punte " +
             "da un salto basso. Manca negli esercizi che iniziano in concentrica.",
         ["durata"] =
             "Comprende tutta la salita: accelerazione, rallentamento ed eventuale frenata finale. Dipende sia dalla velocità sia " +
-            "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più.",
+            "dallo spostamento: a parità di velocità, un atleta più alto ci mette di più. Nei salti il volo non è compreso.",
         ["durata_ecc"] =
             "È il tempo impiegato a scendere, dall'alto fino al fondo. La pausa in fondo è esclusa; una breve sosta a metà discesa è compresa. È il valore da controllare " +
             "quando si prescrive un ritmo, per esempio 3 secondi di discesa.",

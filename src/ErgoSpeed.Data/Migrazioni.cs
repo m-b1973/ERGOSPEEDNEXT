@@ -100,6 +100,9 @@ internal static class Migrazioni
         """,
         // 1.0.13: discesa misurata fino al punto più basso, non fino a quando rallenta sotto la soglia
         "UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);\n",
+        // 1.0.14: nei salti la salita finisce allo stacco; RFD di frenata vuota nelle discese lente, dove la forza supera di
+        // poco il peso
+        "UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);\n",
     ];
 
     public static int VersioneCorrente => Passi.Length;

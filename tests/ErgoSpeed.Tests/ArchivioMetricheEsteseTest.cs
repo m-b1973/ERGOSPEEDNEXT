@@ -98,6 +98,18 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
     }
 
     [Fact]
+    public void Migrazione10_RicalcolaLRfdDiFrenataDelleSerieGiaSalvate()
+    {
+        long id = SalvaSquat();
+        double attesa = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure.DinamicaEccentrica!.RfdNs;
+        Esegui("UPDATE Ripetizione SET EccRfdNs = 71; PRAGMA user_version = 9"); // valore di una versione precedente
+
+        _db.Archivio.Inizializza();
+
+        Assert.Equal(attesa, _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure.DinamicaEccentrica!.RfdNs, 6);
+    }
+
+    [Fact]
     public void SerieVecchia_RicalcolataAllAvvio_UnaSolaVolta()
     {
         long id = SalvaSquat();

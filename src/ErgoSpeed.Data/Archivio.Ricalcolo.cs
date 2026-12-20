@@ -5,7 +5,7 @@ namespace ErgoSpeed.Data;
 public sealed partial class Archivio
 {
     /// <summary>
-    /// Calcola le metriche estese e gli spostamenti dalla posizione iniziale delle serie salvate prima delle migrazioni 5 e 8, ricostruendo le fasi dai campioni grezzi.
+    /// Calcola le metriche estese e gli spostamenti dalla posizione iniziale delle serie salvate prima delle migrazioni 5, 8 e 10 (che accorcia anche la salita dei salti allo stacco), ricostruendo le fasi dai campioni grezzi.
     /// Le serie senza campioni (importate da riepilogo) o con campioni illeggibili vengono solo segnate, così l'avvio non
     /// si blocca e la serie resta con "–". Usa la direzione e la quota di massa corporea attuali dell'esercizio: se sono
     /// cambiate dopo la registrazione, le forze ricalcolate non corrispondono a quelle di allora. Restituisce il numero di
@@ -35,10 +35,14 @@ public sealed partial class Archivio
                 if (esercizi.TryGetValue(serie.EsercizioId, out var esercizio))
                 {
                     double massa = serie.CaricoKg + esercizio.QuotaMassaCorporea * sessione.MassaCorporeaKg;
-                    var rilevate = serie.Ripetizioni.Select(x => x.Misure).ToList();
-                    misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni, rilevate, esercizio.ConcentricaVersoAlto, massa));
+                    IReadOnlyList<Ripetizione> rilevate = serie.Ripetizioni.Select(x => x.Misure).ToList();
                     daIniziale.AddRange(RicostruzioneFasi.DallaPosizioneIniziale(serie.Campioni, rilevate,
                         esercizio.ConcentricaVersoAlto, esercizio.IniziaConEccentrica));
+                    rilevate = RicostruzioneFasi.FinoAlloStacco(serie.Campioni,
+                        rilevate.Select((r, i) => r with { ConcentricoOltreInizialeMm = daIniziale[i].Item2 }).ToList(),
+                        esercizio.ConcentricaVersoAlto, massa);
+                    misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni, rilevate, esercizio.ConcentricaVersoAlto, massa));
+                    ripetizioni = serie.Ripetizioni.Select((r, i) => r with { Misure = rilevate[i] }).ToList();
                 }
             }
             catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException
@@ -66,7 +70,12 @@ public sealed partial class Archivio
         for (int k = 0; k < ripetizioni.Count; k++)
         {
             var (salita, discesa) = k < misure.Count ? misure[k] : (null, null);
-            var parametri = new List<(string, object?)> { ("$s", serieId), ("$n", ripetizioni[k].Misure.Numero) };
+            var m = ripetizioni[k].Misure;
+            var parametri = new List<(string, object?)>
+            {
+                ("$s", serieId), ("$n", m.Numero), ("$am", Finito(m.Concentrica.AmpiezzaMm)), ("$du", Finito(m.Concentrica.DurataS)),
+                ("$vm", Finito(m.Concentrica.VelocitaMediaMs)), ("$pp", Finito(m.Propulsiva.PercentualePropulsiva)),
+            };
             var (fondo, oltre, totale) = k < daIniziale.Count ? daIniziale[k] : (double.NaN, double.NaN, double.NaN);
             parametri.Add(("$di", Finito(fondo)));
             parametri.Add(("$oi", Finito(oltre)));
@@ -74,7 +83,8 @@ public sealed partial class Archivio
             parametri.AddRange(Dinamica(salita).Select((v, i) => ("$c" + i, Finito(v))));
             parametri.AddRange(Dinamica(discesa).Select((v, i) => ("$e" + i, Finito(v))));
             using var cmd = Comando(c, t,
-                $"UPDATE Ripetizione SET {assegnazioni}, EccDaInizialeMm = $di, ConOltreInizialeMm = $oi, EccAmpiezzaMm = COALESCE($to, EccAmpiezzaMm), DinamicaCalcolata = 1 " +
+                $"UPDATE Ripetizione SET {assegnazioni}, EccDaInizialeMm = $di, ConOltreInizialeMm = $oi, EccAmpiezzaMm = COALESCE($to, EccAmpiezzaMm), " +
+                "ConAmpiezzaMm = $am, ConDurataS = $du, ConVelocitaMediaMs = $vm, PropPercentuale = $pp, DinamicaCalcolata = 1 " +
                 "WHERE SerieId = $s AND Numero = $n",
                 [.. parametri]);
             cmd.ExecuteNonQuery();

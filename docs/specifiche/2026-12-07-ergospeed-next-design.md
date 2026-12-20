@@ -111,6 +111,7 @@ Se il passo 2 non porta a un risultato, il progetto si ferma e se ne riparla pri
 - **Verso.** Ogni esercizio dice se la fase concentrica corrisponde a un aumento o a una diminuzione della posizione. Il valore predefinito è "aumento".
 - **Inizio di una fase.** Una fase inizia nel primo istante in cui la velocità supera 0,05 m/s nel verso della fase. Le attese e le pause, in cui la velocità è sotto soglia, non entrano nella fase.
 - **Fine di una fase.** Una fase finisce quando la velocità cambia segno oppure resta sotto 0,05 m/s per più di 100 ms. Durante l'acquisizione dal vivo, una fase che termina a meno di 100 ms dall'ultimo dato non è ancora considerata chiusa.
+- **Salti (1.0.14, 20 dicembre 2026, su richiesta dell'utente).** La salita finisce allo stacco, cioè alla fine della fase propulsiva (primo istante dopo il picco di velocità con a < −g): in volo non si spinge più. È un salto se il punto più alto sta almeno 100 mm oltre la posizione iniziale e la velocità allo stacco è almeno 1 m/s. Cambiano durata, spostamento e V media concentrica (che diventa uguale all'MPV) e la percentuale propulsiva è 100; MPV, picchi e spostamento oltre la posizione iniziale (fino al punto più alto) restano uguali. La migrazione 10 ricalcola le serie con campioni.
 - **Validità.** Una fase conta solo se lo spostamento è almeno quello minimo (predefinito 100 mm, modificabile per esercizio) e la durata è almeno 0,15 s.
 - **Ripetizione.** Una ripetizione è una fase concentrica valida, abbinata alla fase eccentrica valida vicina: quella che la precede negli esercizi che iniziano scendendo, come lo squat, e quella che la segue negli altri. Il comportamento si sceglie per esercizio: "inizia con eccentrica" o "inizia con concentrica".
 - **Correzione manuale.** L'allenatore può escludere una ripetizione o annullare l'ultima. Le ripetizioni escluse restano salvate ma non entrano nei calcoli.
@@ -177,6 +178,7 @@ Una ripetizione senza fase eccentrica (per esempio l'ultima di un esercizio che 
 - **Solo salita.**
   - Restano: fase propulsiva, durata e percentuale propulsiva, MPV, forza media propulsiva, potenza media propulsiva.
   - **Nuova: RFD (N/s)** = (forza massima − forza all'inizio della fase) ÷ tempo alla forza massima.
+  - **RFD di frenata (N/s)** = (forza massima dopo la minima − forza minima della discesa) ÷ tempo tra le due. Dalla 1.0.14 vuota se la forza massima non arriva a 1,2 volte il peso del sistema: nelle discese lente la forza oscilla intorno al peso e il valore era casuale (71, 173 e 1474 N/s in tre salti quasi uguali del 20/12).
 - **Per ripetizione.**
   - Restano: rapporto Ecc./Conc., perdita.
   - **Nuove:**
@@ -324,7 +326,7 @@ Ogni serie viene salvata con tutte le sue ripetizioni e i campioni in un'unica t
    - Valori predefiniti: metrica principale e soglia di perdita.
    - Libreria esercizi: tutti i parametri per esercizio.
    - Segnale acustico, backup e cartella dei dati.
-6. **Guida alle metriche** (piano 8). Voce del menu dopo Impostazioni.
+6. **Guida alle metriche** (piano 8). Voce del menu dopo Impostazioni. Dalla 1.0.14 ogni gruppo mostra i grafici delle sue metriche (ripetizioni vere, fasi colorate, calcolo scritto) e ogni metrica di ripetizione un esempio con gli stessi numeri, nella schermata e nel PDF.
    - Le metriche dell'elenco unico (§8) sono divise per gruppo: Velocità, Accelerazione, Forza, Potenza, Lavoro e impulso, Spinta, Ripetizione, Relative al peso, Stime, Profili.
    - Il gruppo Profili contiene 1RM, MVT, R², F0, V0, Pmax, Sfv, carico ottimale e zone.
    - Per ogni metrica: nome e unità, cosa significa, come si calcola, dove compare e la nota di affidabilità.

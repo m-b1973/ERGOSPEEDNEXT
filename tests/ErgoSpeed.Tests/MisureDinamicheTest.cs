@@ -115,6 +115,16 @@ public sealed class MisureDinamicheTest
         Assert.True(double.IsNaN(d.RfdNs));
     }
 
+    [Theory]
+    [InlineData(1.5, true)]   // discesa lenta: la forza oscilla intorno al peso (1,15 volte) e la pendenza non dice nulla
+    [InlineData(2.5, false)]  // frenata vera: 1,25 volte il peso
+    public void RfdDiFrenata_VuotaSeLaFrenataSuperaDiPocoIlPeso(double accelerazioneMassima, bool vuota)
+    {
+        var d = FaseConAccelerazione(VersoFase.Eccentrica, (0, 0), (100, -1), (400, accelerazioneMassima), (499, 0));
+
+        Assert.Equal(vuota, double.IsNaN(d.RfdNs));
+    }
+
     [Fact]
     public void Ordine_AndataERitorno()
     {

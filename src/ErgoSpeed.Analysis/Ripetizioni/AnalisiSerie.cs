@@ -21,7 +21,10 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
     /// </summary>
     public double EccentricoDaInizialeMm { get; init; } = double.NaN;
 
-    /// <summary>Quanto la salita finisce oltre la posizione iniziale (punte, salto); negativo se si ferma prima.</summary>
+    /// <summary>
+    /// Quanto il punto più alto sta oltre la posizione iniziale (punte, salto); negativo se ci si ferma prima. Nei salti
+    /// comprende il volo, anche se la salita finisce allo stacco.
+    /// </summary>
     public double ConcentricoOltreInizialeMm { get; init; } = double.NaN;
 
     /// <summary>Discesa totale meno quella dalla posizione iniziale: quanto più in alto è cominciata, per la salita precedente.</summary>
@@ -91,13 +94,12 @@ public static class AnalisiSerie
                 ConcentricoOltreInizialeMm = daIniziale[i].Salita,
             };
         var atterraggi = TogliAtterraggi(ripetizioni);
+        for (int i = 0; i < ripetizioni.Count; i++)
+            ripetizioni[i] = Salto.FinoAlloStacco(segnale, ripetizioni[i], p, massaSistemaKg);
         double Tempo(int i) => segnale.T0 + i / segnale.Fs;
         return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
             .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);
     }
-
-    /// <summary>Oltre questa altezza sulla posizione iniziale è un salto: gli squat, anche finendo sulle punte, restano sotto 60 mm.</summary>
-    private const double AltezzaSaltoMm = 100;
 
     /// <summary>Quota della profondità abituale sotto la quale, dopo un salto, ci si sta solo ammortizzando (nelle prove 0,3–0,45).</summary>
     private const double QuotaAmmortizzata = 0.6;
@@ -114,7 +116,7 @@ public static class AnalisiSerie
         foreach (var r in ripetizioni)
         {
             var profondita = valide.Select(v => v.EccentricoDaInizialeMm).Where(double.IsFinite).Order().ToList();
-            if (profondita.Count > 0 && r.EccentricoParzialeMm > AltezzaSaltoMm && r.ConcentricoOltreInizialeMm < AltezzaSaltoMm
+            if (profondita.Count > 0 && r.EccentricoParzialeMm > Salto.AltezzaMinimaMm && r.ConcentricoOltreInizialeMm < Salto.AltezzaMinimaMm
                 && r.EccentricoDaInizialeMm < QuotaAmmortizzata * profondita[profondita.Count / 2])
                 tolti.Add(IntervalloRipetizione.Di(r));
             else valide.Add(r with { Numero = valide.Count + 1 });

@@ -16,6 +16,15 @@
                     <DataTemplate>
                         <StackPanel Margin="0,12,0,0">
                             <TextBlock Text="{Binding Nome}" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Accento}" />
+                            <ItemsControl ItemsSource="{Binding Grafici}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Image Source="{Binding Immagine}" AutomationProperties.Name="{Binding Titolo}" MaxWidth="1000"
+                                               StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <ItemsControl ItemsSource="{Binding Metriche}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -27,6 +36,19 @@
                                                 <TextBlock Text="{Binding Dettagli}" TextWrapping="Wrap" Margin="0,4" Foreground="{StaticResource Testo}" />
                                                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}">
                                                     <Run Text="Come si calcola: " FontWeight="SemiBold" /><Run Text="{Binding Formula, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource TestoSecondario}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Esempio}" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                    <Run Text="Esempio: " FontWeight="SemiBold" /><Run Text="{Binding Esempio, Mode=OneWay}" />
                                                 </TextBlock>
                                                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}">
                                                     <Run Text="Come leggerla: " FontWeight="SemiBold" /><Run Text="{Binding ComeLeggere, Mode=OneWay}" />

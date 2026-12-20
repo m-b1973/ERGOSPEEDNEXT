@@ -24,6 +24,16 @@ public static class RicostruzioneFasi
         return ripetizioni.Select(r => (Misura(r.Concentrica), Misura(r.Eccentrica))).ToList();
     }
 
+    /// <summary>Salti salvati prima della 1.0.14: la salita si accorcia allo stacco. Le altre ripetizioni restano uguali.</summary>
+    public static IReadOnlyList<Ripetizione> FinoAlloStacco(IReadOnlyList<Campione> campioni, IReadOnlyList<Ripetizione> ripetizioni,
+        bool concentricaVersoAlto, double massaSistemaKg)
+    {
+        if (campioni.Count < 2) return ripetizioni;
+        var segnale = ElaborazioneSegnale.Elabora(campioni);
+        var p = new ParametriRilevamento { ConcentricaVersoAlto = concentricaVersoAlto };
+        return ripetizioni.Select(r => Salto.FinoAlloStacco(segnale, r, p, massaSistemaKg)).ToList();
+    }
+
     /// <summary>Spostamenti dalla posizione iniziale per le serie salvate prima della 1.0.12; NaN senza campioni.</summary>
     public static IReadOnlyList<(double Discesa, double Salita, double Totale)> DallaPosizioneIniziale(IReadOnlyList<Campione> campioni,
         IReadOnlyList<Ripetizione> ripetizioni, bool concentricaVersoAlto, bool iniziaConEccentrica) =>
