@@ -18,7 +18,7 @@ public static class PdfSessione
         .. CatalogoMetriche.Principali.Where(DiDiscesa),
     ];
 
-    /// <summary>Colonne della tabella di una serie: della salita c'è una sola velocità, quella principale della serie.</summary>
+    /// <summary>Colonne della tabella di una serie: l'MPV solo nelle serie che la usano come metrica principale.</summary>
     public static IReadOnlyList<string> Colonne(MetricaPrincipale metrica) =>
         ["N°", .. MetricheDi(metrica).Select(m => m.Intestazione)];
 

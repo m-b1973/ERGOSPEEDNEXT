@@ -3,11 +3,11 @@ using ErgoSpeed.Analysis.Ripetizioni;
 
 namespace ErgoSpeed.Analysis.Metriche;
 
-public enum GruppoMetrica { Basi, Velocita, Forza, Potenza, Spinta, Ripetizione, RelativePeso, Stime, Profili }
+public enum GruppoMetrica { Basi, Velocita, Spinta, Ripetizione, Stime, Profili }
 
 /// <summary>
-/// Quello che serve per leggere il valore di una metrica di ripetizione. Metrica è quella principale della serie: decide
-/// quale velocità della salita si mostra (MPV o V media), perché senza frenata finale sono lo stesso numero.
+/// Quello che serve per leggere il valore di una metrica di ripetizione. Metrica è quella principale della serie: l'MPV
+/// si mostra solo nelle serie che la usano; la V media della salita c'è sempre.
 /// </summary>
 public sealed record ContestoMetrica(Ripetizione Ripetizione, double MassaCorporeaKg, double? Perdita,
     double PercentualeUnoRm, double RipetizioniRimaste, MetricaPrincipale Metrica);
@@ -27,8 +27,9 @@ public sealed record DefinizioneMetrica(string Id, string Nome, string Unita, Gr
 }
 
 /// <summary>
-/// Elenco unico delle metriche: Storico, esportazioni, PDF e Guida si costruiscono da qui. RFD, accelerazione massima e
-/// istanti dei massimi restano calcolati e in archivio ma non si mostrano: con un encoder a filo non sono affidabili (§8).
+/// Elenco unico delle metriche: Storico, esportazioni, PDF e Guida si costruiscono da qui. RFD, accelerazione massima,
+/// forza e potenza massime e istanti dei massimi restano calcolati e in archivio ma non si mostrano: con un encoder a filo
+/// non sono affidabili (§8).
 /// </summary>
 public static class CatalogoMetriche
 {
@@ -49,23 +50,16 @@ public static class CatalogoMetriche
     public static IReadOnlyList<DefinizioneMetrica> DiRipetizione { get; } = Tutte.Where(m => m.Valore is not null).ToList();
     public static IReadOnlyList<DefinizioneMetrica> Principali { get; } = DiRipetizione.Where(m => m.Principale).ToList();
 
-    /// <summary>Falso solo per la velocità della salita che non è la metrica principale della serie.</summary>
-    public static bool Mostrata(DefinizioneMetrica m, MetricaPrincipale metrica) => m.Id switch
-    {
-        "mpv" => metrica == MetricaPrincipale.Mpv,
-        "v_media" => metrica == MetricaPrincipale.VelocitaMedia,
-        _ => true,
-    };
+    /// <summary>Falso solo per l'MPV nelle serie che hanno come metrica principale la V media.</summary>
+    public static bool Mostrata(DefinizioneMetrica m, MetricaPrincipale metrica) =>
+        m.Id != "mpv" || metrica == MetricaPrincipale.Mpv;
 
     public static string NomeGruppo(GruppoMetrica g) => g switch
     {
         GruppoMetrica.Basi => "Come si misura",
         GruppoMetrica.Velocita => "Velocità",
-        GruppoMetrica.Forza => "Forza",
-        GruppoMetrica.Potenza => "Potenza",
         GruppoMetrica.Spinta => "Spinta",
         GruppoMetrica.Ripetizione => "Ripetizione",
-        GruppoMetrica.RelativePeso => "Relative al peso",
         GruppoMetrica.Stime => "Stime",
         _ => "Profili",
     };
@@ -89,8 +83,6 @@ public static class CatalogoMetriche
             return $"{nome} in {fase}a";
         return $"{nome} {fase}{(nome == "Spostamento" ? "o" : "a")}";
     }
-
-    private static double SuMassa(double valore, double massa) => massa > 0 ? valore / massa : double.NaN;
 
     private static List<DefinizioneMetrica> Costruisci()
     {
@@ -127,32 +119,11 @@ public static class CatalogoMetriche
                 c => c.Ripetizione.Eccentrica is { } e ? valore(e) : double.NaN));
         }
 
-        // Misura da accelerazione, salita e discesa. In discesa forza e potenza sono quelle con cui si frena.
-        void Dinamica(string id, string nome, string unita, GruppoMetrica g, string spiegazione, string formula,
-            string leggere, string formato, bool principaleSalita, Func<MisureDinamiche, double> valore,
-            string leggereDiscesa)
-        {
-            l.Add(new(id, ConFase(nome, discesa: false), unita, g, $"Salita (concentrica): {spiegazione}", formula,
-                principaleSalita ? DovePdf : DoveRip, Derivata, leggere, formato, principaleSalita,
-                c => c.Ripetizione.DinamicaConcentrica is { } d ? valore(d) : double.NaN));
-            l.Add(new(id + "_ecc", ConFase(nome, discesa: true), unita, g,
-                $"Discesa (eccentrica), in frenata: {spiegazione}", formula, DoveRip, Derivata,
-                leggereDiscesa, formato, false,
-                c => c.Ripetizione.DinamicaEccentrica is { } d ? valore(d) : double.NaN));
-        }
-
         // Velocità
         Fase("v_media", "V media", "m/s", GruppoMetrica.Velocita, "velocità media su tutta la fase.",
             "media della velocità istante per istante dall'inizio alla fine della fase",
             "Più alta = più veloce. Cala quando il carico sale o arriva la fatica.", "0.00", true, true,
             f => f.VelocitaMediaMs, leggereDiscesa: "Più bassa = discesa più lenta e controllata.");
-        // la V media della salita c'è solo nelle serie che la usano come metrica principale: nelle altre c'è l'MPV
-        int vMedia = l.FindIndex(m => m.Id == "v_media");
-        l[vMedia] = l[vMedia] with
-        {
-            DoveCompare = DovePdf + SoloPrincipale,
-            Valore = c => c.Metrica == MetricaPrincipale.VelocitaMedia ? c.Ripetizione.Concentrica.VelocitaMediaMs : double.NaN,
-        };
         Fase("v_picco", "V picco", "m/s", GruppoMetrica.Velocita, "velocità più alta raggiunta nella fase.",
             "massimo della velocità nella fase", "Indica l'esplosività; è più variabile della media.", "0.00", true, true,
             f => f.VelocitaPiccoMs, leggereDiscesa: "Molto più alta della media = carico lasciato cadere e poi frenato di colpo.");
@@ -166,19 +137,12 @@ public static class CatalogoMetriche
             "distanza tra la posizione al picco di velocità e quella d'inizio fase",
             "Confrontato con lo spostamento totale della fase dice in che punto del movimento si è più veloci.", "0", true, false,
             f => f.PosizionePiccoMm);
-
-        // Forza
-        Dinamica("forza_max", "Forza massima", "N", GruppoMetrica.Forza,
-            "forza più alta esercitata nella fase.",
-            "massimo di F = m · (a + g), con m = carico + quota della massa corporea e a nel verso della salita",
-            "A parità di carico, più alta = più accelerazione impressa al carico.", "0", true, d => d.ForzaMaxN,
-            "È la frenata più forte, di solito alla fine della discesa per invertire il movimento.");
-
-        // Potenza
-        Dinamica("potenza_max", "Potenza massima", "W", GruppoMetrica.Potenza,
-            "potenza più alta nella fase.", "massimo di P = F · v nella fase",
-            "Utile per trovare il carico a cui si esprime più potenza.", "0", false, d => d.PotenzaMaxW,
-            "Potenza di frenata più alta: più alta = frenata più brusca.");
+        Fase("acc_media", "Accelerazione media", "m/s²", GruppoMetrica.Velocita,
+            "quanto in fretta si prende velocità, dall'inizio della fase al picco di velocità.",
+            "V picco ÷ tempo al picco di V",
+            "Più alta = si arriva prima e più forte alla velocità massima. Ha senso nei gesti veloci; nelle salite lente il " +
+            "picco è piatto e il valore cambia molto da una ripetizione all'altra.", "0.00", true, false,
+            f => f.TempoAlPiccoS > 0 ? f.VelocitaPiccoMs / f.TempoAlPiccoS : double.NaN, soloSalita: true);
 
         // Spinta (solo salita)
         l.Add(new("mpv", "MPV", "m/s", GruppoMetrica.Spinta,
@@ -243,15 +207,6 @@ public static class CatalogoMetriche
             "(riferimento − velocità) ÷ riferimento × 100, 0 se più veloce", DovePdf, null,
             "Quando supera la soglia la serie si ferma: indica la fatica.", "0", true,
             c => c.Perdita is { } p ? Math.Max(0, p) * 100 : double.NaN));
-
-        // Relative al peso (salita)
-        void Relativa(string id, string nome, string unita, string base_, Func<MisureDinamiche, double> valore) =>
-            l.Add(new(id, nome, unita, GruppoMetrica.RelativePeso,
-                $"{base_} della salita divisa per la massa corporea della sessione.", $"{base_} ÷ massa corporea", DoveRip,
-                Derivata, "Permette di confrontare atleti di peso diverso.", "0.0", false,
-                c => c.Ripetizione.DinamicaConcentrica is { } d ? SuMassa(valore(d), c.MassaCorporeaKg) : double.NaN));
-        Relativa("forza_max_kg", "Forza massima concentrica relativa", "N/kg", "Forza massima", d => d.ForzaMaxN);
-        Relativa("potenza_max_kg", "Potenza massima concentrica relativa", "W/kg", "Potenza massima", d => d.PotenzaMaxW);
 
         // Stime
         l.Add(new("percentuale_1rm", "% 1RM stimata", "%", GruppoMetrica.Stime,

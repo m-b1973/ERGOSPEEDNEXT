@@ -39,11 +39,13 @@ internal static class TestiGuida
 
         // Velocità
         ["v_media"] =
-            "Comprende tutta la salita, anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi di solito più bassa " +
-            "dell'MPV. Nei salti finisce allo stacco, quindi è uguale all'MPV. " +
-            "Quando la percentuale propulsiva è 100 le due velocità sono lo stesso numero: per questo il programma ne mostra " +
-            "una sola, quella scelta come metrica principale nelle Impostazioni. V media concentrica compare nelle serie registrate con " +
-            "«Velocità media» e in quelle importate dal vecchio programma. Si ritrova anche come spostamento concentrico ÷ durata concentrica.",
+            "È lo spazio fatto in salita diviso per il tempo impiegato: dall'inizio della salita, in fondo, alla fine, in alto. " +
+            "Nei salti finisce allo stacco. Comprende anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi di " +
+            "solito più bassa dell'MPV. Quando la percentuale propulsiva è 100, come nelle salite lente e nei salti, è lo stesso " +
+            "numero dell'MPV: non è un errore, la spinta dura tutta la salita. Il programma la calcola come media delle velocità " +
+            "misurate istante per istante, 1000 al secondo: coincide con spostamento concentrico ÷ durata concentrica a meno di " +
+            "due millesimi (sui tracciati veri, al centesimo, una volta su 46). Se in fondo c'è una fase isometrica, il tempo " +
+            "parte da quando il carico si rimette in moto.",
         ["v_media_ecc"] =
             "Descrive il ritmo con cui si scende. La velocità è scritta come numero positivo, anche se il movimento va verso il " +
             "basso. Moltiplicata per la durata della discesa dà quasi esattamente lo spostamento eccentrico totale.",
@@ -62,31 +64,16 @@ internal static class TestiGuida
             "È la strada fatta dall'inizio della salita fino al punto in cui la velocità è massima; lo spostamento concentrico è " +
             "invece quella di tutta la salita. Esempio: 420 mm con spostamento 700 mm vuol dire picco al 60% del movimento. Se, a " +
             "parità di carico, si sposta molto tra una ripetizione e l'altra, è cambiato il modo di spingere.",
+        ["acc_media"] =
+            "Dice quanto in fretta si prende velocità: nel grafico della velocità è la pendenza della retta che va dall'inizio " +
+            "della salita al picco. Esempio: picco di 2,00 m/s dopo 0,40 s = 5,0 m/s². Viene da una velocità e da un tempo, non " +
+            "dalla derivata seconda della posizione, quindi risente poco del filtro. Ha senso nei gesti esplosivi, salti e squat " +
+            "veloci, dove sui tracciati veri cambia poco tra ripetizioni simili (da 5 a 8 m/s²). Nelle salite lente il picco di " +
+            "velocità è piatto e cade ora presto ora tardi: con velocità simili si sono visti valori da 0,7 a 5 m/s². Lì conviene " +
+            "guardare la V media.",
         ["spazio_picco_v_ecc"] =
             "È la strada fatta scendendo prima di cominciare a frenare. Più il valore è vicino allo spazio totale della discesa, " +
             "più la frenata è concentrata negli ultimi centimetri.",
-
-        // Forza
-        ["forza_max"] =
-            "È il picco di forza applicato a tutto il sistema, peso compreso. Con il carico fermo la forza è uguale al peso; tutto " +
-            "quello che c'è in più serve ad accelerare. Non è la forza massima dell'atleta (quella è stimata da F0 e 1RM): è la " +
-            "più alta espressa in questa ripetizione, e cresce sia con il carico sia con l'impegno. Nei movimenti rapidi, come i " +
-            "salti, il filtro a 10 Hz smussa il picco e il valore risulta un po' più basso di quello vero (nelle prove, dal 5 al " +
-            "13% in meno rispetto a un filtro a 20 Hz): va bene per confrontare prove fatte con questo programma, non con una " +
-            "pedana di forza.",
-        ["forza_max_ecc"] =
-            "In discesa la forza serve a trattenere il carico: sotto il peso lo si lascia scendere più in fretta, sopra il peso lo si " +
-            "frena. Il valore massimo arriva di solito in fondo, all'inversione, e misura quanto è intensa la frenata. " +
-            "Scendendo piano resta vicino al peso. Se la discesa comincia in volo, dopo un salto, misura l'atterraggio.",
-
-        // Potenza
-        ["potenza_max"] =
-            "La potenza è forza per velocità: è bassa quando si va piano con molto carico e quando si va forte con pochissimo. Il " +
-            "valore massimo è un solo istante e non arriva dopo il picco di velocità, perché da lì in poi calano sia la forza " +
-            "sia la velocità. Comprende il lavoro fatto per sollevare il proprio corpo, se l'esercizio lo prevede.",
-        ["potenza_max_ecc"] =
-            "È la potenza che i muscoli assorbono, non quella che producono: forza con cui si trattiene il carico per velocità di " +
-            "discesa. Cresce scendendo più in fretta e frenando più forte.",
 
         // Spinta
         ["mpv"] =
@@ -157,14 +144,6 @@ internal static class TestiGuida
             "Il riferimento è la velocità prevista dal profilo per quel carico, se c'è un profilo affidabile; altrimenti la ripetizione " +
             "più veloce fatta fino a quel momento nella serie. Esempio: riferimento 0,80 m/s e ripetizione a 0,68 m/s = 15%. " +
             "Le ripetizioni escluse non contano.",
-
-        // Relative al peso
-        ["forza_max_kg"] =
-            "A parità di forza, chi pesa meno ha un valore più alto. Esempio: 1.500 N con 75 kg = 20 N/kg. Per lo stesso atleta, " +
-            "nella stessa seduta, segue la forza massima; serve per confrontare atleti diversi o periodi con un peso diverso.",
-        ["potenza_max_kg"] =
-            "È utile soprattutto negli sport in cui si sposta il proprio corpo (corsa, salto). Per lo stesso atleta, nella stessa " +
-            "seduta, segue la potenza massima; serve per confrontare atleti diversi o periodi con un peso diverso.",
 
         // Stime
         ["percentuale_1rm"] =

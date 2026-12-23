@@ -15,11 +15,8 @@ internal static class EsempiGuida
         ["v_picco_ecc"] = "0,21 m/s.",
         ["tempo_picco_v"] = "0,31 s dopo l'inizio della salita, poco prima dello stacco.",
         ["spazio_picco_v"] = "261 mm su 329 della salita.",
+        ["acc_media"] = "2,088 m/s ÷ 0,311 s = 6,71 m/s².",
         ["spazio_picco_v_ecc"] = "107 mm su 254 della discesa.",
-        ["forza_max"] = "77 kg × (14,41 + 9,81) = 1865 N, 2,5 volte il peso.",
-        ["forza_max_ecc"] = "Discesa dopo un salto: 1820 N, 2,4 volte il peso.",
-        ["potenza_max"] = "1763 N × 1,791 m/s = 3157 W.",
-        ["potenza_max_ecc"] = "Discesa dopo un salto: 1732 N × 1,56 m/s = 2702 W.",
         ["mpv"] = "329 mm ÷ 0,345 s = 0,95 m/s, dall'inizio della salita allo stacco.",
         ["percentuale_propulsiva"] = "0,345 ÷ 0,345 s × 100 = 100%: nei salti la salita finisce allo stacco.",
         ["potenza_media_spinta"] = "Media della potenza in 0,345 s = 1119 W.",
@@ -34,7 +31,5 @@ internal static class EsempiGuida
         ["pausa"] = "serie del 20/12: squat continuo 0,088 s, salto 0,047 s; con una sosta vera in fondo 0,19 s.",
         ["tempo_sotto_tensione"] = "1,612 + 0,568 + 0,345 = 2,525 s.",
         ["perdita"] = "Ripetizione 3: (0,954 − 0,871) ÷ 0,954 × 100 = 8,7%.",
-        ["forza_max_kg"] = "1865 N ÷ 77 kg = 24,2 N/kg.",
-        ["potenza_max_kg"] = "3157 W ÷ 77 kg = 41,0 W/kg.",
     };
 }

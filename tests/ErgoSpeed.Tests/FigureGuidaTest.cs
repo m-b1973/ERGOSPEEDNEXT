@@ -40,10 +40,11 @@ public sealed class FigureGuidaTest
     [Fact]
     public void Ricerca_LaFiguraCompareNelGruppoDellaMetricaTrovata()
     {
-        // la potenza media sta nel gruppo Spinta, il suo grafico di solito nel gruppo Potenza
+        // il grafico della potenza è nel gruppo Spinta; cercando la massa del sistema compare tra le basi
         var perGruppo = FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "potenza_media_spinta"));
 
         Assert.Equal("potenza", Assert.Single(perGruppo[GruppoMetrica.Spinta]).Nome);
+        Assert.Equal("potenza", Assert.Single(FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "base_massa"))[GruppoMetrica.Basi]).Nome);
         Assert.Empty(FigureGuida.PerGruppo(CatalogoMetriche.Tutte.Where(m => m.Id == "uno_rm")));
     }
 

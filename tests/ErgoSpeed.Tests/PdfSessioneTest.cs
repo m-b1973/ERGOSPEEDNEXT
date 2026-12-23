@@ -90,11 +90,13 @@ public sealed class PdfSessioneTest : IDisposable
     public void Colonne_NumeroPoiPrincipaliDiSalitaPoiDiDiscesa()
     {
         var discesa = CatalogoMetriche.Principali.Where(m => m.Id.EndsWith("_ecc", StringComparison.Ordinal) || m.Id == "rapporto_ecc_conc");
-        var salita = CatalogoMetriche.Principali.Except(discesa).Where(m => m.Id != "v_media");
+        var salita = CatalogoMetriche.Principali.Except(discesa);
 
         Assert.Equal(["N°", .. salita.Select(m => m.Intestazione), .. discesa.Select(m => m.Intestazione)],
             PdfSessione.Colonne(MetricaPrincipale.Mpv));
         Assert.Contains("V media concentrica (m/s)", PdfSessione.Colonne(MetricaPrincipale.VelocitaMedia));
+        Assert.Contains("Accelerazione media concentrica (m/s²)", PdfSessione.Colonne(MetricaPrincipale.Mpv));
+        Assert.DoesNotContain(PdfSessione.Colonne(MetricaPrincipale.Mpv), c => c.StartsWith("Forza", StringComparison.Ordinal));
         Assert.DoesNotContain("MPV (m/s)", PdfSessione.Colonne(MetricaPrincipale.VelocitaMedia));
     }
 }

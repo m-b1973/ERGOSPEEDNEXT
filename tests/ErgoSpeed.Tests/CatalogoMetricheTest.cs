@@ -19,8 +19,7 @@ public sealed class CatalogoMetricheTest
         Assert.Equal(tutte.Count, tutte.Select(m => m.Id).Distinct().Count());
         Assert.Equal(tutte.Count, tutte.Select(m => m.Intestazione).Distinct().Count());
         Assert.All(tutte, m => Assert.True(m.Spiegazione.Length > 0 && m.Formula.Length > 0 && m.ComeLeggere.Length > 0, m.Id));
-        Assert.All(tutte.Where(m => m.Gruppo is GruppoMetrica.Forza or GruppoMetrica.Potenza),
-            m => Assert.False(string.IsNullOrWhiteSpace(m.Affidabilita)));
+        Assert.False(string.IsNullOrWhiteSpace(tutte.Single(m => m.Id == "potenza_media_spinta").Affidabilita));
         Assert.All(Enum.GetValues<GruppoMetrica>(), g => Assert.Contains(tutte, m => m.Gruppo == g));
     }
 
@@ -30,9 +29,9 @@ public sealed class CatalogoMetricheTest
         var c = new ContestoMetrica(Squat, 80, 0.12, 55, 4, MetricaPrincipale.Mpv);
 
         Assert.Equal(Squat.Propulsiva.MpvMs, Valore("mpv", c));
-        Assert.Equal(Squat.DinamicaConcentrica!.ForzaMaxN, Valore("forza_max", c));
-        Assert.Equal(Squat.DinamicaEccentrica!.ForzaMaxN, Valore("forza_max_ecc", c));
-        Assert.Equal(Squat.DinamicaConcentrica.PotenzaMaxW / 80, Valore("potenza_max_kg", c), 9);
+        Assert.Equal(Squat.Concentrica.VelocitaMediaMs, Valore("v_media", c));
+        Assert.Equal(Squat.Concentrica.VelocitaPiccoMs / Squat.Concentrica.TempoAlPiccoS, Valore("acc_media", c), 9);
+        Assert.Equal(Squat.DinamicaConcentrica!.AccelerazioneMediaMs2, Valore("acc_media", c), 9);
         Assert.Equal(12, Valore("perdita", c), 9);
         Assert.Equal(55, Valore("percentuale_1rm", c));
         Assert.Equal(MisureRipetizione.TempoSottoTensione(Squat), Valore("tempo_sotto_tensione", c));
@@ -56,8 +55,8 @@ public sealed class CatalogoMetricheTest
         var c = new ContestoMetrica(importata, 0, null, double.NaN, double.NaN, MetricaPrincipale.Mpv);
 
         Assert.True(double.IsNaN(Valore("v_media_ecc", c)));
-        Assert.True(double.IsNaN(Valore("forza_max", c)));
-        Assert.True(double.IsNaN(Valore("forza_max_kg", new ContestoMetrica(Squat, 0, null, double.NaN, double.NaN, MetricaPrincipale.Mpv))));
+        // l'accelerazione media viene da V picco e tempo al picco: c'è anche nelle serie importate
+        Assert.Equal(Squat.Concentrica.VelocitaPiccoMs / Squat.Concentrica.TempoAlPiccoS, Valore("acc_media", c), 9);
         Assert.True(double.IsNaN(Valore("perdita", c)));
     }
 
@@ -65,7 +64,7 @@ public sealed class CatalogoMetricheTest
     public void Principali_ColonneDelPdf()
     {
         Assert.Equal(
-            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "forza_max", "ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "durata",
+            new[] { "mpv", "v_media", "v_picco", "tempo_picco_v", "spazio_picco_v", "acc_media", "ampiezza", "da_iniziale_ecc", "ampiezza_ecc", "durata",
                     "percentuale_propulsiva", "potenza_media_spinta", "perdita", "durata_ecc", "v_media_ecc", "v_picco_ecc",
                     "rapporto_ecc_conc" }.Order(),
             CatalogoMetriche.Principali.Select(m => m.Id).Order());
@@ -103,7 +102,8 @@ public sealed class CatalogoMetricheTest
         // verificate su dati veri: forza media della fase = peso del carico, lavoro = peso × ampiezza,
         // potenza media della fase = peso × V media, impulso = peso × durata, potenza di picco di spinta = potenza massima,
         // media di accelerazione = V picco ÷ tempo al picco
-        string[] tolte = ["forza_media", "potenza_media", "lavoro", "impulso", "acc_media", "potenza_picco_spinta",
+        // l'accelerazione media (V picco ÷ tempo al picco) è tornata il 23/12/2026 su richiesta dell'utente, come acc_media
+        string[] tolte = ["forza_media", "potenza_media", "lavoro", "impulso", "potenza_picco_spinta",
                           "forza_media_kg", "potenza_media_kg", "lavoro_kg",
                           // 17/12/2026: durata propulsiva = percentuale × durata; forza media di spinta = peso del sistema
                           // quando la spinta è tutta la salita
@@ -111,6 +111,7 @@ public sealed class CatalogoMetricheTest
         var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
 
         Assert.All(tolte, t => { Assert.DoesNotContain(t, id); Assert.DoesNotContain(t + "_ecc", id); });
+        Assert.DoesNotContain("acc_media_ecc", id);
     }
 
     [Fact]
@@ -120,28 +121,37 @@ public sealed class CatalogoMetricheTest
         string[] tolte = ["rfd", "rfd_ecc", "acc_max", "acc_max_ecc", "tempo_acc_max", "tempo_acc_max_ecc", "spazio_acc_max",
                           "spazio_acc_max_ecc", "tempo_forza_max", "tempo_forza_max_ecc", "spazio_forza_max", "spazio_forza_max_ecc",
                           "tempo_potenza_max", "tempo_potenza_max_ecc", "spazio_potenza_max", "spazio_potenza_max_ecc",
-                          "tempo_picco_v_ecc"];
+                          "tempo_picco_v_ecc",
+                          // 23/12/2026, scelta dell'utente: un solo istante, dalla derivata seconda della posizione
+                          "forza_max", "forza_max_ecc", "potenza_max", "potenza_max_ecc", "forza_max_kg", "potenza_max_kg"];
         var id = CatalogoMetriche.Tutte.Select(m => m.Id).ToHashSet();
 
         Assert.All(tolte, t => Assert.DoesNotContain(t, id));
         // quelle che restano ci sono ancora, e nessun testo rimanda a una metrica tolta
-        Assert.All(new[] { "forza_max", "forza_max_ecc", "potenza_max", "potenza_max_ecc", "potenza_media_spinta", "tempo_picco_v",
-                           "spazio_picco_v", "spazio_picco_v_ecc" }, t => Assert.Contains(t, id));
-        Assert.All(CatalogoMetriche.Tutte, m => Assert.All(
-            new[] { "RFD", "ccelerazione massima", "alla forza massima", "alla potenza massima" },
+        Assert.All(new[] { "potenza_media_spinta", "tempo_picco_v", "spazio_picco_v", "spazio_picco_v_ecc", "acc_media" },
+            t => Assert.Contains(t, id));
+        // nei profili F0 e Pmax sono forza e potenza massime teoriche: restano
+        Assert.All(CatalogoMetriche.Tutte.Where(m => m.Gruppo != GruppoMetrica.Profili), m => Assert.All(
+            new[] { "RFD", "ccelerazione massima", "orza massima", "otenza massima", "N/kg", "W/kg" },
             t => Assert.DoesNotContain(t, string.Join(" ", m.Nome, m.Spiegazione, m.Formula, m.ComeLeggere, m.Dettagli, m.Esempio, m.Affidabilita))));
     }
 
     [Fact]
-    public void VelocitaDellaSalita_UnaSola_QuellaDellaMetricaPrincipale()
+    public void VelocitaDellaSalita_VMediaSempre_MpvSoloSeEMetricaPrincipale()
     {
         var mpv = new ContestoMetrica(Squat, 80, null, double.NaN, double.NaN, MetricaPrincipale.Mpv);
         var media = mpv with { Metrica = MetricaPrincipale.VelocitaMedia };
+        var vMedia = CatalogoMetriche.Tutte.Single(m => m.Id == "v_media");
+        var mpvDef = CatalogoMetriche.Tutte.Single(m => m.Id == "mpv");
 
         Assert.Equal(Squat.Propulsiva.MpvMs, Valore("mpv", mpv));
-        Assert.True(double.IsNaN(Valore("v_media", mpv)));
+        Assert.Equal(Squat.Concentrica.VelocitaMediaMs, Valore("v_media", mpv));
         Assert.Equal(Squat.Concentrica.VelocitaMediaMs, Valore("v_media", media));
         Assert.True(double.IsNaN(Valore("mpv", media)));
+        Assert.True(CatalogoMetriche.Mostrata(vMedia, MetricaPrincipale.Mpv) && CatalogoMetriche.Mostrata(vMedia, MetricaPrincipale.VelocitaMedia));
+        Assert.False(CatalogoMetriche.Mostrata(mpvDef, MetricaPrincipale.VelocitaMedia));
+        // spazio ÷ tempo, a meno di un campione su mille al secondo
+        Assert.Equal(Squat.Concentrica.AmpiezzaMm / 1000 / Squat.Concentrica.DurataS, Valore("v_media", mpv), 2);
     }
 
     [Fact]

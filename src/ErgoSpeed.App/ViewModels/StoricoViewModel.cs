@@ -107,7 +107,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
             // restano le colonne di partenza
         }
         Colonne = ColonneAllenamento.Scelte
-            .Select(m => new ColonnaVisibile(m.Id, ColonneAllenamento.Nome(m), scelte.Contains(m.Id))).ToList();
+            .Select(m => new ColonnaVisibile(m.Id, m.Intestazione, scelte.Contains(m.Id))).ToList();
         foreach (var c in Colonne) c.PropertyChanged += (_, _) => SalvaColonne();
     }
 

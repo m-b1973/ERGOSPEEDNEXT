@@ -12,11 +12,10 @@ internal sealed class ColonneTabella
 {
     private readonly List<(DataGridColumn Colonna, DefinizioneMetrica Metrica)> _colonne = [];
 
-    /// <summary>Nell'ordine della scelta: prima le fondamentali; V media accanto all'MPV, se ne vede una sola.</summary>
+    /// <summary>Nell'ordine della scelta: prima le fondamentali.</summary>
     public ColonneTabella(DataGrid tabella)
     {
-        foreach (var m in ColonneAllenamento.Scelte.SelectMany(m => m.Id == "mpv"
-                     ? new[] { m, CatalogoMetriche.DiRipetizione.Single(x => x.Id == "v_media") } : [m]))
+        foreach (var m in ColonneAllenamento.Scelte)
         {
             var colonna = new DataGridTextColumn
             {

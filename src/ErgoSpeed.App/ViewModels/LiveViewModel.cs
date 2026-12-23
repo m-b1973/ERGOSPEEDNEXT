@@ -140,7 +140,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             // restano le scelte di partenza
         }
         Colonne = ColonneAllenamento.Scelte
-            .Select(m => new ColonnaVisibile(m.Id, ColonneAllenamento.Nome(m), colonne.Contains(m.Id))).ToList();
+            .Select(m => new ColonnaVisibile(m.Id, m.Intestazione, colonne.Contains(m.Id))).ToList();
         foreach (var c in Colonne) c.PropertyChanged += (_, _) => AlCambioColonne();
         foreach (var e in servizi.Archivio.Esercizi()) Esercizi.Add(e);
         foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
