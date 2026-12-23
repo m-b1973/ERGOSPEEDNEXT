@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using System.Windows;
 using ErgoSpeed.Analysis.Metriche;
 using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Analysis.Segnale;
 using ErgoSpeed.App.ViewModels;
 using ErgoSpeed.Data;
 
@@ -27,8 +28,9 @@ public partial class StoricoView : UserControl
         Pagina.SizeChanged += (_, _) => Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima);
         // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
-        Stile(GraficoBarre.Plot, "V concentrica (blu) ed eccentrica (arancione)", "m/s");
-        Stile(GraficoTraccia.Plot, "Posizione", "mm");
+        // titoli e assi dipendono dalle metriche scelte: si scrivono a ogni disegno
+        Stile(GraficoBarre.Plot, "", "");
+        Stile(GraficoTraccia.Plot, "", "");
         InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
         InterazioneGrafici.Prepara(GraficoTraccia, spostabile: true);
         GraficoBarre.MouseLeftButtonUp += (_, e) =>
@@ -47,6 +49,7 @@ public partial class StoricoView : UserControl
             _vm.SelezioneCambiata -= AllaSelezione;
             _vm.ColonneCambiate -= AlCambioColonne;
             _vm.PropertyChanged -= AlCambioFiltro;
+            _vm.GraficiCambiati -= AlCambioGrafici;
         }
         _vm = vm;
         if (_vm is null) return;
@@ -54,6 +57,7 @@ public partial class StoricoView : UserControl
         _vm.SelezioneCambiata += AllaSelezione;
         _vm.ColonneCambiate += AlCambioColonne;
         _vm.PropertyChanged += AlCambioFiltro;
+        _vm.GraficiCambiati += AlCambioGrafici;
         MostraAtleta();
         Disegna(this, _vm.SerieMostrata);
     }
@@ -69,6 +73,8 @@ public partial class StoricoView : UserControl
     }
 
     private void AlCambioColonne(object? sender, EventArgs e) => AggiornaColonne();
+
+    private void AlCambioGrafici(object? sender, EventArgs e) => Disegna(sender, _serie);
 
     private void AlCambioFiltro(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -118,47 +124,162 @@ public partial class StoricoView : UserControl
                     InterazioneGrafici.Evidenzia(traccia, da, a);
                 }
             }
-            var elenco = new List<ScottPlot.Bar>();
-            double massimo = 0;
-            for (int i = 0; i < serie.Ripetizioni.Count; i++)
-            {
-                var r = serie.Ripetizioni[i];
-                double concentrica = r.Misure.Valore(serie.Metrica);
-                double eccentrica = r.Misure.Eccentrica?.VelocitaMediaMs ?? double.NaN;
-                if (double.IsFinite(concentrica))
-                {
-                    elenco.Add(new ScottPlot.Bar
-                    {
-                        Position = i + 1 - 0.2, Value = concentrica, Size = 0.38, FillColor = r.Esclusa ? Grigio : Accento,
-                    });
-                    massimo = Math.Max(massimo, concentrica);
-                }
-                if (double.IsFinite(eccentrica))
-                {
-                    elenco.Add(new ScottPlot.Bar
-                    {
-                        Position = i + 1 + 0.2, Value = eccentrica, Size = 0.38, FillColor = r.Esclusa ? Grigio : Arancione,
-                    });
-                    massimo = Math.Max(massimo, eccentrica);
-                }
-            }
-            if (elenco.Count > 0) barre.Add.Bars(elenco);
-            barre.Axes.SetLimits(0.4, serie.Ripetizioni.Count + 0.6, 0, massimo * 1.15 + 0.05);
-            barre.Axes.Bottom.TickGenerator = LiveView.TacchePerRipetizione(serie.Ripetizioni.Count);
+            DisegnaBarre(barre, serie);
+        }
+        else
+        {
+            Stile(barre, "", "");
+            AsseDestro(barre, null);
         }
         if (serie is { Campioni.Count: > 1 })
         {
-            var linea = traccia.Add.Scatter(serie.Campioni.Select(c => c.TempoS).ToArray(),
-                serie.Campioni.Select(c => c.PosizioneMm).ToArray());
-            linea.MarkerSize = 0;
-            linea.LineWidth = 2;
-            linea.Color = Accento;
+            DisegnaCurve(traccia, serie);
             traccia.Axes.AutoScale();
-            // le attese prima e dopo la serie schiaccerebbero le curve; si possono ancora vedere trascinando il grafico
-            if (IntervalloRipetizione.DellaSerie(serie.Ripetizioni.Select(r => r.Misure).ToList()) is { } intervallo)
+            // le attese prima e dopo la serie schiaccerebbero le curve; si possono ancora vedere trascinando il grafico.
+            // Dopo l'ultima ripetizione resta un po' di registrazione (fino a CodaMassimaS), come nella traccia dal vivo.
+            if (IntervalloRipetizione.DellaSerie(serie.Ripetizioni.Select(r => r.Misure).ToList(),
+                    serie.Campioni[^1].TempoS) is { } intervallo)
                 traccia.Axes.SetLimitsX(intervallo.Inizio, intervallo.Fine);
+        }
+        else
+        {
+            Stile(traccia, "", "");
+            AsseDestro(traccia, null);
         }
         GraficoBarre.Refresh();
         GraficoTraccia.Refresh();
     }
+
+    /// <summary>
+    /// La metrica scelta per le barre; l'MPV nelle serie a V media non c'è (§8) e al suo posto va la V media della salita,
+    /// come nella colonna "Migliore".
+    /// </summary>
+    private static DefinizioneMetrica? Metrica(VoceGrafico? voce, MetricaPrincipale principale)
+    {
+        if (voce is null || voce.Id.Length == 0) return null;
+        var m = CatalogoMetriche.DiRipetizione.FirstOrDefault(d => d.Id == voce.Id);
+        if (m is null || CatalogoMetriche.Mostrata(m, principale)) return m;
+        return CatalogoMetriche.DiRipetizione.First(d => d.Id == "v_media");
+    }
+
+    private void DisegnaBarre(ScottPlot.Plot barre, SerieSalvata serie)
+    {
+        if (_vm is null) return;
+        var prima = Metrica(_vm.BarraPrima, serie.Metrica);
+        var seconda = Metrica(_vm.BarraSeconda, serie.Metrica);
+        if (seconda?.Id == prima?.Id) seconda = null;
+        var righe = _vm.Ripetizioni;
+        bool destra = prima is not null && seconda is not null && seconda.Unita != prima.Unita;
+        Stile(barre, Titolo(prima?.Nome, seconda?.Nome), prima?.Unita ?? "");
+        AsseDestro(barre, destra ? seconda!.Unita : null);
+
+        // con una sola metrica la barra sta al centro della ripetizione, con due affiancate
+        double larghezza = seconda is null ? 0.6 : 0.38, scarto = seconda is null ? 0 : 0.2;
+        (double Min, double Max) Aggiungi(DefinizioneMetrica m, double spostamento, ScottPlot.Color colore, bool aDestra)
+        {
+            var elenco = new List<ScottPlot.Bar>();
+            double min = 0, max = 0;
+            for (int i = 0; i < righe.Count; i++)
+            {
+                double v = m.Valore!(righe[i].Contesto);
+                if (!double.IsFinite(v)) continue;
+                elenco.Add(new ScottPlot.Bar
+                {
+                    Position = i + 1 + spostamento, Value = v, Size = larghezza, FillColor = righe[i].Esclusa ? Grigio : colore,
+                });
+                min = Math.Min(min, v);
+                max = Math.Max(max, v);
+            }
+            if (elenco.Count > 0)
+            {
+                var b = barre.Add.Bars(elenco);
+                if (aDestra) b.Axes.YAxis = barre.Axes.Right;
+            }
+            return (min, max);
+        }
+        static (double, double) Margini((double Min, double Max) r)
+        {
+            double ampiezza = Math.Max(r.Max - r.Min, 1e-6);
+            return (r.Min < 0 ? r.Min - ampiezza * 0.1 : 0, r.Max > 0 ? r.Max + ampiezza * 0.15 : 0.05 * ampiezza);
+        }
+
+        var sinistra = prima is null ? (0.0, 1.0) : Aggiungi(prima, -scarto, Accento, aDestra: false);
+        if (seconda is not null)
+        {
+            var r = Aggiungi(seconda, scarto, Arancione, destra);
+            if (destra)
+            {
+                var (basso, alto) = Margini(r);
+                barre.Axes.SetLimitsY(basso, alto, barre.Axes.Right);
+            }
+            else
+            {
+                sinistra = (Math.Min(sinistra.Item1, r.Min), Math.Max(sinistra.Item2, r.Max));
+            }
+        }
+        var (giu, su) = Margini(sinistra);
+        barre.Axes.SetLimits(0.4, righe.Count + 0.6, giu, su);
+        barre.Axes.Bottom.TickGenerator = LiveView.TacchePerRipetizione(righe.Count);
+    }
+
+    private SerieSalvata? _serieFiltrata;
+    private SegnaleFiltrato _segnale = SegnaleFiltrato.Vuoto;
+
+    /// <summary>Velocità e accelerazione dal segnale filtrato come per le metriche; la posizione dai campioni.</summary>
+    private void DisegnaCurve(ScottPlot.Plot traccia, SerieSalvata serie)
+    {
+        if (_vm is null) return;
+        var prima = _vm.CurvaPrima;
+        var seconda = _vm.CurvaSeconda is { Id.Length: > 0 } s && s.Id != prima.Id ? s : null;
+        bool destra = seconda is not null && seconda.Unita != prima.Unita;
+        Stile(traccia, Titolo(NomeCurva(prima), seconda is null ? null : NomeCurva(seconda)), prima.Unita);
+        AsseDestro(traccia, destra ? seconda!.Unita : null);
+        Curva(traccia, serie, prima.Id, Accento, aDestra: false);
+        if (seconda is not null) Curva(traccia, serie, seconda.Id, Arancione, destra);
+    }
+
+    private void Curva(ScottPlot.Plot traccia, SerieSalvata serie, string id, ScottPlot.Color colore, bool aDestra)
+    {
+        double[] tempi, valori;
+        if (id == StoricoViewModel.CurvaPosizione)
+        {
+            tempi = serie.Campioni.Select(c => c.TempoS).ToArray();
+            valori = serie.Campioni.Select(c => c.PosizioneMm).ToArray();
+        }
+        else
+        {
+            if (!ReferenceEquals(_serieFiltrata, serie))
+            {
+                _segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
+                _serieFiltrata = serie;
+            }
+            if (_segnale.Lunghezza < 2) return;
+            tempi = Enumerable.Range(0, _segnale.Lunghezza).Select(_segnale.Tempo).ToArray();
+            valori = id == StoricoViewModel.CurvaVelocita ? _segnale.VelocitaMs : _segnale.AccelerazioneMs2;
+        }
+        var linea = traccia.Add.Scatter(tempi, valori);
+        linea.MarkerSize = 0;
+        linea.LineWidth = 2;
+        linea.Color = colore;
+        if (aDestra) linea.Axes.YAxis = traccia.Axes.Right;
+    }
+
+    /// <summary>L'asse di destra solo per una seconda metrica con un'altra unità; senza, niente numeri rimasti da prima.</summary>
+    private static void AsseDestro(ScottPlot.Plot plot, string? unita)
+    {
+        plot.Axes.Right.Label.Text = unita ?? "";
+        plot.Axes.Right.TickGenerator = unita is null
+            ? new ScottPlot.TickGenerators.NumericManual()
+            : new ScottPlot.TickGenerators.NumericAutomatic();
+    }
+
+    private static string NomeCurva(VoceGrafico v) => v.Id switch
+    {
+        StoricoViewModel.CurvaVelocita => "Velocità",
+        StoricoViewModel.CurvaAccelerazione => "Accelerazione",
+        _ => "Posizione",
+    };
+
+    private static string Titolo(string? prima, string? seconda) =>
+        seconda is null ? prima ?? "" : $"{prima} (blu) e {seconda} (arancione)";
 }

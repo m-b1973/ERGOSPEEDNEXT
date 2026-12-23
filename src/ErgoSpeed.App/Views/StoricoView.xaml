@@ -130,9 +130,26 @@
                         <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>
+                <!-- sopra ogni grafico le sue due metriche: la seconda si può togliere -->
                 <UniformGrid Grid.Row="3" Rows="1" Margin="0,8,0,0">
-                    <sp:WpfPlot x:Name="GraficoBarre" Margin="0,0,4,0" />
-                    <sp:WpfPlot x:Name="GraficoTraccia" Margin="4,0,0,0" />
+                    <DockPanel Margin="0,0,4,0">
+                        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,4">
+                            <ComboBox ItemsSource="{Binding OpzioniBarre}" SelectedItem="{Binding BarraPrima}" Margin="0,0,4,0"
+                                      ToolTip="Prima metrica delle barre (blu)" />
+                            <ComboBox ItemsSource="{Binding OpzioniBarreSeconda}" SelectedItem="{Binding BarraSeconda}" Margin="4,0,0,0"
+                                      ToolTip="Seconda metrica delle barre (arancione): se l'unità è diversa usa l'asse di destra" />
+                        </UniformGrid>
+                        <sp:WpfPlot x:Name="GraficoBarre" />
+                    </DockPanel>
+                    <DockPanel Margin="4,0,0,0">
+                        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,4">
+                            <ComboBox ItemsSource="{Binding OpzioniTraccia}" SelectedItem="{Binding CurvaPrima}" Margin="0,0,4,0"
+                                      ToolTip="Prima curva nel tempo (blu)" />
+                            <ComboBox ItemsSource="{Binding OpzioniTracciaSeconda}" SelectedItem="{Binding CurvaSeconda}" Margin="4,0,0,0"
+                                      ToolTip="Seconda curva nel tempo (arancione): se l'unità è diversa usa l'asse di destra" />
+                        </UniformGrid>
+                        <sp:WpfPlot x:Name="GraficoTraccia" />
+                    </DockPanel>
                 </UniformGrid>
                 <DockPanel Grid.Row="4" Margin="0,8,0,4">
                     <Button x:Name="PulsanteColonne" DockPanel.Dock="Right" Content="Colonne…" Click="MostraColonne" Margin="0"

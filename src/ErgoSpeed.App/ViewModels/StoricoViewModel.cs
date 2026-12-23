@@ -15,6 +15,13 @@ namespace ErgoSpeed.App.ViewModels;
 /// <summary>Voce di un filtro: Id null = tutti.</summary>
 public sealed record Voce(string Nome, long? Id);
 
+/// <summary>Metrica scelta per un grafico dello Storico; Id vuoto = nessuna (solo per la seconda).</summary>
+public sealed record VoceGrafico(string Id, string Nome, string Unita)
+{
+    public static VoceGrafico Nessuna { get; } = new("", "— nessuna —", "");
+    public override string ToString() => Nome;
+}
+
 public sealed class RigaSessione(RiepilogoSessione s)
 {
     public long Id => s.Id;
@@ -58,6 +65,9 @@ public sealed class RigaRipetizioneStorico(RipetizioneArchiviata r, ContestoMetr
 {
     public string Numero => r.Esclusa ? $"{r.Misure.Numero} (esclusa)" : $"{r.Misure.Numero}";
     public Ripetizione Misure => r.Misure;
+    public bool Esclusa => r.Esclusa;
+    /// <summary>Per leggere qualunque metrica dell'elenco unico, anche nei grafici.</summary>
+    public ContestoMetrica Contesto => c;
     public IReadOnlyDictionary<string, string> Testi { get; } = CatalogoMetriche.DiRipetizione
         .ToDictionary(m => m.Id, m => Formato.Num(m.Valore!(c), m.Formato));
     public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Testo;
@@ -109,6 +119,78 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         Colonne = ColonneAllenamento.Scelte
             .Select(m => new ColonnaVisibile(m.Id, m.Intestazione, scelte.Contains(m.Id))).ToList();
         foreach (var c in Colonne) c.PropertyChanged += (_, _) => SalvaColonne();
+
+        OpzioniBarre = ColonneAllenamento.Scelte.Select(m => new VoceGrafico(m.Id, m.Intestazione, m.Unita)).ToList();
+        OpzioniBarreSeconda = [VoceGrafico.Nessuna, .. OpzioniBarre];
+        OpzioniTracciaSeconda = [VoceGrafico.Nessuna, .. OpzioniTraccia];
+        _caricamento = true; // la lettura delle scelte non deve riscriverle
+        var (b1, b2) = LeggiScelta(ChiaveBarre, "mpv", "v_media_ecc");
+        _barraPrima = OpzioniBarre.FirstOrDefault(v => v.Id == b1) ?? OpzioniBarre[0];
+        _barraSeconda = OpzioniBarreSeconda.FirstOrDefault(v => v.Id == b2) ?? VoceGrafico.Nessuna;
+        var (t1, t2) = LeggiScelta(ChiaveTraccia, CurvaPosizione, "");
+        _curvaPrima = OpzioniTraccia.FirstOrDefault(v => v.Id == t1) ?? OpzioniTraccia[0];
+        _curvaSeconda = OpzioniTracciaSeconda.FirstOrDefault(v => v.Id == t2) ?? VoceGrafico.Nessuna;
+        _caricamento = false;
+    }
+
+    private const string ChiaveBarre = "Storico.GraficoBarre";
+    private const string ChiaveTraccia = "Storico.GraficoTraccia";
+    public const string CurvaPosizione = "posizione";
+    public const string CurvaVelocita = "velocita";
+    public const string CurvaAccelerazione = "accelerazione";
+
+    /// <summary>Metriche delle barre: le stesse della tabella delle ripetizioni.</summary>
+    public IReadOnlyList<VoceGrafico> OpzioniBarre { get; }
+    public IReadOnlyList<VoceGrafico> OpzioniBarreSeconda { get; }
+
+    /// <summary>Curve nel tempo: dalla posizione del filo, filtrata come per le metriche.</summary>
+    public IReadOnlyList<VoceGrafico> OpzioniTraccia { get; } =
+    [
+        new(CurvaPosizione, "Posizione (mm)", "mm"),
+        new(CurvaVelocita, "Velocità (m/s)", "m/s"),
+        new(CurvaAccelerazione, "Accelerazione (m/s²)", "m/s²"),
+    ];
+    public IReadOnlyList<VoceGrafico> OpzioniTracciaSeconda { get; }
+
+    [ObservableProperty] private VoceGrafico _barraPrima;
+    [ObservableProperty] private VoceGrafico _barraSeconda;
+    [ObservableProperty] private VoceGrafico _curvaPrima;
+    [ObservableProperty] private VoceGrafico _curvaSeconda;
+
+    /// <summary>Cambiata una delle metriche dei grafici: la vista li ridisegna.</summary>
+    public event EventHandler? GraficiCambiati;
+
+    partial void OnBarraPrimaChanged(VoceGrafico value) => SalvaGrafico(ChiaveBarre, BarraPrima, BarraSeconda);
+    partial void OnBarraSecondaChanged(VoceGrafico value) => SalvaGrafico(ChiaveBarre, BarraPrima, BarraSeconda);
+    partial void OnCurvaPrimaChanged(VoceGrafico value) => SalvaGrafico(ChiaveTraccia, CurvaPrima, CurvaSeconda);
+    partial void OnCurvaSecondaChanged(VoceGrafico value) => SalvaGrafico(ChiaveTraccia, CurvaPrima, CurvaSeconda);
+
+    private (string Prima, string Seconda) LeggiScelta(string chiave, string prima, string seconda)
+    {
+        try
+        {
+            if (_servizi.Archivio.LeggiImpostazione(chiave) is { } testo && testo.Split(';') is [var a, var b])
+                return (a, b);
+        }
+        catch (SqliteException)
+        {
+            // restano le metriche di partenza
+        }
+        return (prima, seconda);
+    }
+
+    private void SalvaGrafico(string chiave, VoceGrafico? prima, VoceGrafico? seconda)
+    {
+        if (_caricamento || prima is null || seconda is null) return;
+        GraficiCambiati?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            _servizi.Archivio.ScriviImpostazione(chiave, $"{prima.Id};{seconda.Id}");
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Scelta delle metriche del grafico non salvata: {e.Message}", errore: true);
+        }
     }
 
     /// <summary>Colonne della tabella delle ripetizioni, scelte come in Allenamento ma ricordate a parte.</summary>
