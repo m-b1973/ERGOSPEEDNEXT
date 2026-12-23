@@ -15,7 +15,7 @@ public partial class StoricoView : UserControl
     private static readonly ScottPlot.Color Arancione = ScottPlot.Color.FromHex("#F2994A");
 
     /// <summary>Sotto questa altezza il dettaglio scorre invece di schiacciare grafici e tabella.</summary>
-    private const double AltezzaMinima = 560;
+    private const double AltezzaMinima = 1150;
 
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
@@ -29,10 +29,19 @@ public partial class StoricoView : UserControl
         // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
         // titoli e assi dipendono dalle metriche scelte: si scrivono a ogni disegno
-        Stile(GraficoBarre.Plot, "", "");
-        Stile(GraficoTraccia.Plot, "", "");
+        Stile(GraficoBarre.Plot, TitoloBarre, "", "");
+        Stile(GraficoTraccia.Plot, TitoloTraccia, "", "");
         InterazioneGrafici.Prepara(GraficoBarre, spostabile: false);
         InterazioneGrafici.Prepara(GraficoTraccia, spostabile: true);
+        // la pagina scorre: la rotellina sopra i grafici la fa scorrere, con Ctrl ingrandisce la traccia
+        foreach (var grafico in new[] { GraficoBarre, GraficoTraccia })
+            grafico.PreviewMouseWheel += (_, e) =>
+            {
+                if (grafico == GraficoTraccia && System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control))
+                    return;
+                e.Handled = true;
+                Pagina.ScrollToVerticalOffset(Pagina.VerticalOffset - e.Delta);
+            };
         GraficoBarre.MouseLeftButtonUp += (_, e) =>
             _vm?.SelezionaRipetizione((int)Math.Round(InterazioneGrafici.XCliccato(GraficoBarre, e)) - 1);
         GraficoTraccia.MouseLeftButtonUp += (_, e) => _vm?.SelezionaAlTempo(InterazioneGrafici.XCliccato(GraficoTraccia, e));
@@ -59,6 +68,7 @@ public partial class StoricoView : UserControl
         _vm.PropertyChanged += AlCambioFiltro;
         _vm.GraficiCambiati += AlCambioGrafici;
         MostraAtleta();
+        MostraElenco();
         Disegna(this, _vm.SerieMostrata);
     }
 
@@ -90,14 +100,36 @@ public partial class StoricoView : UserControl
         if (_vm is not null) _colonne.Aggiorna(_vm.ColonneScelte, _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv);
     }
 
-    private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)
+    /// <summary>Il titolo sta sopra il grafico, accanto ai menu delle metriche: dentro il grafico ruberebbe altezza.</summary>
+    private static void Stile(ScottPlot.Plot plot, TextBlock casella, string titolo, string asseY)
     {
         plot.FigureBackground.Color = ScottPlot.Color.FromHex("#1F2227");
         plot.DataBackground.Color = ScottPlot.Color.FromHex("#15171A");
         plot.Axes.Color(ScottPlot.Color.FromHex("#9AA0A6"));
         plot.Grid.MajorLineColor = ScottPlot.Color.FromHex("#2C3036");
-        plot.Title(titolo, 12);
         plot.YLabel(asseY);
+        casella.Text = titolo;
+        casella.ToolTip = titolo.Length > 0 ? titolo : null;
+    }
+
+    private void CambiaElenco(object sender, RoutedEventArgs e)
+    {
+        if (_vm is null) return;
+        _vm.ElencoNascosto = !_vm.ElencoNascosto;
+        MostraElenco();
+    }
+
+    /// <summary>Elenco nascosto: la sua colonna va a zero e il dettaglio prende tutta la larghezza.</summary>
+    private void MostraElenco()
+    {
+        bool nascosto = _vm?.ElencoNascosto == true;
+        PannelloElenco.Visibility = nascosto ? Visibility.Collapsed : Visibility.Visible;
+        // con MaxWidth 0 la colonna a stella terrebbe la sua quota di spazio: serve larghezza 0
+        ColonnaElenco.Width = nascosto ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        ColonnaElenco.MinWidth = nascosto ? 0 : 310;
+        PulsanteElenco.Content = nascosto ? "▶ Sessioni" : "◀";
+        PulsanteElenco.ToolTip = nascosto ? "Mostra l'elenco delle sessioni"
+            : "Nasconde l'elenco delle sessioni: i grafici diventano più larghi";
     }
 
     private void AllaSelezione(object? sender, EventArgs e) => Disegna(sender, _serie);
@@ -128,7 +160,7 @@ public partial class StoricoView : UserControl
         }
         else
         {
-            Stile(barre, "", "");
+            Stile(barre, TitoloBarre, "", "");
             AsseDestro(barre, null);
         }
         if (serie is { Campioni.Count: > 1 })
@@ -143,7 +175,7 @@ public partial class StoricoView : UserControl
         }
         else
         {
-            Stile(traccia, "", "");
+            Stile(traccia, TitoloTraccia, "", "");
             AsseDestro(traccia, null);
         }
         GraficoBarre.Refresh();
@@ -170,7 +202,7 @@ public partial class StoricoView : UserControl
         if (seconda?.Id == prima?.Id) seconda = null;
         var righe = _vm.Ripetizioni;
         bool destra = prima is not null && seconda is not null && seconda.Unita != prima.Unita;
-        Stile(barre, Titolo(prima?.Nome, seconda?.Nome), prima?.Unita ?? "");
+        Stile(barre, TitoloBarre, Titolo(prima?.Nome, seconda?.Nome), prima?.Unita ?? "");
         AsseDestro(barre, destra ? seconda!.Unita : null);
 
         // con una sola metrica la barra sta al centro della ripetizione, con due affiancate
@@ -232,7 +264,7 @@ public partial class StoricoView : UserControl
         var prima = _vm.CurvaPrima;
         var seconda = _vm.CurvaSeconda is { Id.Length: > 0 } s && s.Id != prima.Id ? s : null;
         bool destra = seconda is not null && seconda.Unita != prima.Unita;
-        Stile(traccia, Titolo(NomeCurva(prima), seconda is null ? null : NomeCurva(seconda)), prima.Unita);
+        Stile(traccia, TitoloTraccia, Titolo(NomeCurva(prima), seconda is null ? null : NomeCurva(seconda)), prima.Unita);
         AsseDestro(traccia, destra ? seconda!.Unita : null);
         Curva(traccia, serie, prima.Id, Accento, aDestra: false);
         if (seconda is not null) Curva(traccia, serie, seconda.Id, Arancione, destra);

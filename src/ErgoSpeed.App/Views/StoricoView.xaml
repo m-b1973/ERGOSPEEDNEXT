@@ -30,7 +30,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1*" MinWidth="310" MaxWidth="430" />
+            <!-- larghezza cambiata dal codice quando si nasconde l'elenco -->
+            <ColumnDefinition x:Name="ColonnaElenco" Width="1*" MinWidth="310" MaxWidth="430" />
             <ColumnDefinition Width="2*" />
         </Grid.ColumnDefinitions>
 
@@ -50,7 +51,7 @@
         </WrapPanel>
 
         <!-- a sinistra l'elenco: da qui si sceglie, si confronta e si esporta il periodo -->
-        <DockPanel Grid.Row="2" Margin="0,0,16,0">
+        <DockPanel x:Name="PannelloElenco" Grid.Row="2" Margin="0,0,16,0">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <TextBlock DockPanel.Dock="Right" Text="{Binding RiepilogoElenco}" FontSize="14" VerticalAlignment="Bottom" MaxWidth="220"
                            TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}" />
@@ -87,11 +88,14 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="1.1*" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="1*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+                <!-- in una riga: elenco sì/no, titolo, note e pulsanti -->
                 <DockPanel>
+                    <Button x:Name="PulsanteElenco" DockPanel.Dock="Left" Click="CambiaElenco" Padding="10,4" VerticalAlignment="Top"
+                            ToolTip="Nasconde o mostra l'elenco delle sessioni: i grafici diventano più larghi" />
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                         <Button Content="Report PDF" Command="{Binding ReportPdfCommand}" />
                         <Button Content="Esporta ▾" Click="MostraEsporta">
@@ -105,21 +109,22 @@
                         </Button>
                         <Button Content="Elimina" Command="{Binding EliminaSessioneCommand}" Margin="0" ToolTip="Elimina tutta la sessione" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
-                        <TextBlock Text="{Binding SessioneSelezionata.Titolo}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                    <StackPanel DockPanel.Dock="Left" Margin="0,0,12,0" MaxWidth="340">
+                        <TextBlock Text="{Binding SessioneSelezionata.Titolo}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding SessioneSelezionata.Titolo}" />
                         <TextBlock Text="{Binding SessioneSelezionata.Sottotitolo}" FontSize="14" Foreground="{StaticResource TestoSecondario}"
-                                   TextWrapping="Wrap" ToolTip="{Binding SessioneSelezionata.Sottotitolo}" />
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding SessioneSelezionata.Sottotitolo}" />
                     </StackPanel>
+                    <DockPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Button DockPanel.Dock="Right" Content="Salva note" Command="{Binding SalvaNoteCommand}" Margin="8,0,0,0"
+                                Visibility="{Binding NoteModificate, Converter={StaticResource Visibile}}" />
+                        <TextBlock Text="Note" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TestoSecondario}" />
+                        <TextBox Text="{Binding NoteSessione, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" FontSize="15"
+                                 VerticalContentAlignment="Center" MinWidth="120" />
+                    </DockPanel>
                 </DockPanel>
-                <DockPanel Grid.Row="1" Margin="0,8,0,0">
-                    <TextBlock Text="Note" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource TestoSecondario}" />
-                    <Button DockPanel.Dock="Right" Content="Salva note" Command="{Binding SalvaNoteCommand}" Margin="8,0,0,0"
-                            Visibility="{Binding NoteModificate, Converter={StaticResource Visibile}}" />
-                    <TextBox Text="{Binding NoteSessione, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" FontSize="15"
-                             VerticalContentAlignment="Center" />
-                </DockPanel>
-                <DataGrid Grid.Row="2" Margin="0,8,0,0" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="150">
+                <!-- 3-4 righe: con più serie la tabella scorre -->
+                <DataGrid Grid.Row="1" Margin="0,8,0,0" ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="125">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Serie" Binding="{Binding Ordine}" />
                         <DataGridTextColumn Header="Esercizio" Binding="{Binding Esercizio}" />
@@ -130,28 +135,33 @@
                         <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <!-- sopra ogni grafico le sue due metriche: la seconda si può togliere -->
-                <UniformGrid Grid.Row="3" Rows="1" Margin="0,8,0,0">
-                    <DockPanel Margin="0,0,4,0">
-                        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,4">
-                            <ComboBox ItemsSource="{Binding OpzioniBarre}" SelectedItem="{Binding BarraPrima}" Margin="0,0,4,0"
-                                      ToolTip="Prima metrica delle barre (blu)" />
-                            <ComboBox ItemsSource="{Binding OpzioniBarreSeconda}" SelectedItem="{Binding BarraSeconda}" Margin="4,0,0,0"
-                                      ToolTip="Seconda metrica delle barre (arancione): se l'unità è diversa usa l'asse di destra" />
-                        </UniformGrid>
-                        <sp:WpfPlot x:Name="GraficoBarre" />
+                <!-- grafici uno sotto l'altro, a tutta larghezza; nella riga del titolo le due metriche (la seconda si può togliere) -->
+                <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ComboBox DockPanel.Dock="Right" Width="270" Margin="8,0,0,0" ItemsSource="{Binding OpzioniBarreSeconda}"
+                                  SelectedItem="{Binding BarraSeconda}"
+                                  ToolTip="Seconda metrica delle barre (arancione): se l'unità è diversa usa l'asse di destra" />
+                        <ComboBox DockPanel.Dock="Right" Width="270" Margin="0" ItemsSource="{Binding OpzioniBarre}"
+                                  SelectedItem="{Binding BarraPrima}" ToolTip="Prima metrica delle barre (blu)" />
+                        <TextBlock x:Name="TitoloBarre" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
                     </DockPanel>
-                    <DockPanel Margin="4,0,0,0">
-                        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,4">
-                            <ComboBox ItemsSource="{Binding OpzioniTraccia}" SelectedItem="{Binding CurvaPrima}" Margin="0,0,4,0"
-                                      ToolTip="Prima curva nel tempo (blu)" />
-                            <ComboBox ItemsSource="{Binding OpzioniTracciaSeconda}" SelectedItem="{Binding CurvaSeconda}" Margin="4,0,0,0"
-                                      ToolTip="Seconda curva nel tempo (arancione): se l'unità è diversa usa l'asse di destra" />
-                        </UniformGrid>
-                        <sp:WpfPlot x:Name="GraficoTraccia" />
+                    <sp:WpfPlot x:Name="GraficoBarre" Height="280" />
+                </DockPanel>
+                <DockPanel Grid.Row="3" Margin="0,10,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ComboBox DockPanel.Dock="Right" Width="270" Margin="8,0,0,0" ItemsSource="{Binding OpzioniTracciaSeconda}"
+                                  SelectedItem="{Binding CurvaSeconda}"
+                                  ToolTip="Seconda curva nel tempo (arancione): se l'unità è diversa usa l'asse di destra" />
+                        <ComboBox DockPanel.Dock="Right" Width="270" Margin="0" ItemsSource="{Binding OpzioniTraccia}"
+                                  SelectedItem="{Binding CurvaPrima}"
+                                  ToolTip="Prima curva nel tempo (blu). Sul grafico: Ctrl + rotellina ingrandisce, trascinando si sposta" />
+                        <TextBlock x:Name="TitoloTraccia" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
                     </DockPanel>
-                </UniformGrid>
-                <DockPanel Grid.Row="4" Margin="0,8,0,4">
+                    <sp:WpfPlot x:Name="GraficoTraccia" Height="280" />
+                </DockPanel>
+                <DockPanel Grid.Row="4" Margin="0,12,0,4">
                     <Button x:Name="PulsanteColonne" DockPanel.Dock="Right" Content="Colonne…" Click="MostraColonne" Margin="0"
                             ToolTip="Scegli quali metriche mostrare nella tabella" />
                     <TextBlock Text="{Binding TitoloRipetizioni}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />

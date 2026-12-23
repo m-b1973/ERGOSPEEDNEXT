@@ -130,7 +130,33 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         var (t1, t2) = LeggiScelta(ChiaveTraccia, CurvaPosizione, "");
         _curvaPrima = OpzioniTraccia.FirstOrDefault(v => v.Id == t1) ?? OpzioniTraccia[0];
         _curvaSeconda = OpzioniTracciaSeconda.FirstOrDefault(v => v.Id == t2) ?? VoceGrafico.Nessuna;
+        try
+        {
+            _elencoNascosto = _servizi.Archivio.LeggiImpostazione(ChiaveElenco) == "nascosto";
+        }
+        catch (SqliteException)
+        {
+            // l'elenco resta visibile
+        }
         _caricamento = false;
+    }
+
+    private const string ChiaveElenco = "Storico.Elenco";
+
+    /// <summary>Elenco delle sessioni nascosto per dare tutta la larghezza ai grafici; si ricorda tra un avvio e l'altro.</summary>
+    [ObservableProperty] private bool _elencoNascosto;
+
+    partial void OnElencoNascostoChanged(bool value)
+    {
+        if (_caricamento) return;
+        try
+        {
+            _servizi.Archivio.ScriviImpostazione(ChiaveElenco, value ? "nascosto" : "visibile");
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Scelta dell'elenco non salvata: {e.Message}", errore: true);
+        }
     }
 
     private const string ChiaveBarre = "Storico.GraficoBarre";
