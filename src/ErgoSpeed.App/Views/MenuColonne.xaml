@@ -1,0 +1,39 @@
+<UserControl x:Class="ErgoSpeed.App.Views.MenuColonne"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
+            CornerRadius="6" Padding="14,10">
+        <StackPanel>
+            <TextBlock Text="Spunta le colonne da mostrare; trascinale per cambiarne l'ordine" Foreground="{StaticResource TestoSecondario}"
+                       Margin="0,0,0,6" />
+            <ScrollViewer x:Name="Scorrimento" MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="Elenco" ItemsSource="{Binding Voci}" Background="Transparent"
+                              PreviewMouseLeftButtonDown="AllaPressione" PreviewMouseMove="AlMovimento"
+                              PreviewMouseLeftButtonUp="AlRilascio" LostMouseCapture="AllaPerditaDelMouse">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Riga" Background="Transparent" CornerRadius="4" Margin="0,0,14,0" Padding="4,2">
+                                <DockPanel>
+                                    <!-- maniglia: sei punti -->
+                                    <Border DockPanel.Dock="Left" Background="Transparent" Cursor="SizeNS" Padding="4,0,12,0"
+                                            ToolTip="Trascina per spostare la colonna">
+                                        <Path VerticalAlignment="Center" Fill="{StaticResource TestoSecondario}"
+                                              Data="M0,0h3v3h-3z M6,0h3v3h-3z M0,6h3v3h-3z M6,6h3v3h-3z M0,12h3v3h-3z M6,12h3v3h-3z" />
+                                    </Border>
+                                    <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Foreground="{StaticResource Testo}" />
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Trascinata}" Value="True">
+                                    <Setter TargetName="Riga" Property="Background" Value="#24435C" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Button Content="Torna alle fondamentali" Command="{Binding RipristinaCommand}" Margin="0,10,0,0"
+                    ToolTip="Rimette le colonne e l'ordine di partenza" />
+        </StackPanel>
+    </Border>
+</UserControl>

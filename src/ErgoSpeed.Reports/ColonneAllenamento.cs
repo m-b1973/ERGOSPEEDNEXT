@@ -44,4 +44,21 @@ public static class ColonneAllenamento
         var elenco = id.Distinct().ToList();
         return elenco.Count == 0 ? Nessuna : string.Join(';', [.. elenco, Formato2]);
     }
+
+    /// <summary>
+    /// Tutte le metriche nell'ordine salvato. Quelle che mancano (aggiunte da una versione successiva) stanno dopo la
+    /// metrica che le precede nell'ordine di partenza.
+    /// </summary>
+    public static IReadOnlyList<DefinizioneMetrica> LeggiOrdine(string? testo)
+    {
+        var ordine = (testo ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Distinct()
+            .Select(id => Scelte.FirstOrDefault(m => m.Id == id)).OfType<DefinizioneMetrica>().ToList();
+        if (ordine.Count == 0) return Scelte;
+        for (int i = 0; i < Scelte.Count; i++)
+            if (!ordine.Contains(Scelte[i]))
+                ordine.Insert(i == 0 ? 0 : ordine.IndexOf(Scelte[i - 1]) + 1, Scelte[i]);
+        return ordine;
+    }
+
+    public static string ScriviOrdine(IEnumerable<string> id) => string.Join(';', id);
 }

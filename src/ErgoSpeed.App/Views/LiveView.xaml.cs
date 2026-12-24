@@ -30,7 +30,7 @@ public partial class LiveView : UserControl
     public LiveView()
     {
         InitializeComponent();
-        _colonne = new ColonneTabella(TabellaRipetizioni);
+        _colonne = new ColonneTabella(TabellaRipetizioni, ordine => _vm?.Colonne.Riordina(ordine));
         Pagina.SizeChanged += (_, _) => AdattaAltezza();
         Configurazione.SizeChanged += (_, _) => AdattaAltezza();
         Testata.SizeChanged += (_, _) => AdattaAltezza();
@@ -61,7 +61,7 @@ public partial class LiveView : UserControl
             _vm.BarreAggiornate -= DisegnaBarre;
             _vm.TracciaAggiornata -= DisegnaTraccia;
             _vm.SelezioneCambiata -= AllaSelezione;
-            _vm.ColonneCambiate -= AggiornaColonne;
+            _vm.Colonne.Cambiate -= AggiornaColonne;
         }
         _vm = vm;
         if (_vm is not null)
@@ -69,7 +69,7 @@ public partial class LiveView : UserControl
             _vm.BarreAggiornate += DisegnaBarre;
             _vm.TracciaAggiornata += DisegnaTraccia;
             _vm.SelezioneCambiata += AllaSelezione;
-            _vm.ColonneCambiate += AggiornaColonne;
+            _vm.Colonne.Cambiate += AggiornaColonne;
             AggiornaColonne(this, EventArgs.Empty);
             if (_vm.UltimeBarre is { } barre) DisegnaBarre(_vm, barre);
             if (_vm.UltimaTraccia is { } traccia) DisegnaTraccia(_vm, traccia);
@@ -92,14 +92,18 @@ public partial class LiveView : UserControl
         RigaTabella.Height = new GridLength(Math.Clamp(pagina - 2 * grafico - AltezzaColonne, TabellaMinima, TabellaMassima));
     }
 
-    private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
+    private void MostraColonne(object sender, RoutedEventArgs e)
+    {
+        MenuDelleColonne.AdattaSopra(PulsanteColonne);
+        RiquadroColonne.IsOpen = true;
+    }
 
     /// <summary>Con il fuoco su una tendina la barra spaziatrice non fermerebbe la serie: torna al pulsante Avvia/Ferma.</summary>
     private void RiportaFuoco(object? sender, EventArgs e) => PulsanteAvvia.Focus();
 
     private void AggiornaColonne(object? sender, EventArgs e)
     {
-        if (_vm is not null) _colonne.Aggiorna(_vm.ColonneScelte, _vm.MetricaSerie);
+        if (_vm is not null) _colonne.Aggiorna(_vm.Colonne.Visibili, _vm.Colonne.Ordine, _vm.MetricaSerie);
     }
 
     private static void Stile(ScottPlot.Plot plot, string titolo, string asseY)

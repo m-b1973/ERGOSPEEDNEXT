@@ -30,7 +30,7 @@ public partial class StoricoView : UserControl
     public StoricoView()
     {
         InitializeComponent();
-        _colonne = new ColonneTabella(TabellaRipetizioni);
+        _colonne = new ColonneTabella(TabellaRipetizioni, ordine => _vm?.Colonne.Riordina(ordine));
         Pagina.SizeChanged += (_, _) => AggiornaAltezza();
         // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
@@ -68,7 +68,7 @@ public partial class StoricoView : UserControl
         {
             _vm.SerieCaricata -= Disegna;
             _vm.SelezioneCambiata -= AllaSelezione;
-            _vm.ColonneCambiate -= AlCambioColonne;
+            _vm.Colonne.Cambiate -= AlCambioColonne;
             _vm.PropertyChanged -= AlCambioFiltro;
             _vm.GraficiCambiati -= AlCambioGrafici;
         }
@@ -76,7 +76,7 @@ public partial class StoricoView : UserControl
         if (_vm is null) return;
         _vm.SerieCaricata += Disegna;
         _vm.SelezioneCambiata += AllaSelezione;
-        _vm.ColonneCambiate += AlCambioColonne;
+        _vm.Colonne.Cambiate += AlCambioColonne;
         _vm.PropertyChanged += AlCambioFiltro;
         _vm.GraficiCambiati += AlCambioGrafici;
         MostraAtleta();
@@ -84,7 +84,11 @@ public partial class StoricoView : UserControl
         Disegna(this, _vm.SerieMostrata);
     }
 
-    private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
+    private void MostraColonne(object sender, RoutedEventArgs e)
+    {
+        MenuDelleColonne.AdattaSopra(PulsanteColonne);
+        RiquadroColonne.IsOpen = true;
+    }
 
     /// <summary>In modifica un clic su una barra sceglie quella ripetizione; con Ctrl la aggiunge alla selezione.</summary>
     private void SelezionaInModifica(ModificaRipetizioniViewModel modifica, int indice)
@@ -132,7 +136,8 @@ public partial class StoricoView : UserControl
 
     private void AggiornaColonne()
     {
-        if (_vm is not null) _colonne.Aggiorna(_vm.ColonneScelte, _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv);
+        if (_vm is not null) _colonne.Aggiorna(_vm.Colonne.Visibili, _vm.Colonne.Ordine,
+            _vm.SerieMostrata?.Metrica ?? MetricaPrincipale.Mpv);
     }
 
     /// <summary>Il titolo sta sopra il grafico, accanto ai menu delle metriche: dentro il grafico ruberebbe altezza.</summary>

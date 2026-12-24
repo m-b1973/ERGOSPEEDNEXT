@@ -38,6 +38,31 @@ public sealed class ColonneAllenamentoTest
     }
 
     [Fact]
+    public void LeggiOrdine_VuotoOIllegibile_OrdineDiPartenza()
+    {
+        Assert.Equal(ColonneAllenamento.Scelte, ColonneAllenamento.LeggiOrdine(null));
+        Assert.Equal(ColonneAllenamento.Scelte, ColonneAllenamento.LeggiOrdine("niente;di;buono"));
+    }
+
+    [Fact]
+    public void ScriviOrdineELeggiOrdine_AndataERitorno()
+    {
+        var rovescio = ColonneAllenamento.Scelte.Select(m => m.Id).Reverse().ToList();
+
+        Assert.Equal(rovescio, ColonneAllenamento.LeggiOrdine(ColonneAllenamento.ScriviOrdine(rovescio)).Select(m => m.Id));
+    }
+
+    [Fact]
+    public void LeggiOrdine_MetricheTolteRipetuteOMancanti_CiSonoTutteUnaVolta()
+    {
+        var id = ColonneAllenamento.Scelte.Select(m => m.Id).ToList();
+        // salvato: la terza davanti alla seconda, con un doppione e una metrica tolta; mancano la prima e dalla quarta in poi
+        var letto = ColonneAllenamento.LeggiOrdine($"{id[2]};rfd;{id[1]};{id[2]}").Select(m => m.Id).ToList();
+
+        Assert.Equal([id[0], id[2], .. id.Skip(3), id[1]], letto);
+    }
+
+    [Fact]
     public void VMedia_ColonnaASe()
     {
         var vMedia = CatalogoMetriche.DiRipetizione.Single(m => m.Id == "v_media");

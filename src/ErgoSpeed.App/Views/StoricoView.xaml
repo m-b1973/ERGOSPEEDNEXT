@@ -1,7 +1,8 @@
 <UserControl x:Class="ErgoSpeed.App.Views.StoricoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF">
+             xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+             xmlns:v="clr-namespace:ErgoSpeed.App.Views">
     <UserControl.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="MinHeight" Value="40" />
@@ -190,7 +191,7 @@
                 <DockPanel x:Name="IntestazioneRipetizioni" Grid.Row="4" Margin="0,12,0,4">
                     <Button x:Name="PulsanteColonne" DockPanel.Dock="Right" Content="Colonne…" Click="MostraColonne" Margin="0"
                             Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}"
-                            ToolTip="Scegli quali metriche mostrare nella tabella" />
+                            ToolTip="Scegli quali metriche mostrare nella tabella e in che ordine" />
                     <Button DockPanel.Dock="Right" Content="Modifica ripetizioni…" Command="{Binding ModificaRipetizioniCommand}"
                             IsEnabled="{Binding SerieScelta}" Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}"
                             ToolTip="Correggi esercizio, carico o esclusione delle ripetizioni: assegnando valori diversi la serie si divide, riportandoli uguali si riunisce" />
@@ -278,24 +279,7 @@
                 </DockPanel>
                 <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Top"
                        StaysOpen="False" AllowsTransparency="True">
-                    <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
-                            CornerRadius="6" Padding="14,10">
-                        <StackPanel>
-                            <TextBlock Text="Colonne della tabella: le prime sono quelle fondamentali" Foreground="{StaticResource TestoSecondario}"
-                                       Margin="0,0,0,6" />
-                            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Colonne}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <CheckBox Content="{Binding Nome}" IsChecked="{Binding Visibile}" Margin="0,2,18,2"
-                                                      Foreground="{StaticResource Testo}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                            <Button Content="Torna alle fondamentali" Command="{Binding RipristinaColonneCommand}" Margin="0,10,0,0" />
-                        </StackPanel>
-                    </Border>
+                    <v:MenuColonne x:Name="MenuDelleColonne" DataContext="{Binding Colonne}" />
                 </Popup>
             </Grid>
         </ScrollViewer>

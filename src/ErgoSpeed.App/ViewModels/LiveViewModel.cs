@@ -50,14 +50,6 @@ public sealed partial class ValoreDisplay(MisuraAllenamento misura) : Observable
     public void Mostra(Ripetizione? r) => Testo = r is null ? "–" : Formato.Num(misura.Valore(r), misura.Formato);
 }
 
-/// <summary>Una colonna della tabella che si può mostrare o nascondere.</summary>
-public sealed partial class ColonnaVisibile(string id, string nome, bool visibile) : ObservableObject
-{
-    public string Id => id;
-    public string Nome => nome;
-    [ObservableProperty] private bool _visibile = visibile;
-}
-
 /// <summary>Una ripetizione nella tabella: i testi delle metriche dell'elenco unico per Id.</summary>
 public sealed class RigaRipetizione(RipetizioneDalVivo r, ContestoMetrica c, bool provvisoria = false)
 {
@@ -89,7 +81,6 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private Esercizio? _esercizioSerie;
     private HashSet<long>? _atletiPrimaDelNuovo;
     private double? _obiettivoMm;
-    private bool _ripristino;
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
@@ -127,21 +118,17 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         _sfondoProfondita = Colori.Pannello;
         _coloreProfondita = Colori.Testo;
         _misuraScelta = MisureBarre[0];
-        IReadOnlySet<string> colonne = ColonneAllenamento.Predefinite;
         try
         {
             ImpostaMetrica(servizi.Archivio.LeggiPreferenze().Metrica);
             string? barre = servizi.Archivio.LeggiImpostazione(ChiaveBarre);
             _misuraScelta = MisureBarre.FirstOrDefault(m => m.Id == barre) ?? _misuraScelta;
-            colonne = ColonneAllenamento.Leggi(servizi.Archivio.LeggiImpostazione(ColonneAllenamento.Chiave));
         }
         catch (SqliteException)
         {
             // restano le scelte di partenza
         }
-        Colonne = ColonneAllenamento.Scelte
-            .Select(m => new ColonnaVisibile(m.Id, m.Intestazione, colonne.Contains(m.Id))).ToList();
-        foreach (var c in Colonne) c.PropertyChanged += (_, _) => AlCambioColonne();
+        Colonne = new SceltaColonne(ColonneAllenamento.Chiave, servizi.Archivio.LeggiImpostazione, SalvaScelta);
         foreach (var e in servizi.Archivio.Esercizi()) Esercizi.Add(e);
         foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
         _esercizioSelezionato = Esercizi.FirstOrDefault();
@@ -158,28 +145,8 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     /// <summary>Metrica principale della serie mostrata: decide quale velocità della salita si vede.</summary>
     public MetricaPrincipale MetricaSerie => _serie?.Impostazioni.Metrica ?? MetricaPrincipale.Mpv;
 
-    /// <summary>Colonne della tabella delle ripetizioni; la scelta viene ricordata.</summary>
-    public IReadOnlyList<ColonnaVisibile> Colonne { get; }
-
-    public IReadOnlySet<string> ColonneScelte => Colonne.Where(c => c.Visibile).Select(c => c.Id).ToHashSet();
-
-    public event EventHandler? ColonneCambiate;
-
-    [RelayCommand]
-    private void RipristinaColonne()
-    {
-        _ripristino = true;
-        foreach (var c in Colonne) c.Visibile = ColonneAllenamento.Predefinite.Contains(c.Id);
-        _ripristino = false;
-        AlCambioColonne();
-    }
-
-    private void AlCambioColonne()
-    {
-        if (_ripristino) return;
-        SalvaScelta(ColonneAllenamento.Chiave, ColonneAllenamento.Scrivi(ColonneScelte));
-        ColonneCambiate?.Invoke(this, EventArgs.Empty);
-    }
+    /// <summary>Colonne della tabella delle ripetizioni e loro ordine; la scelta viene ricordata.</summary>
+    public SceltaColonne Colonne { get; }
 
     /// <summary>Misure del grafico a barre; la prima è la velocità principale della serie.</summary>
     public ObservableCollection<MisuraBarre> MisureBarre { get; } =

@@ -84,7 +84,6 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
 
     private readonly Servizi _servizi;
     private bool _caricamento;
-    private bool _ripristino;
 
     [ObservableProperty] private Voce? _atletaFiltro;
     [ObservableProperty] private Voce? _esercizioFiltro;
@@ -111,18 +110,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         _servizi = servizi;
         _coloreMessaggio = Colori.TestoSecondario;
-        IReadOnlySet<string> scelte = ColonneAllenamento.Predefinite;
-        try
-        {
-            scelte = ColonneAllenamento.Leggi(_servizi.Archivio.LeggiImpostazione(ChiaveColonne));
-        }
-        catch (SqliteException)
-        {
-            // restano le colonne di partenza
-        }
-        Colonne = ColonneAllenamento.Scelte
-            .Select(m => new ColonnaVisibile(m.Id, m.Intestazione, scelte.Contains(m.Id))).ToList();
-        foreach (var c in Colonne) c.PropertyChanged += (_, _) => SalvaColonne();
+        Colonne = new SceltaColonne(ChiaveColonne, _servizi.Archivio.LeggiImpostazione, SalvaColonne);
 
         OpzioniBarre = ColonneAllenamento.Scelte.Select(m => new VoceGrafico(m.Id, m.Intestazione, m.Unita)).ToList();
         OpzioniBarreSeconda = [VoceGrafico.Nessuna, .. OpzioniBarre];
@@ -223,29 +211,14 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         }
     }
 
-    /// <summary>Colonne della tabella delle ripetizioni, scelte come in Allenamento ma ricordate a parte.</summary>
-    public IReadOnlyList<ColonnaVisibile> Colonne { get; }
+    /// <summary>Colonne della tabella delle ripetizioni e loro ordine, scelti come in Allenamento ma ricordati a parte.</summary>
+    public SceltaColonne Colonne { get; }
 
-    public IReadOnlySet<string> ColonneScelte => Colonne.Where(c => c.Visibile).Select(c => c.Id).ToHashSet();
-
-    public event EventHandler? ColonneCambiate;
-
-    [RelayCommand]
-    private void RipristinaColonne()
+    private void SalvaColonne(string chiave, string valore)
     {
-        _ripristino = true;
-        foreach (var c in Colonne) c.Visibile = ColonneAllenamento.Predefinite.Contains(c.Id);
-        _ripristino = false;
-        SalvaColonne();
-    }
-
-    private void SalvaColonne()
-    {
-        if (_ripristino) return;
-        ColonneCambiate?.Invoke(this, EventArgs.Empty);
         try
         {
-            _servizi.Archivio.ScriviImpostazione(ChiaveColonne, ColonneAllenamento.Scrivi(ColonneScelte));
+            _servizi.Archivio.ScriviImpostazione(chiave, valore);
         }
         catch (SqliteException e)
         {
