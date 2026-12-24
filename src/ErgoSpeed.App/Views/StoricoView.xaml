@@ -69,7 +69,15 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Data" Binding="{Binding Data}" />
                     <DataGridTextColumn x:Name="ColonnaAtleta" Header="Atleta" Binding="{Binding Atleta}" />
-                    <DataGridTextColumn Header="Esercizi" Binding="{Binding Contenuto}" Width="*" MinWidth="90" />
+                    <!-- più esercizi nella stessa sessione (ad esempio dopo una divisione): il testo va a capo, non si taglia -->
+                    <DataGridTextColumn Header="Esercizi" Binding="{Binding Contenuto}" Width="*" MinWidth="90">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                                <Setter Property="ToolTip" Value="{Binding Contenuto}" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
                     <DataGridTextColumn Header="Serie" Binding="{Binding Serie}" />
                 </DataGrid.Columns>
             </DataGrid>
