@@ -17,6 +17,12 @@ public partial class StoricoView : UserControl
     /// <summary>Sotto questa altezza il dettaglio scorre invece di schiacciare grafici e tabella.</summary>
     private const double AltezzaMinima = 1150;
 
+    /// <summary>In modifica servono anche i comandi e "Cosa cambierà": la pagina si allunga.</summary>
+    private const double AltezzaModifica = 420;
+
+    private void AggiornaAltezza() =>
+        Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima + (_vm?.InModifica == true ? AltezzaModifica : 0));
+
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
     private readonly ColonneTabella _colonne;
@@ -25,7 +31,7 @@ public partial class StoricoView : UserControl
     {
         InitializeComponent();
         _colonne = new ColonneTabella(TabellaRipetizioni);
-        Pagina.SizeChanged += (_, _) => Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima);
+        Pagina.SizeChanged += (_, _) => AggiornaAltezza();
         // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
         // titoli e assi dipendono dalle metriche scelte: si scrivono a ogni disegno
@@ -43,7 +49,13 @@ public partial class StoricoView : UserControl
                 Pagina.ScrollToVerticalOffset(Pagina.VerticalOffset - e.Delta);
             };
         GraficoBarre.MouseLeftButtonUp += (_, e) =>
-            _vm?.SelezionaRipetizione((int)Math.Round(InterazioneGrafici.XCliccato(GraficoBarre, e)) - 1);
+        {
+            int indice = (int)Math.Round(InterazioneGrafici.XCliccato(GraficoBarre, e)) - 1;
+            if (_vm?.Modifica is { } modifica) SelezionaInModifica(modifica, indice);
+            else _vm?.SelezionaRipetizione(indice);
+        };
+        TabellaModifica.SelectionChanged += (_, _) =>
+            _vm?.Modifica?.CambiaSelezione(TabellaModifica.SelectedItems.OfType<RigaModifica>().ToList());
         GraficoTraccia.MouseLeftButtonUp += (_, e) => _vm?.SelezionaAlTempo(InterazioneGrafici.XCliccato(GraficoTraccia, e));
         Loaded += (_, _) => Attacca(DataContext as StoricoViewModel);
         Unloaded += (_, _) => Attacca(null);
@@ -74,6 +86,20 @@ public partial class StoricoView : UserControl
 
     private void MostraColonne(object sender, RoutedEventArgs e) => RiquadroColonne.IsOpen = true;
 
+    /// <summary>In modifica un clic su una barra sceglie quella ripetizione; con Ctrl la aggiunge alla selezione.</summary>
+    private void SelezionaInModifica(ModificaRipetizioniViewModel modifica, int indice)
+    {
+        if (_serie is null) return;
+        var riga = modifica.Righe.FirstOrDefault(r => r.SerieId == _serie.Id && r.Numero == indice + 1);
+        if (riga is null) return;
+        if (System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control))
+        {
+            if (!TabellaModifica.SelectedItems.Contains(riga)) TabellaModifica.SelectedItems.Add(riga);
+        }
+        else TabellaModifica.SelectedItem = riga;
+        TabellaModifica.ScrollIntoView(riga);
+    }
+
     private void MostraEsporta(object sender, RoutedEventArgs e)
     {
         var menu = ((Button)sender).ContextMenu!;
@@ -89,6 +115,15 @@ public partial class StoricoView : UserControl
     private void AlCambioFiltro(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(StoricoViewModel.AtletaFiltro)) MostraAtleta();
+        if (e.PropertyName == nameof(StoricoViewModel.Modifica))
+        {
+            AggiornaAltezza();
+            // la modifica si apre in fondo alla pagina: la si porta in vista
+            if (_vm?.InModifica == true)
+                Dispatcher.BeginInvoke(() => Pagina.ScrollToVerticalOffset(
+                        IntestazioneRipetizioni.TranslatePoint(new Point(0, 0), Dettaglio).Y - 8),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     /// <summary>Con un solo atleta nel filtro il nome su ogni riga sarebbe di troppo.</summary>

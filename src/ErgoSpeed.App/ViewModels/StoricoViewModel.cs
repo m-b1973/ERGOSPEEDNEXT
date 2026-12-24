@@ -92,11 +92,11 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     [ObservableProperty] private DateTime? _a;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SessioneAperta), nameof(NessunaSessione), nameof(NoteModificate))]
+    [NotifyPropertyChangedFor(nameof(SessioneAperta), nameof(NessunaSessione), nameof(NoteModificate), nameof(MassaModificata))]
     private RigaSessione? _sessioneSelezionata;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TitoloRipetizioni), nameof(SerieScelta), nameof(PuoUnire))]
+    [NotifyPropertyChangedFor(nameof(TitoloRipetizioni), nameof(SerieScelta))]
     private RigaSerie? _serieSelezionata;
 
     [ObservableProperty]
@@ -327,7 +327,9 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         Serie.Clear();
         Ripetizioni.Clear();
         MostraSerie(null);
+        Modifica = null;
         NoteSessione = value?.Note ?? "";
+        MassaTesto = value is null ? "" : Formato.Num(value.Dati.MassaCorporeaKg, "0.##");
         if (value is null) return;
         try
         {
@@ -342,6 +344,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
 
     partial void OnSerieSelezionataChanged(RigaSerie? value)
     {
+        Modifica = null;
         Ripetizioni.Clear();
         if (value is null)
         {
@@ -359,7 +362,6 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
                 esercizio?.MvtMs ?? double.NaN);
             for (int i = 0; i < serie.Ripetizioni.Count; i++)
                 Ripetizioni.Add(new RigaRipetizioneStorico(serie.Ripetizioni[i], contesti[i]));
-            OnPropertyChanged(nameof(PuoDividere));
             MostraSerie(serie);
         }
         catch (Exception e) when (e is SqliteException or KeyNotFoundException or NotSupportedException)
@@ -370,57 +372,71 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
 
     public bool SerieScelta => SerieSelezionata is not null;
 
-    /// <summary>Per dividere servono almeno due ripetizioni.</summary>
-    public bool PuoDividere => SerieSelezionata is not null && Ripetizioni.Count >= 2;
+    /// <summary>La modifica delle ripetizioni in corso; null = la tabella mostra le misure.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InModifica), nameof(FuoriModifica))]
+    private ModificaRipetizioniViewModel? _modifica;
 
-    /// <summary>La serie scelta è una parte di una divisione e l'altra parte le sta accanto.</summary>
-    public bool PuoUnire => SerieSelezionata is { } s
-                            && Live.CorrezioneSerie.CompagnaDiUnione(Serie.Select(r => r.Dati).ToList(), s.Id) is not null;
+    public bool InModifica => Modifica is not null;
+    public bool FuoriModifica => Modifica is null;
+
+    /// <summary>La massa corporea della sessione, correggibile nell'intestazione.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MassaModificata))]
+    private string _massaTesto = "";
+
+    public bool MassaModificata => SessioneSelezionata is { } s && MassaTesto != Formato.Num(s.Dati.MassaCorporeaKg, "0.##");
 
     [RelayCommand]
-    private void CorreggiSerie() => ApriCorrezione(dividi: false);
-
-    [RelayCommand]
-    private void DividiSerie() => ApriCorrezione(dividi: true);
-
-    private void ApriCorrezione(bool dividi)
+    private void ModificaRipetizioni()
     {
         if (SerieSelezionata is not { } serie) return;
-        CorrezioneSerieViewModel vm;
         try
         {
-            vm = new CorrezioneSerieViewModel(_servizi, serie.Id, dividi);
+            var modifica = new ModificaRipetizioniViewModel(_servizi, Serie.Select(r => r.Dati).ToList(), serie.Id);
+            modifica.Salvata += (_, _) =>
+            {
+                Modifica = null;
+                Ricarica(modifica.SerieDaMostrare);
+                Mostra(modifica.Esito, errore: false);
+            };
+            Modifica = modifica;
         }
-        catch (Exception e) when (e is SqliteException or KeyNotFoundException or InvalidOperationException)
+        catch (Exception e) when (e is SqliteException or KeyNotFoundException or InvalidOperationException
+                                      or NotSupportedException)
         {
-            Mostra($"Serie non leggibile: {e.Message}", errore: true);
-            return;
+            Mostra($"Serie non modificabile: {e.Message}", errore: true);
         }
-        var finestra = new Views.CorrezioneSerieWindow(vm) { Owner = Application.Current.MainWindow };
-        if (finestra.ShowDialog() != true) return;
-        Ricarica(serie.Id);
-        Mostra(vm.Esito, errore: false);
     }
 
     [RelayCommand]
-    private void UnisciSerie()
+    private void AnnullaModifica() => Modifica = null;
+
+    [RelayCommand]
+    private void SalvaMassa()
     {
-        if (SerieSelezionata is not { } serie) return;
+        if (SessioneSelezionata is not { } sessione) return;
+        if (!Live.Numeri.ProvaLeggi(MassaTesto, out double massa))
+        {
+            Mostra("Massa corporea non valida: scrivi un numero in kg.", errore: true);
+            return;
+        }
         var correzione = new Live.CorrezioneSerie(_servizi.Archivio);
         Live.AnteprimaCorrezione anteprima;
         try
         {
-            anteprima = correzione.PreparaUnione(serie.Id, DateTime.Now);
+            anteprima = correzione.PreparaMassa(sessione.Id, massa, DateTime.Now);
         }
-        catch (Exception e) when (e is ArgumentException or KeyNotFoundException or SqliteException)
+        catch (Exception e) when (e is ArgumentException or KeyNotFoundException or SqliteException or NotSupportedException)
         {
             Mostra(e.Message, errore: true);
             return;
         }
+        if (anteprima.NienteDaFare) return;
         string testo = string.Join("\n", anteprima.Cambiamenti.Select(t => "• " + t)) +
                        (anteprima.Avvisi.Count > 0 ? "\n\n" + string.Join("\n", anteprima.Avvisi.Select(t => "⚠ " + t)) : "") +
-                       "\n\nPrima di salvare viene fatto un backup dell'archivio. Unire le due parti?";
-        if (MessageBox.Show(testo, "Unisci le parti della serie", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                       "\n\nPrima di salvare viene fatto un backup dell'archivio. Correggere la massa?";
+        if (MessageBox.Show(testo, "Massa corporea della sessione", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
@@ -430,13 +446,11 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
                                       or KeyNotFoundException or SqliteException)
         {
-            Mostra($"Unione non salvata: {e.Message}", errore: true);
+            Mostra($"Massa non salvata: {e.Message}", errore: true);
             return;
         }
-        // la serie che resta è la prima parte
-        long resta = anteprima.Correzione.Riscritte![0].SerieId;
-        Ricarica(resta);
-        Mostra("Parti della serie unite.", errore: false);
+        Ricarica(SerieSelezionata?.Id ?? 0);
+        Mostra($"Massa corporea della sessione corretta in {Formato.Kg(massa)}.", errore: false);
     }
 
     /// <summary>Dopo una correzione: rilegge elenco, sessione e serie, e torna sulla serie indicata.</summary>

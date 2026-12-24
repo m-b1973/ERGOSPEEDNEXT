@@ -12,16 +12,19 @@ public sealed record SerieRiscritta(long SerieId, long EsercizioId, double Caric
     IReadOnlyList<RipetizioneArchiviata> Ripetizioni, IReadOnlyList<Campione>? Campioni = null, string? Nota = null,
     long? DivisaDa = null);
 
-/// <summary>Seconda parte di una divisione: va subito dopo la serie in posizione DopoOrdine, le seguenti scalano.</summary>
+/// <summary>Nuova parte di una divisione: va subito dopo la serie in posizione DopoOrdine, le seguenti scalano.</summary>
 public sealed record SerieAggiunta(SerieDaSalvare Dati, int DopoOrdine, string? Nota, long? DivisaDa);
 
 /// <summary>Profilo della sessione ricalcolato; CaricoVelocita null = non è più calcolabile e va eliminato.</summary>
 public sealed record ProfiloRiscritto(long ProfiloId, ProfiloCaricoVelocita? CaricoVelocita, ProfiloForzaVelocita? ForzaVelocita);
 
-/// <summary>Tutto quello che cambia con una correzione, una divisione o un'unione, da scrivere in una sola transazione.</summary>
+/// <summary>
+/// Tutto quello che cambia con una correzione, una divisione o un'unione, da scrivere in una sola transazione. Si applica
+/// in quest'ordine: massa, serie tolte (le seguenti salgono), serie riscritte, serie aggiunte nell'ordine dato, profili.
+/// </summary>
 public sealed record CorrezioneArchivio(long SessioneId, double? MassaCorporeaKg = null,
-    IReadOnlyList<SerieRiscritta>? Riscritte = null, SerieAggiunta? Aggiunta = null, long? SerieTolta = null,
-    IReadOnlyList<ProfiloRiscritto>? Profili = null);
+    IReadOnlyList<SerieRiscritta>? Riscritte = null, IReadOnlyList<SerieAggiunta>? Aggiunte = null,
+    IReadOnlyList<long>? SerieTolte = null, IReadOnlyList<ProfiloRiscritto>? Profili = null);
 
 public sealed partial class Archivio
 {
@@ -40,7 +43,7 @@ public sealed partial class Archivio
             Esegui(c, t, "UPDATE Sessione SET MassaCorporeaKg = $kg WHERE Id = $s", ("$kg", kg), ("$s", k.SessioneId));
         }
 
-        if (k.SerieTolta is { } tolta)
+        foreach (long tolta in k.SerieTolte ?? [])
         {
             using var ordine = Comando(c, t, "SELECT Ordine FROM Serie WHERE Id = $id AND SessioneId = $s",
                 ("$id", tolta), ("$s", k.SessioneId));
@@ -66,7 +69,7 @@ public sealed partial class Archivio
             InserisciRipetizioni(c, t, r.SerieId, r.Ripetizioni);
         }
 
-        if (k.Aggiunta is { } a)
+        foreach (var a in k.Aggiunte ?? [])
         {
             var s = a.Dati;
             Scala(c, t, k.SessioneId, a.DopoOrdine, +1);

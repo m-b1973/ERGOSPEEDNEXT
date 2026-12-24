@@ -59,13 +59,28 @@ public sealed class CorrezioneSerieTest : IDisposable
             MetricaPrincipale.Mpv, [], [new RipetizioneArchiviata(rip, false, 0)]));
     }
 
+    /// <summary>Le ripetizioni del gruppo della serie com'è adesso, da modificare.</summary>
+    private List<RipetizioneDaModificare> Ripetizioni(long serieId) =>
+        CorrezioneSerie.Gruppo(_db.Archivio.SerieDellaSessione(_sessione), serieId)
+            .SelectMany(r => _db.Archivio.LeggiSerie(r.Id, conCampioni: false).Ripetizioni
+                .Select(x => new RipetizioneDaModificare(r.Id, x.Misure.Numero, r.EsercizioId, r.CaricoKg, x.Esclusa)))
+            .ToList();
+
+    /// <summary>Assegna esercizio e carico alle ripetizioni da..a (indici da 0, estremi compresi).</summary>
+    private static void Assegna(List<RipetizioneDaModificare> r, int da, int a, long esercizio, double carico)
+    {
+        for (int i = da; i <= a; i++) r[i] = r[i] with { EsercizioId = esercizio, CaricoKg = carico };
+    }
+
     [Fact]
     public void Carico_RicalcolaLeForzeTieneLeEsclusioniESegnaLaCorrezione()
     {
         long id = Salva(Squat.Id, 40, Squat2(3, 300), escluse: 2);
         var prima = _db.Archivio.LeggiSerie(id);
+        var r = Ripetizioni(id);
+        Assegna(r, 0, 2, Squat.Id, 70);
 
-        var anteprima = _correzione.Prepara(new RichiestaCorrezione(id, Squat.Id, 70, 80), Oggi);
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
         Assert.Contains(anteprima.Cambiamenti, t => t.Contains("carico 40 kg → 70 kg"));
         Assert.Equal(40, _db.Archivio.LeggiSerie(id).CaricoKg); // l'anteprima non scrive
         _correzione.Applica(anteprima);
@@ -84,24 +99,46 @@ public sealed class CorrezioneSerieTest : IDisposable
     public void NessunCambiamento_NienteDaFare()
     {
         long id = Salva(Squat.Id, 40, Squat2(2, 300));
-        Assert.True(_correzione.Prepara(new RichiestaCorrezione(id, Squat.Id, 40, 80), Oggi).NienteDaFare);
+        Assert.True(_correzione.PreparaModifica(Ripetizioni(id), Oggi).NienteDaFare);
     }
 
     [Fact]
-    public void Esercizio_AncheAlleAltreSerieDelloStessoEsercizio_LaPancaResta()
+    public void Esclusione_DopoIlSalvataggio_PerditaSenzaQuellaRipetizione()
     {
-        long a = Salva(Squat.Id, 40, Squat2(2, 300));
-        long panca = SalvaSenzaCampioni(_db.Esercizio("Panca piana").Id, 50, 0.6);
-        long b = Salva(Squat.Id, 60, Squat2(2, 300));
-        long squat90 = NuovoEsercizio("Squat 90°");
+        long id = Salva(Squat.Id, 40, Squat2(3, 300));
+        var r = Ripetizioni(id);
+        r[1] = r[1] with { Esclusa = true };
 
-        _correzione.Applica(_correzione.Prepara(new RichiestaCorrezione(a, squat90, 40, 80, EsercizioAncheAlleAltre: true), Oggi));
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
+        Assert.Equal(["Serie 1: esclusa la ripetizione 2"], anteprima.Cambiamenti);
+        _correzione.Applica(anteprima);
 
-        Assert.Equal(squat90, _db.Archivio.LeggiSerie(a).EsercizioId);
-        Assert.Equal(squat90, _db.Archivio.LeggiSerie(b).EsercizioId);
-        Assert.Equal(60, _db.Archivio.LeggiSerie(b).CaricoKg);
-        Assert.Equal(_db.Esercizio("Panca piana").Id, _db.Archivio.LeggiSerie(panca).EsercizioId);
-        Assert.Null(_db.Archivio.LeggiSerie(panca).Correzioni);
+        var dopo = _db.Archivio.LeggiSerie(id);
+        Assert.Equal([false, true, false], dopo.Ripetizioni.Select(x => x.Esclusa));
+        Assert.Null(dopo.Ripetizioni[1].Perdita);
+    }
+
+    [Fact]
+    public void Esclusione_InUnaSerieDiUnaVersionePrecedente_TieneLeMisureSalvate()
+    {
+        // salvata "da una versione precedente": una ripetizione in più di quante ne darebbe l'analisi di oggi
+        long id = Salva(Squat.Id, 40, Squat2(3, 300));
+        var salvata = _db.Archivio.LeggiSerie(id);
+        var finta = salvata.Ripetizioni[0] with { Misure = salvata.Ripetizioni[0].Misure with { Numero = 4 } };
+        _db.Archivio.ApplicaCorrezione(new CorrezioneArchivio(_sessione, Riscritte:
+        [
+            new SerieRiscritta(id, Squat.Id, 40, "serie", null, [.. salvata.Ripetizioni, finta]),
+        ]));
+        var r = Ripetizioni(id);
+        Assert.Equal(4, r.Count);
+        r[3] = r[3] with { Esclusa = true };
+
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
+        Assert.Empty(anteprima.Avvisi);
+        _correzione.Applica(anteprima);
+
+        var dopo = _db.Archivio.LeggiSerie(id);
+        Assert.Equal([false, false, false, true], dopo.Ripetizioni.Select(x => x.Esclusa));
     }
 
     [Fact]
@@ -110,7 +147,7 @@ public sealed class CorrezioneSerieTest : IDisposable
         long id = Salva(Squat.Id, 40, Squat2(2, 300));
         double forzaPrima = _db.Archivio.LeggiSerie(id).Ripetizioni[0].Misure.Propulsiva.ForzaMediaN;
 
-        var anteprima = _correzione.Prepara(new RichiestaCorrezione(id, Squat.Id, 40, 85), Oggi);
+        var anteprima = _correzione.PreparaMassa(_sessione, 85, Oggi);
         Assert.Contains(anteprima.Cambiamenti, t => t.StartsWith("Massa corporea della sessione: 80 kg → 85 kg"));
         _correzione.Applica(anteprima);
 
@@ -119,6 +156,7 @@ public sealed class CorrezioneSerieTest : IDisposable
         var dopo = _db.Archivio.LeggiSerie(id);
         Assert.True(dopo.Ripetizioni[0].Misure.Propulsiva.ForzaMediaN > forzaPrima + 30);
         Assert.Equal("24/12/2026: massa corporea 80 kg → 85 kg", dopo.Correzioni);
+        Assert.True(_correzione.PreparaMassa(_sessione, 85, Oggi).NienteDaFare);
     }
 
     [Fact]
@@ -130,8 +168,10 @@ public sealed class CorrezioneSerieTest : IDisposable
         SalvaSenzaCampioni(Squat.Id, 140, 0.6);
         var profilo = new CreazioneProfilo(_db.Archivio).Crea(_sessione, Squat, MetricaPrincipale.Mpv).Profilo;
         Assert.Equal(200, profilo.CaricoVelocita.UnoRmKg, 6);
+        var r = Ripetizioni(serie100);
+        Assegna(r, 0, 0, Squat.Id, 110);
 
-        var anteprima = _correzione.Prepara(new RichiestaCorrezione(serie100, Squat.Id, 110, 80), Oggi);
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
         Assert.Contains(anteprima.Cambiamenti, t => t.StartsWith("Profilo di Squat: 1RM 200 kg →"));
         _correzione.Applica(anteprima);
 
@@ -148,8 +188,10 @@ public sealed class CorrezioneSerieTest : IDisposable
         long serie100 = SalvaSenzaCampioni(Squat.Id, 100, 0.8);
         SalvaSenzaCampioni(Squat.Id, 140, 0.6);
         var profilo = new CreazioneProfilo(_db.Archivio).Crea(_sessione, Squat, MetricaPrincipale.Mpv).Profilo;
+        var r = Ripetizioni(serie100);
+        Assegna(r, 0, 0, NuovoEsercizio("Squat 90°"), 100);
 
-        var anteprima = _correzione.Prepara(new RichiestaCorrezione(serie100, NuovoEsercizio("Squat 90°"), 100, 80), Oggi);
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
         Assert.Contains(anteprima.Avvisi, t => t.Contains("verrà eliminato"));
         _correzione.Applica(anteprima);
 
@@ -157,14 +199,18 @@ public sealed class CorrezioneSerieTest : IDisposable
     }
 
     [Fact]
-    public void Divisione_DueSerieConEsercizioCaricoEProfonditaPropri_LeSeguentiScalano()
+    public void Divisione_AssegnandoEserciziDiversi_DueSerieConProfonditaProprie()
     {
         long mista = Salva(Squat.Id, 40, Squat2(3, 400, 3, 100));
         long seguente = Salva(Squat.Id, 60, Squat2(2, 300));
         long squat90 = NuovoEsercizio("Squat 90°"), profondo = NuovoEsercizio("Squat profondo");
-        Assert.Equal(6, _db.Archivio.LeggiSerie(mista).Ripetizioni.Count);
+        var r = Ripetizioni(mista);
+        Assert.Equal(6, r.Count);
+        Assegna(r, 0, 2, squat90, 40);
+        Assegna(r, 3, 5, profondo, 40);
 
-        var anteprima = _correzione.PreparaDivisione(mista, 3, new ParteDivisione(squat90, 40), new ParteDivisione(profondo, 40), Oggi);
+        var anteprima = _correzione.PreparaModifica(r, Oggi);
+        Assert.Contains("La serie 1 diventa 2 serie", anteprima.Cambiamenti);
         Assert.DoesNotContain(anteprima.Avvisi, t => t.Contains("invece di"));
         _correzione.Applica(anteprima);
 
@@ -174,40 +220,53 @@ public sealed class CorrezioneSerieTest : IDisposable
         Assert.Equal([squat90, profondo, Squat.Id], elenco.Select(s => s.EsercizioId));
         Assert.Equal(mista, elenco[0].DivisaDa);
         Assert.Equal(mista, elenco[1].DivisaDa);
+        Assert.Null(elenco[2].DivisaDa);
 
         var prima = _db.Archivio.LeggiSerie(mista);
         var seconda = _db.Archivio.LeggiSerie(elenco[1].Id);
         Assert.Equal(3, prima.Ripetizioni.Count);
         Assert.Equal(3, seconda.Ripetizioni.Count);
-        Assert.All(prima.Ripetizioni, r => Assert.InRange(r.Misure.EccentricoDaInizialeMm, 280, 320));
-        Assert.All(seconda.Ripetizioni, r => Assert.InRange(r.Misure.EccentricoDaInizialeMm, 580, 620));
-        Assert.Equal([1, 2, 3], seconda.Ripetizioni.Select(r => r.Misure.Numero));
+        Assert.All(prima.Ripetizioni, x => Assert.InRange(x.Misure.EccentricoDaInizialeMm, 280, 320));
+        Assert.All(seconda.Ripetizioni, x => Assert.InRange(x.Misure.EccentricoDaInizialeMm, 580, 620));
+        Assert.Equal([1, 2, 3], seconda.Ripetizioni.Select(x => x.Misure.Numero));
         Assert.True(prima.Campioni[^1].TempoS < seconda.Campioni[0].TempoS);
-        Assert.Contains("divisa dopo la ripetizione 3", prima.Correzioni);
+        Assert.Contains("parte 1 di 2", prima.Correzioni);
     }
 
     [Fact]
-    public void Divisione_PuntoNonValido_Errore()
+    public void Divisione_InTreParti_LeSeguentiScalanoDiDuePosti()
     {
-        long id = Salva(Squat.Id, 40, Squat2(3, 300));
-        var parte = new ParteDivisione(Squat.Id, 40);
-        Assert.Throws<ArgumentException>(() => _correzione.PreparaDivisione(id, 0, parte, parte, Oggi));
-        Assert.Throws<ArgumentException>(() => _correzione.PreparaDivisione(id, 3, parte, parte, Oggi));
+        long mista = Salva(Squat.Id, 40, Squat2(2, 400, 4, 100));
+        long seguente = Salva(Squat.Id, 60, Squat2(2, 300));
+        var r = Ripetizioni(mista);
+        Assegna(r, 2, 3, Squat.Id, 50);
+        Assegna(r, 4, 5, Squat.Id, 60);
+
+        _correzione.Applica(_correzione.PreparaModifica(r, Oggi));
+
+        var elenco = _db.Archivio.SerieDellaSessione(_sessione);
+        Assert.Equal([40.0, 50, 60, 60], elenco.Select(s => s.CaricoKg));
+        Assert.Equal(seguente, elenco[3].Id);
+        Assert.Equal([1, 2, 3, 4], elenco.Select(s => s.Ordine));
+        Assert.Equal(3, CorrezioneSerie.Gruppo(elenco, elenco[1].Id).Count);
+        Assert.Single(CorrezioneSerie.Gruppo(elenco, seguente));
     }
 
     [Fact]
-    public void Unione_RimetteInsiemeLeDueParti()
+    public void Riunione_RiportandoGliStessiValori_TornaUnaSerie()
     {
         long mista = Salva(Squat.Id, 40, Squat2(3, 400, 3, 100));
         long seguente = Salva(Squat.Id, 60, Squat2(2, 300));
-        _correzione.Applica(_correzione.PreparaDivisione(mista, 3, new ParteDivisione(Squat.Id, 40),
-            new ParteDivisione(Squat.Id, 50), Oggi));
+        var r = Ripetizioni(mista);
+        Assegna(r, 3, 5, Squat.Id, 50);
+        _correzione.Applica(_correzione.PreparaModifica(r, Oggi));
         long seconda = _db.Archivio.SerieDellaSessione(_sessione)[1].Id;
-        Assert.Equal(mista, CorrezioneSerie.CompagnaDiUnione(_db.Archivio.SerieDellaSessione(_sessione), seconda)!.Id);
-        Assert.Null(CorrezioneSerie.CompagnaDiUnione(_db.Archivio.SerieDellaSessione(_sessione), seguente));
 
-        var anteprima = _correzione.PreparaUnione(seconda, Oggi);
-        Assert.Contains(anteprima.Avvisi, t => t.Contains("50 kg"));
+        var gruppo = Ripetizioni(seconda);
+        Assert.Equal(6, gruppo.Count);
+        Assegna(gruppo, 0, 5, Squat.Id, 40);
+        var anteprima = _correzione.PreparaModifica(gruppo, Oggi);
+        Assert.Contains("Le serie 1–2 tornano a essere una sola serie", anteprima.Cambiamenti);
         _correzione.Applica(anteprima);
 
         var elenco = _db.Archivio.SerieDellaSessione(_sessione);
@@ -220,6 +279,15 @@ public sealed class CorrezioneSerieTest : IDisposable
     }
 
     [Fact]
+    public void RipetizioniCheNonCorrispondono_Errore()
+    {
+        long id = Salva(Squat.Id, 40, Squat2(3, 300));
+        var r = Ripetizioni(id);
+        r.RemoveAt(2);
+        Assert.Throws<ArgumentException>(() => _correzione.PreparaModifica(r, Oggi));
+    }
+
+    [Fact]
     public void Divisione_SenzaCampioni_DivideLeRipetizioni()
     {
         var ripetizioni = Enumerable.Range(1, 4).Select(n => new RipetizioneArchiviata(
@@ -228,8 +296,10 @@ public sealed class CorrezioneSerieTest : IDisposable
             false, 0)).ToList();
         long id = _db.Archivio.SalvaSerie(new SerieDaSalvare(_sessione, Squat.Id, 40, StatoSerie.Completa, "importato", 0.1,
             MetricaPrincipale.VelocitaMedia, [], ripetizioni, OrigineSerie.ImportataRiepilogo));
+        var r = Ripetizioni(id);
+        Assegna(r, 1, 3, Squat.Id, 45);
 
-        _correzione.Applica(_correzione.PreparaDivisione(id, 1, new ParteDivisione(Squat.Id, 40), new ParteDivisione(Squat.Id, 40), Oggi));
+        _correzione.Applica(_correzione.PreparaModifica(r, Oggi));
 
         var elenco = _db.Archivio.SerieDellaSessione(_sessione);
         Assert.Equal([1, 3], elenco.Select(s => _db.Archivio.LeggiSerie(s.Id).Ripetizioni.Count));

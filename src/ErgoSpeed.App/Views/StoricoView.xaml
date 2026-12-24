@@ -123,18 +123,16 @@
                                  VerticalContentAlignment="Center" MinWidth="120" />
                     </DockPanel>
                 </DockPanel>
-                <!-- 3-4 righe: con più serie la tabella scorre; a destra le correzioni della serie scelta -->
+                <!-- 3-4 righe: con più serie la tabella scorre -->
                 <DockPanel Grid.Row="1" Margin="0,8,0,0">
-                    <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
-                        <Button Content="Correggi…" Command="{Binding CorreggiSerieCommand}" IsEnabled="{Binding SerieScelta}" Margin="0,0,0,4"
-                                HorizontalAlignment="Stretch"
-                                ToolTip="Corregge esercizio, carico o massa corporea della serie scelta e ricalcola misure e profili" />
-                        <Button Content="Dividi…" Command="{Binding DividiSerieCommand}" IsEnabled="{Binding PuoDividere}" Margin="0,0,0,4"
-                                HorizontalAlignment="Stretch"
-                                ToolTip="Divide in due serie una registrazione che contiene due esercizi (ad esempio squat a 90° e squat profondo)" />
-                        <Button Content="Unisci" Command="{Binding UnisciSerieCommand}" Margin="0" HorizontalAlignment="Stretch"
-                                Visibility="{Binding PuoUnire, Converter={StaticResource Visibile}}"
-                                ToolTip="Rimette insieme le due parti di una serie divisa" />
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="Massa corporea della sessione" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TestoSecondario}" />
+                        <TextBox Text="{Binding MassaTesto, UpdateSourceTrigger=PropertyChanged}" Width="64" MinHeight="38" FontSize="15"
+                                 VerticalContentAlignment="Center" HorizontalContentAlignment="Right"
+                                 ToolTip="Massa corporea dell'atleta in questa sessione: se la correggi, forze, potenze e profili si ricalcolano" />
+                        <TextBlock Text="kg" FontSize="15" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource TestoSecondario}" />
+                        <Button Content="Salva massa" Command="{Binding SalvaMassaCommand}" Margin="8,0,0,0"
+                                Visibility="{Binding MassaModificata, Converter={StaticResource Visibile}}" />
                     </StackPanel>
                     <DataGrid ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="140">
                         <DataGrid.Columns>
@@ -181,12 +179,20 @@
                     </DockPanel>
                     <sp:WpfPlot x:Name="GraficoTraccia" Height="280" />
                 </DockPanel>
-                <DockPanel Grid.Row="4" Margin="0,12,0,4">
+                <DockPanel x:Name="IntestazioneRipetizioni" Grid.Row="4" Margin="0,12,0,4">
                     <Button x:Name="PulsanteColonne" DockPanel.Dock="Right" Content="Colonne…" Click="MostraColonne" Margin="0"
+                            Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}"
                             ToolTip="Scegli quali metriche mostrare nella tabella" />
-                    <TextBlock Text="{Binding TitoloRipetizioni}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button DockPanel.Dock="Right" Content="Modifica ripetizioni…" Command="{Binding ModificaRipetizioniCommand}"
+                            IsEnabled="{Binding SerieScelta}" Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}"
+                            ToolTip="Correggi esercizio, carico o esclusione delle ripetizioni: assegnando valori diversi la serie si divide, riportandoli uguali si riunisce" />
+                    <TextBlock Text="{Binding TitoloRipetizioni}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}" />
+                    <TextBlock Text="{Binding Modifica.Titolo}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource Giallo}" Visibility="{Binding InModifica, Converter={StaticResource Visibile}}" />
                 </DockPanel>
                 <DataGrid x:Name="TabellaRipetizioni" Grid.Row="5" ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneSelezionata}"
+                          Visibility="{Binding FuoriModifica, Converter={StaticResource Visibile}}"
                           CanUserSortColumns="False" FrozenColumnCount="1" HorizontalScrollBarVisibility="Auto">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -200,6 +206,68 @@
                         <!-- le colonne delle metriche si aggiungono dal codice, dall'elenco unico (§8) -->
                     </DataGrid.Columns>
                 </DataGrid>
+                <!-- modifica: si scelgono le ripetizioni, si assegnano i valori, si vede cosa cambierà e si salva -->
+                <DockPanel Grid.Row="5" DataContext="{Binding Modifica}"
+                           Visibility="{Binding DataContext.InModifica, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visibile}}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="{Binding TestoSelezione}" FontSize="14" Foreground="{StaticResource TestoSecondario}" Margin="0,0,0,6"
+                                   TextWrapping="Wrap" />
+                        <WrapPanel IsEnabled="{Binding CiSonoSelezionate}">
+                            <TextBlock Text="Alle selezionate:" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,6" />
+                            <ComboBox Width="220" ItemsSource="{Binding Esercizi}" SelectedItem="{Binding EsercizioScelto}" DisplayMemberPath="Nome"
+                                      Margin="0,0,6,6" />
+                            <Button Content="Assegna esercizio" Command="{Binding AssegnaEsercizioCommand}" Margin="0,0,18,6" />
+                            <TextBox Text="{Binding CaricoTesto, UpdateSourceTrigger=PropertyChanged}" Width="70" MinHeight="38" FontSize="15"
+                                     VerticalContentAlignment="Center" HorizontalContentAlignment="Right" Margin="0,0,6,6" />
+                            <TextBlock Text="kg" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,6" />
+                            <Button Content="Assegna carico" Command="{Binding AssegnaCaricoCommand}" Margin="0,0,18,6" />
+                            <Button Content="Escludi" Command="{Binding EscludiCommand}" Margin="0,0,6,6"
+                                    ToolTip="La ripetizione resta salvata ma non conta nei calcoli (ad esempio una ripetizione falsa)" />
+                            <Button Content="Includi" Command="{Binding IncludiCommand}" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Nuovo esercizio:" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       Foreground="{StaticResource TestoSecondario}" />
+                            <TextBox Text="{Binding NuovoEsercizioNome, UpdateSourceTrigger=PropertyChanged}" Width="220" MinHeight="38"
+                                     FontSize="15" VerticalContentAlignment="Center" Margin="0,0,6,0"
+                                     ToolTip="Ad esempio «Squat 90°»: prende le impostazioni dell'esercizio scelto qui sopra" />
+                            <Button Content="Aggiungi alla libreria" Command="{Binding AggiungiEsercizioCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <TextBlock Text="Cosa cambierà" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="{Binding Cambiamenti}" FontSize="14" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Avvisi}" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource Arancione}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Messaggio}" FontSize="14" TextWrapping="Wrap" Foreground="{Binding ColoreMessaggio}" Margin="0,4,0,8" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Salva" Command="{Binding SalvaCommand}" IsEnabled="{Binding Salvabile}" MinWidth="110"
+                                    Background="{StaticResource Accento}" Foreground="{StaticResource TestoSuColore}" />
+                            <Button Content="Annulla" MinWidth="110"
+                                    Command="{Binding DataContext.AnnullaModificaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            <Button Content="Riporta com'era" Command="{Binding RipristinaCommand}"
+                                    ToolTip="Toglie tutte le modifiche fatte qui, senza uscire" />
+                        </StackPanel>
+                    </StackPanel>
+                    <DataGrid x:Name="TabellaModifica" ItemsSource="{Binding Righe}" SelectionMode="Extended" SelectionUnit="FullRow"
+                              CanUserSortColumns="False" MinHeight="160">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="Foreground" Value="{Binding Colore}" />
+                                <Setter Property="FontWeight" Value="{Binding Peso}" />
+                                <Setter Property="Background" Value="Transparent" />
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Serie" Binding="{Binding Serie}" />
+                            <DataGridTextColumn Header="N°" Binding="{Binding Numero}" />
+                            <DataGridTextColumn Header="Profondità (mm)" Binding="{Binding Profondita}" />
+                            <DataGridTextColumn Header="Velocità (m/s)" Binding="{Binding Velocita}" />
+                            <DataGridTextColumn Header="Esercizio" Binding="{Binding NomeEsercizio}" Width="*" MinWidth="140" />
+                            <DataGridTextColumn Header="Carico" Binding="{Binding Carico}" />
+                            <DataGridTextColumn Header="Stato" Binding="{Binding Stato}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
                 <Popup x:Name="RiquadroColonne" PlacementTarget="{Binding ElementName=PulsanteColonne}" Placement="Top"
                        StaysOpen="False" AllowsTransparency="True">
                     <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"

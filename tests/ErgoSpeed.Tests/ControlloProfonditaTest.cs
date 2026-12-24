@@ -65,7 +65,7 @@ public sealed class ControlloProfonditaTest : IDisposable
         long sessione = _db.Archivio.CreaSessione(_atleta, new DateTime(2026, 12, 20, 18, 0, 0), 80, TipoSessione.Profilo);
         // a 60 kg la ripetizione veloce è poco profonda (200 mm): fuori dall'intervallo non deve contare
         Serie(sessione, 60, Rip(1, 1.0, 300), Rip(2, 1.3, 200));
-        long serie100 = Serie(sessione, 100, Rip(1, 0.8, 305));
+        Serie(sessione, 100, Rip(1, 0.8, 305));
         Serie(sessione, 140, Rip(1, 0.6, 295));
         var intervallo = new IntervalloProfondita(270, 330);
 
@@ -75,7 +75,7 @@ public sealed class ControlloProfonditaTest : IDisposable
         Assert.Equal(intervallo, _db.Archivio.LeggiProfilo(profilo.Id)!.Profondita);
 
         var correzione = new CorrezioneSerie(_db.Archivio);
-        correzione.Applica(correzione.Prepara(new RichiestaCorrezione(serie100, Squat.Id, 100, 82), new DateTime(2026, 12, 24)));
+        correzione.Applica(correzione.PreparaMassa(sessione, 82, new DateTime(2026, 12, 24)));
         var dopo = _db.Archivio.LeggiProfilo(profilo.Id)!;
         Assert.Equal(intervallo, dopo.Profondita);
         Assert.Equal(200, dopo.CaricoVelocita.UnoRmKg, 6);

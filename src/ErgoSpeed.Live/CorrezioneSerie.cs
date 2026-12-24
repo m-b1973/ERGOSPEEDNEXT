@@ -7,14 +7,9 @@ using ErgoSpeed.Data;
 namespace ErgoSpeed.Live;
 
 /// <summary>
-/// Correzione di una serie salvata. EsercizioAncheAlleAltre: il nuovo esercizio va anche alle altre serie della sessione
-/// che avevano lo stesso esercizio (il carico invece cambia solo in questa). La massa corporea vale per tutta la sessione.
+/// Una ripetizione nella modifica: da quale serie salvata viene (Id e numero lì) e che cosa le si assegna.
 /// </summary>
-public sealed record RichiestaCorrezione(long SerieId, long EsercizioId, double CaricoKg, double MassaCorporeaKg,
-    bool EsercizioAncheAlleAltre = false);
-
-/// <summary>Esercizio e carico di una delle due parti di una divisione.</summary>
-public sealed record ParteDivisione(long EsercizioId, double CaricoKg);
+public sealed record RipetizioneDaModificare(long SerieId, int Numero, long EsercizioId, double CaricoKg, bool Esclusa);
 
 /// <summary>Cosa verrà scritto e, in italiano, cosa cambia e a cosa fare attenzione. Si applica solo dopo la conferma.</summary>
 public sealed record AnteprimaCorrezione(CorrezioneArchivio Correzione, IReadOnlyList<string> Cambiamenti,
@@ -24,10 +19,12 @@ public sealed record AnteprimaCorrezione(CorrezioneArchivio Correzione, IReadOnl
 }
 
 /// <summary>
-/// Correzioni dopo il salvataggio (piano 10): esercizio, carico e massa corporea; divisione di una serie con due esercizi e
-/// unione delle due parti. Le ripetizioni si ricalcolano dai campioni come nell'importazione dei grezzi; le serie importate
-/// da riepilogo, che non hanno campioni, tengono le loro misure. I profili creati dalla sessione si ricalcolano (o si
-/// eliminano, se non sono più calcolabili). Niente viene scritto finché non si chiama Applica.
+/// Modifiche dopo il salvataggio. Si assegnano a ogni ripetizione esercizio, carico ed esclusione; il programma ne ricava
+/// l'operazione: le ripetizioni consecutive con lo stesso esercizio e carico formano una serie, quindi assegnare valori
+/// diversi divide la serie e riportare le parti di una divisione agli stessi valori le riunisce. Le ripetizioni si
+/// ricalcolano dai campioni come nell'importazione dei grezzi; le serie importate da riepilogo, senza campioni, tengono le
+/// loro misure. I profili creati dalla sessione si ricalcolano (o si eliminano, se non sono più calcolabili). La massa
+/// corporea si corregge per tutta la sessione. Niente viene scritto finché non si chiama Applica.
 /// </summary>
 public sealed class CorrezioneSerie(Archivio archivio)
 {
@@ -38,178 +35,210 @@ public sealed class CorrezioneSerie(Archivio archivio)
 
     public void Applica(AnteprimaCorrezione anteprima) => archivio.ApplicaCorrezione(anteprima.Correzione);
 
-    public AnteprimaCorrezione Prepara(RichiestaCorrezione r, DateTime oggi)
+    /// <summary>
+    /// Le serie che si modificano insieme a quella scelta: lei e le parti della stessa divisione che le stanno accanto, in
+    /// ordine. Le serie registrate separatamente restano separate.
+    /// </summary>
+    public static IReadOnlyList<RiepilogoSerie> Gruppo(IReadOnlyList<RiepilogoSerie> serie, long serieId)
     {
-        ValidaCarico(r.CaricoKg);
-        Archivio.ValidaMassa(r.MassaCorporeaKg);
-        var c = new Contesto(archivio, archivio.LeggiSerie(r.SerieId, conCampioni: false).SessioneId);
-        var esercizioNuovo = c.Esercizio(r.EsercizioId);
-        var principale = c.Riepilogo(r.SerieId);
-        bool cambiaMassa = Math.Abs(r.MassaCorporeaKg - c.Sessione.MassaCorporeaKg) > 1e-9;
+        var ordinate = serie.OrderBy(s => s.Ordine).ToList();
+        int i = ordinate.FindIndex(s => s.Id == serieId);
+        if (i < 0) return [];
+        if (ordinate[i].DivisaDa is not { } gruppo) return [ordinate[i]];
+        int da = i, a = i;
+        while (da > 0 && ordinate[da - 1].DivisaDa == gruppo) da--;
+        while (a < ordinate.Count - 1 && ordinate[a + 1].DivisaDa == gruppo) a++;
+        return ordinate.GetRange(da, a - da + 1);
+    }
 
-        // serie da riscrivere: questa, le altre con lo stesso esercizio se richiesto, tutte se cambia la massa
-        var nuove = new Dictionary<long, (long Esercizio, double Carico)> { [r.SerieId] = (r.EsercizioId, r.CaricoKg) };
-        if (r.EsercizioAncheAlleAltre && r.EsercizioId != principale.EsercizioId)
-            foreach (var altra in c.Serie.Where(s => s.EsercizioId == principale.EsercizioId && s.Id != r.SerieId))
-                nuove[altra.Id] = (r.EsercizioId, altra.CaricoKg);
-        if (cambiaMassa)
-            foreach (var s in c.Serie) nuove.TryAdd(s.Id, (s.EsercizioId, s.CaricoKg));
+    /// <summary>
+    /// Prepara la modifica di un gruppo di serie (vedi Gruppo): le ripetizioni nell'ordine delle serie e, in ciascuna, dei
+    /// numeri. ArgumentException se le ripetizioni non corrispondono al gruppo o una serie resterebbe vuota.
+    /// </summary>
+    public AnteprimaCorrezione PreparaModifica(IReadOnlyList<RipetizioneDaModificare> ripetizioni, DateTime oggi)
+    {
+        if (ripetizioni.Count == 0) throw new ArgumentException("Nessuna ripetizione da modificare.");
+        foreach (var r in ripetizioni) ValidaCarico(r.CaricoKg);
+        var vecchie = ripetizioni.Select(r => r.SerieId).Distinct().Select(id => archivio.LeggiSerie(id))
+            .OrderBy(x => x.Ordine).ToList();
+        if (vecchie.Select(x => x.SessioneId).Distinct().Count() > 1)
+            throw new ArgumentException("Si modificano insieme solo serie della stessa sessione.");
+        var c = new Contesto(archivio, vecchie[0].SessioneId);
+        var attese = vecchie.SelectMany(x => x.Ripetizioni.Select(r => (x.Id, r.Misure.Numero))).ToList();
+        if (!attese.SequenceEqual(ripetizioni.Select(r => (r.SerieId, r.Numero))))
+            throw new ArgumentException("Le ripetizioni non corrispondono alle serie salvate: riapri la modifica.");
+        foreach (var r in ripetizioni) c.Esercizio(r.EsercizioId);
+
+        // le ripetizioni consecutive con lo stesso esercizio e carico formano una serie
+        var parti = new List<(int Da, int Quante)>();
+        for (int i = 0; i < ripetizioni.Count; i++)
+        {
+            if (i > 0 && StessaSerie(ripetizioni[i - 1], ripetizioni[i])) parti[^1] = (parti[^1].Da, parti[^1].Quante + 1);
+            else parti.Add((i, 1));
+        }
+
+        var tutte = vecchie.SelectMany(x => x.Ripetizioni).ToList();
+        var origine = vecchie.SelectMany(x => x.Ripetizioni.Select(_ => x)).ToList();
+        bool invariata = parti.Count == vecchie.Count && parti.Select((p, j) =>
+            p.Quante == vecchie[j].Ripetizioni.Count && origine[p.Da].Id == vecchie[j].Id
+            && ripetizioni[p.Da].EsercizioId == vecchie[j].EsercizioId
+            && Math.Abs(ripetizioni[p.Da].CaricoKg - vecchie[j].CaricoKg) < 1e-9
+            && Enumerable.Range(p.Da, p.Quante).All(i => ripetizioni[i].Esclusa == tutte[i].Esclusa)).All(x => x);
+        if (invariata) return new AnteprimaCorrezione(new CorrezioneArchivio(c.Sessione.Id), [], []);
+
+        bool conCampioni = vecchie.All(x => x.Campioni.Count > 0);
+        IReadOnlyList<Campione> campioni = conCampioni ? vecchie.SelectMany(x => x.Campioni).ToList() : [];
+        bool cambianoLeSerie = parti.Count > 1 || vecchie.Count > 1;
+        var tagli = parti.Skip(1).Select(p => TempoDelTaglio(tutte, p.Da)).ToList();
+        int primoOrdine = vecchie[0].Ordine;
+        long gruppo = vecchie[0].DivisaDa ?? vecchie[0].Id;
+        string data = oggi.ToString("dd/MM/yyyy", It);
+        double massa = c.Sessione.MassaCorporeaKg;
 
         var cambiamenti = new List<string>();
         var avvisi = new List<string>();
         var riscritte = new List<SerieRiscritta>();
-        var toccati = new HashSet<long>();
-        foreach (var riepilogo in c.Serie.Where(s => nuove.ContainsKey(s.Id)))
+        var aggiunte = new List<SerieAggiunta>();
+        var righeParti = new List<string>();
+        for (int j = 0; j < parti.Count; j++)
         {
-            var (idEsercizio, carico) = nuove[riepilogo.Id];
-            var voci = new List<string>();
-            if (idEsercizio != riepilogo.EsercizioId)
-                voci.Add($"esercizio {riepilogo.NomeEsercizio} → {c.Esercizio(idEsercizio).Nome}");
-            if (Math.Abs(carico - riepilogo.CaricoKg) > 1e-9) voci.Add($"carico {Kg(riepilogo.CaricoKg)} → {Kg(carico)}");
-            if (cambiaMassa) voci.Add($"massa corporea {Kg(c.Sessione.MassaCorporeaKg)} → {Kg(r.MassaCorporeaKg)}");
-            if (voci.Count == 0) continue;
+            var (da, quante) = parti[j];
+            var scelta = ripetizioni[da];
+            var esercizio = c.Esercizio(scelta.EsercizioId);
+            var sorgente = origine[da];
+            var vecchieParte = Rinumera(Enumerable.Range(da, quante)
+                .Select(i => tutte[i] with { Esclusa = ripetizioni[i].Esclusa }));
+            IReadOnlyList<Campione> campioniParte = !conCampioni ? []
+                : campioni.Where(k => (j == 0 || k.TempoS >= tagli[j - 1]) && (j == parti.Count - 1 || k.TempoS < tagli[j]))
+                    .ToList();
+            // se cambiano solo le esclusioni le misure restano quelle salvate: rianalizzare una serie di una versione
+            // precedente potrebbe cambiare il numero di ripetizioni e far perdere proprio l'esclusione appena scelta
+            bool soloEsclusioni = !cambianoLeSerie && esercizio.Id == sorgente.EsercizioId
+                                  && Math.Abs(scelta.CaricoKg - sorgente.CaricoKg) < 1e-9;
+            var (nuove, riferimento, profiloId) = Rianalizza(c, sorgente, esercizio, scelta.CaricoKg, massa,
+                soloEsclusioni ? [] : campioniParte, vecchieParte, esercizio.Id == sorgente.EsercizioId);
+            int ordine = primoOrdine + j;
+            if (nuove.Count == 0)
+                throw new ArgumentException($"La serie {ordine} resterebbe senza ripetizioni: cambia la selezione.");
 
-            var serie = archivio.LeggiSerie(riepilogo.Id);
-            var esercizio = c.Esercizio(idEsercizio);
-            var (ripetizioni, riferimento, profiloId) = Rianalizza(c, serie, esercizio, carico, r.MassaCorporeaKg,
-                serie.Campioni, serie.Ripetizioni, idEsercizio == serie.EsercizioId);
-            riscritte.Add(new SerieRiscritta(serie.Id, idEsercizio, carico, riferimento, profiloId, ripetizioni,
-                Nota: Nota(oggi, voci)));
-            c.Dopo[serie.Id] = new SerieDopo(serie.Id, idEsercizio, carico, ripetizioni);
-            toccati.Add(serie.EsercizioId);
-            toccati.Add(idEsercizio);
-            // la massa ha una riga sua, per tutta la sessione
-            var vociSerie = voci.Where(v => !v.StartsWith("massa", StringComparison.Ordinal)).ToList();
-            string conteggio = RipetizioniCambiate(serie.Ripetizioni.Count, ripetizioni.Count);
-            if (vociSerie.Count > 0 || conteggio.Length > 0)
-                cambiamenti.Add($"Serie {riepilogo.Ordine}: {string.Join(", ", vociSerie)}{conteggio}".Replace(":  (", ": ("));
-            AvvisoRipetizioni(avvisi, $"Serie {riepilogo.Ordine}", serie.Ripetizioni, ripetizioni);
-            if (serie.Campioni.Count > 0 && serie.Ripetizioni.Count != ripetizioni.Count)
-                avvisi.Add($"Serie {riepilogo.Ordine}: ricalcolata con l'analisi di questa versione ha {Ripetizioni(ripetizioni.Count)} " +
-                           $"invece di {serie.Ripetizioni.Count}. Succede con le serie salvate da versioni precedenti (ad esempio " +
-                           "la salita iniziale oggi non conta): controlla la traccia dopo il salvataggio.");
+            string descrizione = $"{esercizio.Nome}, {Kg(scelta.CaricoKg)}, {Ripetizioni(nuove.Count)}" + Escluse(nuove);
+            string nota;
+            if (!cambianoLeSerie)
+            {
+                var voci = Voci(c, sorgente, esercizio.Id, scelta.CaricoKg, tutte, ripetizioni);
+                nota = $"{data}: {string.Join(", ", voci)}";
+                cambiamenti.Add($"Serie {ordine}: {string.Join(", ", voci)}{RipetizioniCambiate(quante, nuove.Count)}");
+            }
+            else
+            {
+                nota = parti.Count == 1
+                    ? $"{data}: parti riunite ({descrizione})"
+                    : $"{data}: parte {j + 1} di {parti.Count} della serie {primoOrdine} divisa ({descrizione})";
+                righeParti.Add($"Serie {ordine}{(j >= vecchie.Count ? " (nuova)" : "")}: {descrizione}");
+            }
+            if (conCampioni && !soloEsclusioni && nuove.Count != quante)
+                avvisi.Add($"Serie {ordine}: rianalizzata dà {Ripetizioni(nuove.Count)} invece di {quante}. Succede con le serie " +
+                           "salvate da versioni precedenti (la salita iniziale oggi non conta) o con un taglio vicino a una " +
+                           "ripetizione: controlla la traccia dopo il salvataggio.");
+            if (vecchieParte.Any(v => v.Esclusa) && nuove.Count != quante)
+                avvisi.Add($"Serie {ordine}: il numero di ripetizioni cambia, quindi le esclusioni sono state tolte.");
+
+            long? divisaDa = parti.Count > 1 ? gruppo : null;
+            if (j < vecchie.Count)
+            {
+                riscritte.Add(new SerieRiscritta(vecchie[j].Id, esercizio.Id, scelta.CaricoKg, riferimento, profiloId, nuove,
+                    cambianoLeSerie && conCampioni ? campioniParte : null, nota, divisaDa));
+                c.Dopo[vecchie[j].Id] = new SerieDopo(vecchie[j].Id, esercizio.Id, scelta.CaricoKg, nuove);
+            }
+            else
+            {
+                aggiunte.Add(new SerieAggiunta(new SerieDaSalvare(sorgente.SessioneId, esercizio.Id, scelta.CaricoKg,
+                        sorgente.Stato, riferimento, sorgente.SogliaUsata, sorgente.Metrica, campioniParte, nuove,
+                        sorgente.Origine, sorgente.FileOrigine, null, profiloId), ordine - 1, nota, divisaDa));
+                c.Dopo[-j] = new SerieDopo(-j, esercizio.Id, scelta.CaricoKg, nuove);
+            }
         }
-        if (riscritte.Count == 0) return new AnteprimaCorrezione(new CorrezioneArchivio(c.Sessione.Id), [], []);
+        var tolte = vecchie.Skip(parti.Count).Select(x => x.Id).ToList();
+        foreach (long id in tolte) c.Dopo.Remove(id);
 
-        if (cambiaMassa)
-            cambiamenti.Insert(0, $"Massa corporea della sessione: {Kg(c.Sessione.MassaCorporeaKg)} → {Kg(r.MassaCorporeaKg)}: " +
-                                  "forze e potenze di tutte le serie si ricalcolano");
-        var profili = RicalcolaProfili(c, cambiaMassa ? null : toccati, r.MassaCorporeaKg, cambiamenti, avvisi);
-        return new AnteprimaCorrezione(new CorrezioneArchivio(c.Sessione.Id, cambiaMassa ? r.MassaCorporeaKg : null,
-            riscritte, Profili: profili), cambiamenti, avvisi);
-    }
-
-    public AnteprimaCorrezione PreparaDivisione(long serieId, int dopoRipetizione, ParteDivisione prima,
-        ParteDivisione seconda, DateTime oggi)
-    {
-        ValidaCarico(prima.CaricoKg);
-        ValidaCarico(seconda.CaricoKg);
-        var serie = archivio.LeggiSerie(serieId);
-        int n = serie.Ripetizioni.Count;
-        if (dopoRipetizione < 1 || dopoRipetizione >= n)
-            throw new ArgumentException(n < 2
-                ? "Per dividere una serie servono almeno due ripetizioni."
-                : $"Si può dividere solo dopo una ripetizione tra la 1 e la {n - 1}.");
-        var c = new Contesto(archivio, serie.SessioneId);
-        double massa = c.Sessione.MassaCorporeaKg;
-        var vecchie1 = serie.Ripetizioni.Take(dopoRipetizione).ToList();
-        var vecchie2 = Rinumera(serie.Ripetizioni.Skip(dopoRipetizione));
-        IReadOnlyList<Campione> campioni1 = [], campioni2 = [];
-        if (serie.Campioni.Count > 0)
+        if (cambianoLeSerie)
         {
-            double taglio = TempoDelTaglio(serie.Ripetizioni, dopoRipetizione);
-            campioni1 = serie.Campioni.Where(k => k.TempoS < taglio).ToList();
-            campioni2 = serie.Campioni.Where(k => k.TempoS >= taglio).ToList();
+            string chi = vecchie.Count == 1 ? $"La serie {primoOrdine}" : $"Le serie {primoOrdine}–{vecchie[^1].Ordine}";
+            cambiamenti.Add(parti.Count == 1 ? $"{chi} tornano a essere una sola serie"
+                : vecchie.Count == 1 ? $"{chi} diventa {parti.Count} serie"
+                : $"{chi} diventano {parti.Count} serie");
+            cambiamenti.AddRange(righeParti);
+            int scarto = parti.Count - vecchie.Count;
+            if (scarto != 0 && c.Serie.Any(x => x.Ordine > vecchie[^1].Ordine))
+                cambiamenti.Add(scarto > 0
+                    ? $"Le serie successive scalano di {(scarto == 1 ? "un posto" : $"{scarto} posti")}"
+                    : $"Le serie successive salgono di {(scarto == -1 ? "un posto" : $"{-scarto} posti")}");
+            if (parti.Count > 1)
+            {
+                if (parti.Count > 2 && parti.Any(p => p.Quante == 1))
+                    avvisi.Add("Una ripetizione da sola diventa una serie: controlla di non aver sbagliato la selezione.");
+                avvisi.Add("Le parti sono state eseguite una dopo l'altra: tienine conto se le confronti con serie fatte a parte.");
+            }
         }
 
-        var es1 = c.Esercizio(prima.EsercizioId);
-        var es2 = c.Esercizio(seconda.EsercizioId);
-        var (rip1, rif1, prof1) = Rianalizza(c, serie, es1, prima.CaricoKg, massa, campioni1, vecchie1, es1.Id == serie.EsercizioId);
-        var (rip2, rif2, prof2) = Rianalizza(c, serie, es2, seconda.CaricoKg, massa, campioni2, vecchie2, es2.Id == serie.EsercizioId);
-        if (rip1.Count == 0 || rip2.Count == 0)
-            throw new ArgumentException("Il taglio lascia una parte senza ripetizioni: scegli un altro punto.");
-
-        long gruppo = serie.DivisaDa ?? serie.Id;
-        string data = oggi.ToString("dd/MM/yyyy", It);
-        var riscritta = new SerieRiscritta(serie.Id, es1.Id, prima.CaricoKg, rif1, prof1, rip1,
-            campioni1.Count > 0 ? campioni1 : null,
-            $"{data}: divisa dopo la ripetizione {dopoRipetizione}; questa è la prima parte ({Descrivi(c, serie, es1, prima.CaricoKg)})",
-            gruppo);
-        var stato2 = serie.Stato;
-        var aggiunta = new SerieAggiunta(new SerieDaSalvare(serie.SessioneId, es2.Id, seconda.CaricoKg, stato2, rif2,
-                serie.SogliaUsata, serie.Metrica, campioni2, rip2, serie.Origine, serie.FileOrigine, null, prof2),
-            serie.Ordine,
-            $"{data}: seconda parte della serie {serie.Ordine}, divisa dopo la ripetizione {dopoRipetizione} " +
-            $"({Descrivi(c, serie, es2, seconda.CaricoKg)})",
-            gruppo);
-
-        var cambiamenti = new List<string>
-        {
-            $"Serie {serie.Ordine} divisa dopo la ripetizione {dopoRipetizione}",
-            $"Serie {serie.Ordine}: {es1.Nome}, {Kg(prima.CaricoKg)}, {Ripetizioni(rip1.Count)}",
-            $"Serie {serie.Ordine + 1} (nuova): {es2.Nome}, {Kg(seconda.CaricoKg)}, {Ripetizioni(rip2.Count)}",
-        };
-        if (c.Serie.Any(s => s.Ordine > serie.Ordine)) cambiamenti.Add("Le serie successive scalano di un posto");
-        var avvisi = new List<string>();
-        if (serie.Campioni.Count > 0 && (rip1.Count != vecchie1.Count || rip2.Count != vecchie2.Count))
-            avvisi.Add($"Rianalizzate da sole, le due parti danno {rip1.Count} e {rip2.Count} ripetizioni invece di " +
-                       $"{vecchie1.Count} e {vecchie2.Count}: controlla le tracce dopo la divisione.");
-        AvvisoRipetizioni(avvisi, "Prima parte", vecchie1, rip1);
-        AvvisoRipetizioni(avvisi, "Seconda parte", vecchie2, rip2);
-        avvisi.Add("La seconda parte è stata eseguita subito dopo la prima: tienine conto se la confronti con una serie fatta a parte.");
-
-        c.Dopo[serie.Id] = new SerieDopo(serie.Id, es1.Id, prima.CaricoKg, rip1);
-        c.Dopo[-1] = new SerieDopo(-1, es2.Id, seconda.CaricoKg, rip2);
-        var profili = RicalcolaProfili(c, new HashSet<long> { serie.EsercizioId, es1.Id, es2.Id }, massa, cambiamenti, avvisi);
-        return new AnteprimaCorrezione(new CorrezioneArchivio(serie.SessioneId, Riscritte: [riscritta], Aggiunta: aggiunta,
-            Profili: profili), cambiamenti, avvisi);
+        var toccati = vecchie.Select(x => x.EsercizioId).Concat(ripetizioni.Select(r => r.EsercizioId)).ToHashSet();
+        var profili = RicalcolaProfili(c, toccati, massa, cambiamenti, avvisi);
+        return new AnteprimaCorrezione(new CorrezioneArchivio(c.Sessione.Id, Riscritte: riscritte, Aggiunte: aggiunte,
+            SerieTolte: tolte, Profili: profili), cambiamenti, avvisi);
     }
 
-    /// <summary>La parte di una divisione da unire alla serie: quella subito dopo (o subito prima) con lo stesso DivisaDa.</summary>
-    public static RiepilogoSerie? CompagnaDiUnione(IReadOnlyList<RiepilogoSerie> serie, long serieId)
+    /// <summary>Massa corporea della sessione corretta: forze e potenze di tutte le serie e i profili si ricalcolano.</summary>
+    public AnteprimaCorrezione PreparaMassa(long sessioneId, double massaCorporeaKg, DateTime oggi)
     {
-        var questa = serie.FirstOrDefault(s => s.Id == serieId);
-        if (questa?.DivisaDa is not { } gruppo) return null;
-        return serie.FirstOrDefault(s => s.Ordine == questa.Ordine + 1 && s.DivisaDa == gruppo)
-               ?? serie.FirstOrDefault(s => s.Ordine == questa.Ordine - 1 && s.DivisaDa == gruppo);
-    }
-
-    public AnteprimaCorrezione PreparaUnione(long serieId, DateTime oggi)
-    {
-        var sessioneId = archivio.LeggiSerie(serieId, conCampioni: false).SessioneId;
+        Archivio.ValidaMassa(massaCorporeaKg);
         var c = new Contesto(archivio, sessioneId);
-        var compagna = CompagnaDiUnione(c.Serie, serieId)
-                       ?? throw new ArgumentException("Questa serie non è una parte di una divisione: non c'è niente da unire.");
-        var questa = c.Riepilogo(serieId);
-        var (r1, r2) = questa.Ordine < compagna.Ordine ? (questa, compagna) : (compagna, questa);
-        var a = archivio.LeggiSerie(r1.Id);
-        var b = archivio.LeggiSerie(r2.Id);
-        IReadOnlyList<Campione> campioni = a.Campioni.Count > 0 && b.Campioni.Count > 0 ? [.. a.Campioni, .. b.Campioni] : [];
-        var vecchie = Rinumera(a.Ripetizioni.Concat(b.Ripetizioni));
-        var esercizio = c.Esercizio(a.EsercizioId);
-        var (ripetizioni, riferimento, profiloId) = Rianalizza(c, a, esercizio, a.CaricoKg, c.Sessione.MassaCorporeaKg,
-            campioni, vecchie, stessoEsercizio: true);
-        var riscritta = new SerieRiscritta(a.Id, a.EsercizioId, a.CaricoKg, riferimento, profiloId, ripetizioni,
-            campioni.Count > 0 ? campioni : null,
-            $"{oggi.ToString("dd/MM/yyyy", It)}: unita alla serie che la seguiva ({r2.NomeEsercizio}, {Kg(r2.CaricoKg)})");
-
-        var cambiamenti = new List<string>
-        {
-            $"Serie {r1.Ordine} e {r2.Ordine} unite in una: {esercizio.Nome}, {Kg(a.CaricoKg)}, {Ripetizioni(ripetizioni.Count)}",
-        };
-        if (c.Serie.Any(s => s.Ordine > r2.Ordine)) cambiamenti.Add("Le serie successive salgono di un posto");
+        if (Math.Abs(massaCorporeaKg - c.Sessione.MassaCorporeaKg) < 1e-9)
+            return new AnteprimaCorrezione(new CorrezioneArchivio(sessioneId), [], []);
+        string voce = $"massa corporea {Kg(c.Sessione.MassaCorporeaKg)} → {Kg(massaCorporeaKg)}";
+        var cambiamenti = new List<string> { $"Massa corporea della sessione: {Kg(c.Sessione.MassaCorporeaKg)} → " +
+                                             $"{Kg(massaCorporeaKg)}: forze e potenze di tutte le serie si ricalcolano" };
         var avvisi = new List<string>();
-        if (r1.EsercizioId != r2.EsercizioId || Math.Abs(r1.CaricoKg - r2.CaricoKg) > 1e-9)
-            avvisi.Add($"La serie unita prende esercizio e carico della serie {r1.Ordine}: {r2.NomeEsercizio}, " +
-                       $"{Kg(r2.CaricoKg)} della serie {r2.Ordine} non restano.");
-        AvvisoRipetizioni(avvisi, $"Serie {r1.Ordine}", vecchie, ripetizioni);
-
-        c.Dopo.Remove(r2.Id);
-        c.Dopo[a.Id] = new SerieDopo(a.Id, a.EsercizioId, a.CaricoKg, ripetizioni);
-        var profili = RicalcolaProfili(c, new HashSet<long> { r1.EsercizioId, r2.EsercizioId }, c.Sessione.MassaCorporeaKg,
+        var riscritte = new List<SerieRiscritta>();
+        foreach (var riepilogo in c.Serie)
+        {
+            var serie = archivio.LeggiSerie(riepilogo.Id);
+            var esercizio = c.Esercizio(serie.EsercizioId);
+            var (nuove, riferimento, profiloId) = Rianalizza(c, serie, esercizio, serie.CaricoKg, massaCorporeaKg,
+                serie.Campioni, serie.Ripetizioni, stessoEsercizio: true);
+            riscritte.Add(new SerieRiscritta(serie.Id, serie.EsercizioId, serie.CaricoKg, riferimento, profiloId, nuove,
+                Nota: $"{oggi.ToString("dd/MM/yyyy", It)}: {voce}"));
+            c.Dopo[serie.Id] = new SerieDopo(serie.Id, serie.EsercizioId, serie.CaricoKg, nuove);
+            if (serie.Campioni.Count > 0 && nuove.Count != serie.Ripetizioni.Count)
+                avvisi.Add($"Serie {serie.Ordine}: rianalizzata dà {Ripetizioni(nuove.Count)} invece di {serie.Ripetizioni.Count} " +
+                           "(serie salvata da una versione precedente).");
+        }
+        var profili = RicalcolaProfili(c, null, massaCorporeaKg, cambiamenti, avvisi);
+        return new AnteprimaCorrezione(new CorrezioneArchivio(sessioneId, massaCorporeaKg, riscritte, Profili: profili),
             cambiamenti, avvisi);
-        return new AnteprimaCorrezione(new CorrezioneArchivio(sessioneId, Riscritte: [riscritta], SerieTolta: r2.Id,
-            Profili: profili), cambiamenti, avvisi);
+    }
+
+    private static bool StessaSerie(RipetizioneDaModificare a, RipetizioneDaModificare b) =>
+        a.EsercizioId == b.EsercizioId && Math.Abs(a.CaricoKg - b.CaricoKg) < 1e-9;
+
+    /// <summary>Cosa cambia in una serie che resta una: esercizio, carico, esclusioni.</summary>
+    private static List<string> Voci(Contesto c, SerieSalvata serie, long esercizioId, double carico,
+        IReadOnlyList<RipetizioneArchiviata> tutte, IReadOnlyList<RipetizioneDaModificare> scelte)
+    {
+        var voci = new List<string>();
+        if (esercizioId != serie.EsercizioId)
+            voci.Add($"esercizio {c.Esercizio(serie.EsercizioId).Nome} → {c.Esercizio(esercizioId).Nome}");
+        if (Math.Abs(carico - serie.CaricoKg) > 1e-9) voci.Add($"carico {Kg(serie.CaricoKg)} → {Kg(carico)}");
+        var escluse = Enumerable.Range(0, scelte.Count).Where(i => scelte[i].Esclusa && !tutte[i].Esclusa).Select(i => scelte[i].Numero).ToList();
+        var incluse = Enumerable.Range(0, scelte.Count).Where(i => !scelte[i].Esclusa && tutte[i].Esclusa).Select(i => scelte[i].Numero).ToList();
+        if (escluse.Count > 0) voci.Add((escluse.Count == 1 ? "esclusa la ripetizione " : "escluse le ripetizioni ") + string.Join(", ", escluse));
+        if (incluse.Count > 0) voci.Add((incluse.Count == 1 ? "di nuovo inclusa la ripetizione " : "di nuovo incluse le ripetizioni ") + string.Join(", ", incluse));
+        return voci;
+    }
+
+    private static string Escluse(IReadOnlyList<RipetizioneArchiviata> ripetizioni)
+    {
+        int n = ripetizioni.Count(r => r.Esclusa);
+        return n == 0 ? "" : n == 1 ? " (1 esclusa)" : $" ({n} escluse)";
     }
 
     /// <summary>
@@ -350,26 +379,8 @@ public sealed class CorrezioneSerie(Archivio archivio)
     private static List<RipetizioneArchiviata> Rinumera(IEnumerable<RipetizioneArchiviata> ripetizioni) =>
         ripetizioni.Select((r, i) => r with { Misure = r.Misure with { Numero = i + 1 } }).ToList();
 
-    private static string Descrivi(Contesto c, SerieSalvata serie, Esercizio esercizio, double carico)
-    {
-        var voci = new List<string>();
-        if (esercizio.Id != serie.EsercizioId) voci.Add($"esercizio {c.Esercizio(serie.EsercizioId).Nome} → {esercizio.Nome}");
-        if (Math.Abs(carico - serie.CaricoKg) > 1e-9) voci.Add($"carico {Kg(serie.CaricoKg)} → {Kg(carico)}");
-        return voci.Count == 0 ? $"{esercizio.Nome}, {Kg(carico)}" : string.Join(", ", voci);
-    }
-
-    private static string Nota(DateTime oggi, IEnumerable<string> voci) =>
-        $"{oggi.ToString("dd/MM/yyyy", It)}: {string.Join(", ", voci)}";
-
     private static string RipetizioniCambiate(int prima, int dopo) =>
         prima == dopo ? "" : $" ({Ripetizioni(dopo)} invece di {prima})";
-
-    private static void AvvisoRipetizioni(List<string> avvisi, string chi, IReadOnlyList<RipetizioneArchiviata> vecchie,
-        IReadOnlyList<RipetizioneArchiviata> nuove)
-    {
-        if (vecchie.Any(v => v.Esclusa) && vecchie.Count != nuove.Count)
-            avvisi.Add($"{chi}: il numero di ripetizioni cambia, quindi le esclusioni fatte prima sono state tolte.");
-    }
 
     private static string Ripetizioni(int n) => n == 1 ? "1 ripetizione" : $"{n} ripetizioni";
 
