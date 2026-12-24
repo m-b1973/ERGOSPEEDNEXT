@@ -32,7 +32,8 @@ public sealed record SerieDaSalvare(long SessioneId, long EsercizioId, double Ca
 public sealed record SerieSalvata(long Id, long SessioneId, long EsercizioId, double CaricoKg, int Ordine,
     StatoSerie Stato, string Riferimento, double SogliaUsata, MetricaPrincipale Metrica,
     IReadOnlyList<Campione> Campioni, IReadOnlyList<RipetizioneArchiviata> Ripetizioni,
-    OrigineSerie Origine = OrigineSerie.Acquisita, string? FileOrigine = null, long? ProfiloId = null);
+    OrigineSerie Origine = OrigineSerie.Acquisita, string? FileOrigine = null, long? ProfiloId = null,
+    string? Correzioni = null, long? DivisaDa = null);
 
 /// <summary>Da dove viene una serie: acquisita dal sensore, rianalizzata da un file grezzo, copiata da un riepilogo.</summary>
 public enum OrigineSerie { Acquisita, ImportataGrezza, ImportataRiepilogo }
@@ -45,9 +46,13 @@ public sealed record RiepilogoSessione(long Id, long AtletaId, string NomeAtleta
     TipoSessione Tipo, string? Note, int NumeroSerie, string Esercizi, bool Importata, double? ZonaMinPercento = null,
     double? ZonaMaxPercento = null);
 
-/// <summary>Migliore: valore più alto della metrica della serie tra le ripetizioni non escluse.</summary>
+/// <summary>
+/// Migliore: valore più alto della metrica della serie tra le ripetizioni non escluse. Correzioni: una riga per ogni
+/// correzione fatta dopo il salvataggio; DivisaDa: Id della serie da cui è nata con una divisione (la prima parte tiene il suo).
+/// </summary>
 public sealed record RiepilogoSerie(long Id, int Ordine, long EsercizioId, string NomeEsercizio, double CaricoKg,
-    StatoSerie Stato, OrigineSerie Origine, MetricaPrincipale Metrica, int RipetizioniValide, double? Migliore);
+    StatoSerie Stato, OrigineSerie Origine, MetricaPrincipale Metrica, int RipetizioniValide, double? Migliore,
+    string? Correzioni = null, long? DivisaDa = null);
 
 public sealed record MisuraMassa(DateTime Data, double Kg);
 

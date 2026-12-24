@@ -77,7 +77,7 @@ public sealed class StaccoTest
             c.Open();
             using var cmd = c.CreateCommand();
             cmd.CommandText = "UPDATE Ripetizione SET ConDurataS = ConDurataS + 0.08, ConAmpiezzaMm = 848, ConVelocitaMediaMs = 1.5, " +
-                              "PropPercentuale = 0.85; PRAGMA user_version = 9";
+                              "PropPercentuale = 0.85; " + ArchivioMetricheEsteseTest.TogliMigrazione11 + "PRAGMA user_version = 9";
             cmd.ExecuteNonQuery();
         }
 

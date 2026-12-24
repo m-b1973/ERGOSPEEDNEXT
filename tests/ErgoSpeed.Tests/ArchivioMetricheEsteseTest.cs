@@ -33,7 +33,10 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
     }
 
     private const string TogliMigrazione8 =
-        "ALTER TABLE Ripetizione DROP COLUMN EccDaInizialeMm; ALTER TABLE Ripetizione DROP COLUMN ConOltreInizialeMm; ";
+        "ALTER TABLE Ripetizione DROP COLUMN EccDaInizialeMm; ALTER TABLE Ripetizione DROP COLUMN ConOltreInizialeMm; " + TogliMigrazione11;
+
+    /// <summary>Le colonne della migrazione 11 (correzioni): da togliere quando si torna a una versione precedente.</summary>
+    internal const string TogliMigrazione11 = "ALTER TABLE Serie DROP COLUMN Correzioni; ALTER TABLE Serie DROP COLUMN DivisaDa; ";
 
     [Fact]
     public void DallaPosizioneIniziale_SalvateRilette_ERicalcolateNelleSerieVecchie()
@@ -61,7 +64,7 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
         long importata = _db.Archivio.SalvaSerie(new SerieDaSalvare(sessione, _db.Esercizio("Squat").Id, 60, StatoSerie.Completa,
             "importato", 0.1, MetricaPrincipale.VelocitaMedia, [], [new RipetizioneArchiviata(DatiReportProva.Rip(1, 0.9, 0.8), false, null)]));
         double diPrima = _db.Archivio.LeggiSerie(importata).Ripetizioni[0].Misure.Eccentrica!.AmpiezzaMm;
-        Esegui($"UPDATE Ripetizione SET EccAmpiezzaMm = EccAmpiezzaMm - 11 WHERE SerieId = {id}; PRAGMA user_version = 8");
+        Esegui($"UPDATE Ripetizione SET EccAmpiezzaMm = EccAmpiezzaMm - 11 WHERE SerieId = {id}; {TogliMigrazione11}PRAGMA user_version = 8");
 
         _db.Archivio.Inizializza();
 
@@ -102,7 +105,7 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
     {
         long id = SalvaSquat();
         double attesa = _db.Archivio.LeggiSerie(id).Ripetizioni[1].Misure.DinamicaEccentrica!.RfdNs;
-        Esegui("UPDATE Ripetizione SET EccRfdNs = 71; PRAGMA user_version = 9"); // valore di una versione precedente
+        Esegui("UPDATE Ripetizione SET EccRfdNs = 71; " + TogliMigrazione11 + "PRAGMA user_version = 9"); // valore di una versione precedente
 
         _db.Archivio.Inizializza();
 

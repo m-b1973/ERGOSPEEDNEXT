@@ -30,19 +30,37 @@ public sealed partial class Archivio
             ("$min", caricoVelocita.CaricoMinKg), ("$max", caricoVelocita.CaricoMaxKg),
             ("$punti", JsonSerializer.Serialize(caricoVelocita.Punti)));
         long id = (long)cv.ExecuteScalar()!;
-        if (forzaVelocita is { } fv)
-        {
-            using var f = Comando(c, t,
-                "INSERT INTO ProfiloForzaVelocita (ProfiloCaricoVelocitaId, F0N, V0Ms, PmaxW, Sfv, R2, MassaCorporeaKg, " +
-                "CaricoOttimaleKg, Punti) VALUES ($p, $f0, $v0, $pmax, $sfv, $r2, $mc, $ott, $punti)",
-                ("$p", id), ("$f0", fv.F0N), ("$v0", fv.V0Ms), ("$pmax", fv.PmaxW), ("$sfv", fv.Sfv), ("$r2", fv.R2),
-                ("$mc", fv.MassaCorporeaKg),
-                ("$ott", double.IsFinite(fv.CaricoOttimaleKg) ? fv.CaricoOttimaleKg : (double?)null),
-                ("$punti", JsonSerializer.Serialize(fv.Punti)));
-            f.ExecuteNonQuery();
-        }
+        if (forzaVelocita is { } fv) InserisciForzaVelocita(c, t, id, fv);
         t.Commit();
         return id;
+    }
+
+    private static void InserisciForzaVelocita(SqliteConnection c, SqliteTransaction t, long id, ProfiloForzaVelocita fv)
+    {
+        using var f = Comando(c, t,
+            "INSERT INTO ProfiloForzaVelocita (ProfiloCaricoVelocitaId, F0N, V0Ms, PmaxW, Sfv, R2, MassaCorporeaKg, " +
+            "CaricoOttimaleKg, Punti) VALUES ($p, $f0, $v0, $pmax, $sfv, $r2, $mc, $ott, $punti)",
+            ("$p", id), ("$f0", fv.F0N), ("$v0", fv.V0Ms), ("$pmax", fv.PmaxW), ("$sfv", fv.Sfv), ("$r2", fv.R2),
+            ("$mc", fv.MassaCorporeaKg),
+            ("$ott", double.IsFinite(fv.CaricoOttimaleKg) ? fv.CaricoOttimaleKg : (double?)null),
+            ("$punti", JsonSerializer.Serialize(fv.Punti)));
+        f.ExecuteNonQuery();
+    }
+
+    /// <summary>Riscrive sul posto i due profili (stesso Id: le serie che lo usano come riferimento restano collegate).</summary>
+    private static void RiscriviProfilo(SqliteConnection c, SqliteTransaction t, long id, ProfiloCaricoVelocita cv,
+        ProfiloForzaVelocita? fv)
+    {
+        using (var u = Comando(c, t,
+                   "UPDATE ProfiloCaricoVelocita SET Metrica = $m, A = $pa, B = $pb, R2 = $r2, MvtMs = $mvt, UnoRmKg = $rm, " +
+                   "CaricoMinKg = $min, CaricoMaxKg = $max, Punti = $punti WHERE Id = $id",
+                   ("$id", id), ("$m", (int)cv.Metrica), ("$pa", cv.A), ("$pb", cv.B), ("$r2", cv.R2), ("$mvt", cv.MvtMs),
+                   ("$rm", cv.UnoRmKg), ("$min", cv.CaricoMinKg), ("$max", cv.CaricoMaxKg),
+                   ("$punti", JsonSerializer.Serialize(cv.Punti))))
+            u.ExecuteNonQuery();
+        using (var d = Comando(c, t, "DELETE FROM ProfiloForzaVelocita WHERE ProfiloCaricoVelocitaId = $id", ("$id", id)))
+            d.ExecuteNonQuery();
+        if (fv is not null) InserisciForzaVelocita(c, t, id, fv);
     }
 
     /// <summary>Profili dell'atleta per l'esercizio, dal più recente.</summary>

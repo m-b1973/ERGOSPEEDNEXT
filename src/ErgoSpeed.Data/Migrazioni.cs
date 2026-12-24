@@ -103,6 +103,11 @@ internal static class Migrazioni
         // 1.0.14: nei salti la salita finisce allo stacco; RFD di frenata vuota nelle discese lente, dove la forza supera di
         // poco il peso
         "UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);\n",
+        // 1.0.21: correzioni dopo il salvataggio (una riga di testo per correzione) e divisione delle serie miste
+        """
+        ALTER TABLE Serie ADD COLUMN Correzioni TEXT;
+        ALTER TABLE Serie ADD COLUMN DivisaDa INTEGER;
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;

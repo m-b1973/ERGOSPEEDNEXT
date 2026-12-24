@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -56,6 +57,9 @@ public sealed class RigaSerie(RiepilogoSerie s)
         _ => "acquisita",
     };
     public int Ripetizioni => s.RipetizioniValide;
+    /// <summary>Le correzioni fatte dopo il salvataggio, in una riga; il testo completo nel suggerimento.</summary>
+    public string Correzioni => s.Correzioni?.Replace("\n", " · ") ?? "";
+    public string? CorrezioniComplete => s.Correzioni;
     public string Migliore => s.Migliore is { } v
         ? $"{Formato.Num(v, "0.00")} m/s ({(s.Metrica == MetricaPrincipale.Mpv ? "MPV" : "V media")})" : "–";
 }
@@ -92,7 +96,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     private RigaSessione? _sessioneSelezionata;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TitoloRipetizioni))]
+    [NotifyPropertyChangedFor(nameof(TitoloRipetizioni), nameof(SerieScelta), nameof(PuoUnire))]
     private RigaSerie? _serieSelezionata;
 
     [ObservableProperty]
@@ -355,12 +359,94 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
                 esercizio?.MvtMs ?? double.NaN);
             for (int i = 0; i < serie.Ripetizioni.Count; i++)
                 Ripetizioni.Add(new RigaRipetizioneStorico(serie.Ripetizioni[i], contesti[i]));
+            OnPropertyChanged(nameof(PuoDividere));
             MostraSerie(serie);
         }
         catch (Exception e) when (e is SqliteException or KeyNotFoundException or NotSupportedException)
         {
             Mostra($"Serie non leggibile: {e.Message}", errore: true);
         }
+    }
+
+    public bool SerieScelta => SerieSelezionata is not null;
+
+    /// <summary>Per dividere servono almeno due ripetizioni.</summary>
+    public bool PuoDividere => SerieSelezionata is not null && Ripetizioni.Count >= 2;
+
+    /// <summary>La serie scelta è una parte di una divisione e l'altra parte le sta accanto.</summary>
+    public bool PuoUnire => SerieSelezionata is { } s
+                            && Live.CorrezioneSerie.CompagnaDiUnione(Serie.Select(r => r.Dati).ToList(), s.Id) is not null;
+
+    [RelayCommand]
+    private void CorreggiSerie() => ApriCorrezione(dividi: false);
+
+    [RelayCommand]
+    private void DividiSerie() => ApriCorrezione(dividi: true);
+
+    private void ApriCorrezione(bool dividi)
+    {
+        if (SerieSelezionata is not { } serie) return;
+        CorrezioneSerieViewModel vm;
+        try
+        {
+            vm = new CorrezioneSerieViewModel(_servizi, serie.Id, dividi);
+        }
+        catch (Exception e) when (e is SqliteException or KeyNotFoundException or InvalidOperationException)
+        {
+            Mostra($"Serie non leggibile: {e.Message}", errore: true);
+            return;
+        }
+        var finestra = new Views.CorrezioneSerieWindow(vm) { Owner = Application.Current.MainWindow };
+        if (finestra.ShowDialog() != true) return;
+        Ricarica(serie.Id);
+        Mostra(vm.Esito, errore: false);
+    }
+
+    [RelayCommand]
+    private void UnisciSerie()
+    {
+        if (SerieSelezionata is not { } serie) return;
+        var correzione = new Live.CorrezioneSerie(_servizi.Archivio);
+        Live.AnteprimaCorrezione anteprima;
+        try
+        {
+            anteprima = correzione.PreparaUnione(serie.Id, DateTime.Now);
+        }
+        catch (Exception e) when (e is ArgumentException or KeyNotFoundException or SqliteException)
+        {
+            Mostra(e.Message, errore: true);
+            return;
+        }
+        string testo = string.Join("\n", anteprima.Cambiamenti.Select(t => "• " + t)) +
+                       (anteprima.Avvisi.Count > 0 ? "\n\n" + string.Join("\n", anteprima.Avvisi.Select(t => "⚠ " + t)) : "") +
+                       "\n\nPrima di salvare viene fatto un backup dell'archivio. Unire le due parti?";
+        if (MessageBox.Show(testo, "Unisci le parti della serie", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            Backup.Crea(_servizi.Archivio, DateTime.Now);
+            correzione.Applica(anteprima);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                                      or KeyNotFoundException or SqliteException)
+        {
+            Mostra($"Unione non salvata: {e.Message}", errore: true);
+            return;
+        }
+        // la serie che resta è la prima parte
+        long resta = anteprima.Correzione.Riscritte![0].SerieId;
+        Ricarica(resta);
+        Mostra("Parti della serie unite.", errore: false);
+    }
+
+    /// <summary>Dopo una correzione: rilegge elenco, sessione e serie, e torna sulla serie indicata.</summary>
+    private void Ricarica(long serieId)
+    {
+        long? sessione = SessioneSelezionata?.Id;
+        SessioneSelezionata = null;
+        CaricaSessioni();
+        SessioneSelezionata = Sessioni.FirstOrDefault(r => r.Id == sessione) ?? SessioneSelezionata;
+        SerieSelezionata = Serie.FirstOrDefault(r => r.Id == serieId) ?? SerieSelezionata;
     }
 
     [RelayCommand]

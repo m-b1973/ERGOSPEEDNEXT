@@ -68,8 +68,17 @@ public sealed partial class Archivio
             ("$id", id), ("$d", CodificaCampioni.Comprimi(s.Campioni)), ("$v", CodificaCampioni.Versione));
         campioni.ExecuteNonQuery();
 
+        InserisciRipetizioni(c, t, id, s.Ripetizioni);
+
+        t.Commit();
+        return id;
+    }
+
+    private static void InserisciRipetizioni(SqliteConnection c, SqliteTransaction t, long id,
+        IReadOnlyList<RipetizioneArchiviata> ripetizioni)
+    {
         string segnaposti = string.Join(", ", Enumerable.Range(0, 56).Select(i => "$p" + i));
-        foreach (var r in s.Ripetizioni)
+        foreach (var r in ripetizioni)
         {
             var m = r.Misure;
             var ecc = m.Eccentrica;
@@ -90,9 +99,6 @@ public sealed partial class Archivio
                 [("$id", id), .. valori.Select((v, i) => ("$p" + i, Finito(v)))]);
             rip.ExecuteNonQuery();
         }
-
-        t.Commit();
-        return id;
     }
 
     public SerieSalvata LeggiSerie(long id) => LeggiSerie(id, conCampioni: true);
@@ -105,7 +111,7 @@ public sealed partial class Archivio
         using var c = Apri();
         using var cmd = Comando(c, null,
             "SELECT s.SessioneId, s.EsercizioId, s.CaricoKg, s.Ordine, s.Stato, s.Riferimento, s.SogliaUsata, s.Metrica, " +
-            $"{colonneCampioni}, s.Origine, s.FileOrigine, s.ProfiloId " +
+            $"{colonneCampioni}, s.Origine, s.FileOrigine, s.ProfiloId, s.Correzioni, s.DivisaDa " +
             $"FROM Serie s {join}WHERE s.Id = $id",
             ("$id", id));
         using var r = cmd.ExecuteReader();
@@ -114,7 +120,8 @@ public sealed partial class Archivio
             r.IsDBNull(8) ? [] : CodificaCampioni.Decomprimi((byte[])r.GetValue(8), r.GetInt32(9));
         return new SerieSalvata(id, r.GetInt64(0), r.GetInt64(1), r.GetDouble(2), r.GetInt32(3), (StatoSerie)r.GetInt32(4),
             r.GetString(5), r.GetDouble(6), (MetricaPrincipale)r.GetInt32(7), campioni, LeggiRipetizioni(c, id),
-            (OrigineSerie)r.GetInt32(10), r.IsDBNull(11) ? null : r.GetString(11), r.IsDBNull(12) ? null : r.GetInt64(12));
+            (OrigineSerie)r.GetInt32(10), r.IsDBNull(11) ? null : r.GetString(11), r.IsDBNull(12) ? null : r.GetInt64(12),
+            r.IsDBNull(13) ? null : r.GetString(13), r.IsDBNull(14) ? null : r.GetInt64(14));
     }
 
     public int NumeroSerie(long sessioneId)
