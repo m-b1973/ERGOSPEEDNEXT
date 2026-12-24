@@ -49,6 +49,9 @@
                 <TextBlock Style="{StaticResource Etichetta}"
                            Text="R² minimo dei profili (sotto questo valore il profilo non si usa come riferimento)" />
                 <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding R2MinimoTesto, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Style="{StaticResource Etichetta}"
+                           Text="Tolleranza di profondità (± mm): oltre questo scostamento profili e confronti avvisano che il movimento non è lo stesso" />
+                <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding TolleranzaProfonditaTesto, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox Content="Segnale acustico quando la perdita raggiunge la soglia" IsChecked="{Binding SegnaleAcustico}" />
 
                 <TextBlock Style="{StaticResource Titolo}" Text="Rilevamento delle ripetizioni" />

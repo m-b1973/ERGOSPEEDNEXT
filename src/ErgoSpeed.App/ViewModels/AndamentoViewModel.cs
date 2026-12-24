@@ -29,9 +29,11 @@ public sealed partial class AndamentoViewModel : ObservableObject
     private readonly RiepilogoSessione _partenza;
     private readonly AndamentoSessioni _calcolo;
     private bool _caricamento;
+    private readonly double _tolleranzaProfondita = 30;
 
     [ObservableProperty] private Voce? _esercizio;
     [ObservableProperty] private MisuraAndamento? _misura;
+    [ObservableProperty] private string _avvisoProfondita = "";
     [ObservableProperty] private string _messaggio = "";
     [ObservableProperty] private Brush _coloreMessaggio = Colori.TestoSecondario;
 
@@ -43,7 +45,9 @@ public sealed partial class AndamentoViewModel : ObservableObject
         Titolo = $"Andamento di {partenza.NomeAtleta}";
         try
         {
-            Misure = AndamentoSessioni.Misure(servizi.Archivio.LeggiPreferenze().Metrica);
+            var preferenze = servizi.Archivio.LeggiPreferenze();
+            Misure = AndamentoSessioni.Misure(preferenze.Metrica);
+            _tolleranzaProfondita = preferenze.ToleranzaProfonditaMm;
             foreach (var e in servizi.Archivio.Esercizi()
                          .Where(e => servizi.Archivio.Sessioni(new FiltroSessioni(partenza.AtletaId, e.Id), 1).Count > 0))
                 Esercizi.Add(new Voce(e.Nome, e.Id));
@@ -116,6 +120,7 @@ public sealed partial class AndamentoViewModel : ObservableObject
         if (_caricamento) return;
         Esito = null;
         Righe = [];
+        AvvisoProfondita = "";
         var scelte = Sessioni.Where(s => s.Scelta).Select(s => s.Id).ToList();
         if (Sessioni.Count < 2) Mostra("C'è una sola sessione di questo esercizio: serve almeno un'altra per il confronto.", errore: false);
         else if (scelte.Count < 2) Mostra("Spunta almeno due sessioni nell'elenco a sinistra.", errore: false);
@@ -125,6 +130,7 @@ public sealed partial class AndamentoViewModel : ObservableObject
             {
                 Esito = _calcolo.Calcola(scelte, esercizio, misura);
                 Righe = CreaRighe(Esito);
+                AvvisoProfondita = TestoProfondita(Esito, _tolleranzaProfondita);
                 Mostra("", errore: false);
             }
             catch (Exception e) when (e is ArgumentException or SqliteException or KeyNotFoundException or NotSupportedException)
@@ -133,6 +139,19 @@ public sealed partial class AndamentoViewModel : ObservableObject
             }
         }
         Aggiornato?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Le sessioni che a un carico sono scese diversamente dalle altre: lì il confronto non è a parità di movimento.</summary>
+    private static string TestoProfondita(Andamento a, double tolleranza)
+    {
+        var fuori = a.ProfonditaFuori(tolleranza);
+        if (fuori.Count == 0) return "";
+        string elenco = string.Join("; ", fuori.GroupBy(f => f.CaricoKg).Select(g =>
+            $"{Formato.Kg(g.Key)}: " + string.Join(", ", g.Select(f =>
+                $"{a.Sessioni[f.Sessione].Sessione.DataOra:dd/MM} {Formato.Num(f.ProfonditaMm, "0")} mm")) +
+            $" (mediana {Formato.Num(g.First().MedianaMm, "0")} mm)"));
+        return $"⚠ Profondità diversa (oltre ± {Formato.Num(tolleranza, "0")} mm): {elenco}. Per questi carichi il confronto non è " +
+               "a parità di movimento.";
     }
 
     private static List<RigaAndamento> CreaRighe(Andamento a)

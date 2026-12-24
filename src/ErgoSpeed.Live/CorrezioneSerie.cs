@@ -321,7 +321,7 @@ public sealed class CorrezioneSerie(Archivio archivio)
                 .Select(s => new SeriePerProfilo(s.CaricoKg, s.Ripetizioni)).ToList();
             try
             {
-                var nuovi = CreazioneProfilo.Calcola(serie, esercizio, p.CaricoVelocita.Metrica, massaCorporeaKg);
+                var nuovi = CreazioneProfilo.Calcola(serie, esercizio, p.CaricoVelocita.Metrica, massaCorporeaKg, p.Profondita);
                 elenco.Add(new ProfiloRiscritto(p.Id, nuovi.CaricoVelocita, nuovi.ForzaVelocita));
                 var voci = new List<string> { $"1RM {Kg(p.CaricoVelocita.UnoRmKg)} → {Kg(nuovi.CaricoVelocita.UnoRmKg)}" };
                 if (p.ForzaVelocita is { } fv && nuovi.ForzaVelocita is { } fvNuovo)

@@ -108,6 +108,11 @@ internal static class Migrazioni
         ALTER TABLE Serie ADD COLUMN Correzioni TEXT;
         ALTER TABLE Serie ADD COLUMN DivisaDa INTEGER;
         """,
+        // 1.0.22: profilo creato solo con le ripetizioni entro un intervallo di profondità (facoltativo)
+        """
+        ALTER TABLE ProfiloCaricoVelocita ADD COLUMN ProfonditaMinMm REAL;
+        ALTER TABLE ProfiloCaricoVelocita ADD COLUMN ProfonditaMaxMm REAL;
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;

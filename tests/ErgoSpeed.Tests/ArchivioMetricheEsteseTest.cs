@@ -35,8 +35,9 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
     private const string TogliMigrazione8 =
         "ALTER TABLE Ripetizione DROP COLUMN EccDaInizialeMm; ALTER TABLE Ripetizione DROP COLUMN ConOltreInizialeMm; " + TogliMigrazione11;
 
-    /// <summary>Le colonne della migrazione 11 (correzioni): da togliere quando si torna a una versione precedente.</summary>
-    internal const string TogliMigrazione11 = "ALTER TABLE Serie DROP COLUMN Correzioni; ALTER TABLE Serie DROP COLUMN DivisaDa; ";
+    /// <summary>Le colonne delle migrazioni 11 e 12: da togliere quando si torna a una versione precedente.</summary>
+    internal const string TogliMigrazione11 = "ALTER TABLE Serie DROP COLUMN Correzioni; ALTER TABLE Serie DROP COLUMN DivisaDa; " +
+        "ALTER TABLE ProfiloCaricoVelocita DROP COLUMN ProfonditaMinMm; ALTER TABLE ProfiloCaricoVelocita DROP COLUMN ProfonditaMaxMm; ";
 
     [Fact]
     public void DallaPosizioneIniziale_SalvateRilette_ERicalcolateNelleSerieVecchie()

@@ -12,9 +12,19 @@ public sealed record Atleta(long Id, string Nome, string Cognome, string? Squadr
 public sealed record Esercizio(long Id, string Nome, bool ConcentricaVersoAlto, bool IniziaConEccentrica,
     double QuotaMassaCorporea, double MvtMs, double AmpiezzaMinimaMm, double? SogliaPerdita);
 
-/// <summary>Impostazioni generali. SogliaPerdita come frazione (0,10 = 10%); R2Minimo dei profili (§10, §18).</summary>
+/// <summary>
+/// Impostazioni generali. SogliaPerdita come frazione (0,10 = 10%); R2Minimo dei profili (§10, §18). ToleranzaProfonditaMm:
+/// quanto la profondità media di un carico o di una sessione può scostarsi dalle altre prima di un avviso, e l'ampiezza
+/// proposta per il filtro dei profili (± mm).
+/// </summary>
 public sealed record Preferenze(MetricaPrincipale Metrica = MetricaPrincipale.Mpv, double SogliaPerdita = 0.10,
-    bool SegnaleAcustico = true, string? SimulatoreFile = null, double R2Minimo = 0.9);
+    bool SegnaleAcustico = true, string? SimulatoreFile = null, double R2Minimo = 0.9, double ToleranzaProfonditaMm = 30);
+
+/// <summary>Profondità dalla posizione iniziale ammessa (mm, estremi compresi).</summary>
+public sealed record IntervalloProfondita(double MinMm, double MaxMm)
+{
+    public bool Contiene(double mm) => mm >= MinMm && mm <= MaxMm;
+}
 
 public enum TipoSessione { Allenamento, Profilo }
 
@@ -60,9 +70,13 @@ public sealed record MisuraMassa(DateTime Data, double Kg);
 public sealed record ImpostazioniRilevamento(double DurataMinimaS = 0.15, double SogliaVelocitaMs = 0.05,
     double FermoFineFaseS = 0.10);
 
-/// <summary>Profilo carico-velocità con il forza-velocità ricavato dalla stessa sessione (se calcolabile). Data = misura.</summary>
+/// <summary>
+/// Profilo carico-velocità con il forza-velocità ricavato dalla stessa sessione (se calcolabile). Data = misura.
+/// Profondita: se il profilo è stato creato solo con le ripetizioni entro questo intervallo.
+/// </summary>
 public sealed record ProfiloSalvato(long Id, long AtletaId, long EsercizioId, DateTime Data, long? SessioneId,
-    ErgoSpeed.Analysis.Profili.ProfiloCaricoVelocita CaricoVelocita, ErgoSpeed.Analysis.Profili.ProfiloForzaVelocita? ForzaVelocita)
+    ErgoSpeed.Analysis.Profili.ProfiloCaricoVelocita CaricoVelocita, ErgoSpeed.Analysis.Profili.ProfiloForzaVelocita? ForzaVelocita,
+    IntervalloProfondita? Profondita = null)
 {
     /// <summary>Poco affidabile se l'R² carico-velocità o quello forza-velocità (quando c'è) è sotto la soglia.</summary>
     public bool PocoAffidabile(double r2Minimo) =>

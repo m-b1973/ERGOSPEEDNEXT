@@ -31,6 +31,8 @@
             <TextBlock Text="Una linea per ogni carico. Passa il mouse su un punto per leggere data e valore." FontSize="14"
                        Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding AvvisoProfondita}" Foreground="{StaticResource Giallo}" FontSize="15"
+                   TextWrapping="Wrap" Margin="0,10,0,0" />
         <DockPanel DockPanel.Dock="Left" Width="250" Margin="0,0,16,0">
             <TextBlock DockPanel.Dock="Top" Text="Sessioni da confrontare" FontSize="16" FontWeight="SemiBold" />
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,8">

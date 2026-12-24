@@ -21,6 +21,12 @@ public sealed class RigaSessioneProfilo(SessionePerProfilo s)
 
 public sealed record RigaZona(string Percentuale, string Carico, string Velocita);
 
+/// <summary>Profondità delle ripetizioni di un carico del profilo; Fuori = si scosta dagli altri carichi oltre la tolleranza.</summary>
+public sealed record RigaProfondita(string Carico, string Media, string Intervallo, int Ripetizioni, bool Fuori)
+{
+    public string Segno => Fuori ? "⚠" : "";
+}
+
 /// <summary>Profilo da disegnare e i precedenti dello stesso esercizio (confronto nel tempo).</summary>
 public sealed record DatiGraficoProfili(ProfiloSalvato? Selezionato, IReadOnlyList<ProfiloSalvato> Precedenti,
     double QuotaMassaCorporea = 0);
@@ -32,6 +38,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     private readonly Servizi _servizi;
     private bool _caricamento;
     private double _r2Minimo = 0.9;
+    private double _tolleranzaProfondita = 30;
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
     [ObservableProperty] private Esercizio? _esercizioSelezionato;
@@ -52,6 +59,12 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     [ObservableProperty] private string _dettaglioCaricoVelocita = "";
     [ObservableProperty] private string _dettaglioForzaVelocita = "";
     [ObservableProperty] private string _avvisoProfilo = "";
+    [ObservableProperty] private bool _filtroProfondita;
+    [ObservableProperty] private string _profonditaMinTesto = "";
+    [ObservableProperty] private string _profonditaMaxTesto = "";
+    [ObservableProperty] private string _profonditaSessione = "";
+    [ObservableProperty] private bool _filtroDisponibile;
+    [ObservableProperty] private string _filtroProfilo = "";
     [ObservableProperty] private string _messaggio = "";
     [ObservableProperty] private Brush _coloreMessaggio;
 
@@ -67,6 +80,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     public ObservableCollection<RigaSessioneProfilo> SessioniUtilizzabili { get; } = [];
     public ObservableCollection<RigaProfilo> ConfrontoEsercizi { get; } = [];
     public ObservableCollection<RigaZona> Zone { get; } = [];
+    public ObservableCollection<RigaProfondita> ProfonditaCarichi { get; } = [];
 
     public bool ProfiloAperto => ProfiloSelezionato is not null;
 
@@ -90,7 +104,9 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         {
             _caricamento = true;
             long? atleta = AtletaSelezionato?.Id, esercizio = EsercizioSelezionato?.Id;
-            _r2Minimo = _servizi.Archivio.LeggiPreferenze().R2Minimo;
+            var preferenze = _servizi.Archivio.LeggiPreferenze();
+            _r2Minimo = preferenze.R2Minimo;
+            _tolleranzaProfondita = preferenze.ToleranzaProfonditaMm;
             Atleti.Clear();
             foreach (var a in _servizi.Archivio.Atleti()) Atleti.Add(a);
             Esercizi.Clear();
@@ -120,6 +136,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
     /// <summary>Una sessione che ha già il profilo lo mostra a destra.</summary>
     partial void OnSessioneSelezionataChanged(RigaSessioneProfilo? value)
     {
+        ProponiFiltro(value);
         if (value is not { Dati.ConProfilo: true } s) return;
         if (Profili.FirstOrDefault(r => r.Dati.SessioneId == s.Dati.SessioneId) is { } profilo) ProfiloSelezionato = profilo;
     }
@@ -175,7 +192,18 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
         try
         {
             var metrica = _servizi.Archivio.LeggiPreferenze().Metrica;
-            var esito = new CreazioneProfilo(_servizi.Archivio).Crea(s.Dati.SessioneId, esercizio, metrica);
+            IntervalloProfondita? profondita = null;
+            if (FiltroProfondita && FiltroDisponibile)
+            {
+                if (!Numeri.ProvaLeggi(ProfonditaMinTesto, out double min) || !Numeri.ProvaLeggi(ProfonditaMaxTesto, out double max)
+                    || !(min >= 0 && max > min))
+                {
+                    Mostra("Profondità del filtro: scrivi due valori in mm, il primo più piccolo (ad esempio 270 e 330).", errore: true);
+                    return;
+                }
+                profondita = new IntervalloProfondita(min, max);
+            }
+            var esito = new CreazioneProfilo(_servizi.Archivio).Crea(s.Dati.SessioneId, esercizio, metrica, profondita);
             Carica(esito.Profilo.Id);
             var cv = esito.Profilo.CaricoVelocita;
             Mostra($"Profilo creato: 1RM stimato {Formato.Kg(cv.UnoRmKg)}" +
@@ -298,9 +326,52 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             : "Scegli in alto atleta ed esercizio.";
     }
 
+    /// <summary>
+    /// Propone per il filtro l'obiettivo di profondità dell'atleta ± tolleranza (senza obiettivo, la mediana della sessione) e
+    /// dice quanto sono scese le ripetizioni della sessione. Solo negli esercizi che iniziano in discesa, dove la profondità c'è.
+    /// </summary>
+    private void ProponiFiltro(RigaSessioneProfilo? sessione)
+    {
+        FiltroProfondita = false;
+        ProfonditaSessione = ProfonditaMinTesto = ProfonditaMaxTesto = "";
+        FiltroDisponibile = EsercizioSelezionato is { IniziaConEccentrica: true } && sessione is not null;
+        if (!FiltroDisponibile || AtletaSelezionato is not { } atleta || EsercizioSelezionato is not { } esercizio) return;
+        try
+        {
+            var mm = SerieDellEsercizio(sessione!.Dati.SessioneId, esercizio.Id)
+                .SelectMany(x => ControlloProfondita.Profondita(x.Ripetizioni)).ToList();
+            if (mm.Count == 0)
+            {
+                FiltroDisponibile = false;
+                return;
+            }
+            double? obiettivo = _servizi.Archivio.ObiettivoProfondita(atleta.Id, esercizio.Id);
+            if (ControlloProfondita.Proposto(obiettivo, mm, _tolleranzaProfondita) is { } proposto)
+            {
+                ProfonditaMinTesto = Formato.Num(proposto.MinMm, "0");
+                ProfonditaMaxTesto = Formato.Num(proposto.MaxMm, "0");
+            }
+            ProfonditaSessione = $"Nella sessione le ripetizioni scendono da {Formato.Num(mm.Min(), "0")} a {Formato.Num(mm.Max(), "0")} mm " +
+                                 $"(mediana {Formato.Num(ControlloProfondita.Mediana(mm), "0")} mm). Proposta: " +
+                                 (obiettivo is { } o ? $"obiettivo dell'atleta {Formato.Num(o, "0")} mm" : "mediana della sessione") +
+                                 $" ± {Formato.Num(_tolleranzaProfondita, "0")} mm.";
+        }
+        catch (Exception e) when (e is SqliteException or KeyNotFoundException)
+        {
+            FiltroDisponibile = false;
+        }
+    }
+
+    private List<SeriePerProfilo> SerieDellEsercizio(long sessioneId, long esercizioId) =>
+        _servizi.Archivio.SerieDellaSessione(sessioneId).Where(x => x.EsercizioId == esercizioId)
+            .Select(x => _servizi.Archivio.LeggiSerie(x.Id, conCampioni: false))
+            .Select(x => new SeriePerProfilo(x.CaricoKg, x.Ripetizioni)).ToList();
+
     private void MostraProfilo()
     {
         Zone.Clear();
+        ProfonditaCarichi.Clear();
+        FiltroProfilo = "";
         if (ProfiloSelezionato is not { } riga)
         {
             DettaglioCaricoVelocita = DettaglioForzaVelocita = AvvisoProfilo = "";
@@ -330,6 +401,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             avvisi.Add($"R² forza-velocità sotto {Formato.Num(_r2Minimo, "0.00")}: indicatori poco affidabili.");
         if (EsercizioSelezionato is { QuotaMassaCorporea: 0 })
             avvisi.Add("Quota di massa corporea 0%: la forza dipende solo dal carico esterno.");
+        AvvisoProfondita(p, avvisi);
         AvvisoProfilo = string.Join("\n", avvisi);
 
         foreach (var z in cv.TabellaZone())
@@ -339,6 +411,37 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             ? Profili.Select(r => r.Dati).Where(x => x.Id != p.Id && x.Data <= p.Data).Take(PrecedentiNelGrafico).ToList()
             : [];
         Aggiorna(new DatiGraficoProfili(p, precedenti, EsercizioSelezionato?.QuotaMassaCorporea ?? 0));
+    }
+
+    /// <summary>Profondità per carico del profilo (solo le ripetizioni usate) e avviso se un carico si scosta dagli altri.</summary>
+    private void AvvisoProfondita(ProfiloSalvato p, List<string> avvisi)
+    {
+        if (p.Profondita is { } f)
+            FiltroProfilo = $"Creato solo con le ripetizioni scese tra {Formato.Num(f.MinMm, "0")} e {Formato.Num(f.MaxMm, "0")} mm.";
+        if (p.SessioneId is not { } sessione) return;
+        IReadOnlyList<ProfonditaCarico> carichi;
+        try
+        {
+            carichi = ControlloProfondita.PerCarico(SerieDellEsercizio(sessione, p.EsercizioId), p.Profondita);
+        }
+        catch (Exception e) when (e is SqliteException or KeyNotFoundException)
+        {
+            return;
+        }
+        var fuori = ControlloProfondita.FuoriTolleranza(carichi.Select(c => c.MediaMm).ToList(), _tolleranzaProfondita).ToHashSet();
+        for (int i = 0; i < carichi.Count; i++)
+        {
+            var c = carichi[i];
+            ProfonditaCarichi.Add(new RigaProfondita(Formato.Kg(c.CaricoKg), $"{Formato.Num(c.MediaMm, "0")} mm",
+                $"{Formato.Num(c.MinMm, "0")}–{Formato.Num(c.MaxMm, "0")} mm", c.Ripetizioni, fuori.Contains(i)));
+        }
+        if (fuori.Count == 0) return;
+        double mediana = ControlloProfondita.Mediana(carichi.Select(c => c.MediaMm));
+        string elenco = string.Join(", ", fuori.Order().Select(i =>
+            $"{Formato.Kg(carichi[i].CaricoKg)} ({Formato.Num(carichi[i].MediaMm, "0")} mm)"));
+        avvisi.Add($"Profondità diversa tra i carichi: {elenco} contro una mediana di {Formato.Num(mediana, "0")} mm " +
+                   $"(tolleranza ± {Formato.Num(_tolleranzaProfondita, "0")} mm). Il profilo mescola movimenti diversi: " +
+                   "puoi rifarlo con il filtro di profondità.");
     }
 
     private void Aggiorna(DatiGraficoProfili dati)

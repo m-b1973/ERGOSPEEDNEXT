@@ -25,6 +25,28 @@ public sealed record Andamento(MisuraAndamento Misura, IReadOnlyList<SessioneAnd
     public double Valore(int sessione, double carico) =>
         Sessioni[sessione].PerCarico.TryGetValue(carico, out var r) ? Misura.Valore(r) : double.NaN;
 
+    /// <summary>Profondità media (eccentrico dalla posizione iniziale) della sessione a quel carico; NaN se manca.</summary>
+    public double Profondita(int sessione, double carico) =>
+        Sessioni[sessione].PerCarico.TryGetValue(carico, out var r)
+            ? r.Select(x => x.EccentricoDaInizialeMm).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Average()
+            : double.NaN;
+
+    /// <summary>
+    /// Per ogni carico, le sessioni la cui profondità media si scosta dalla mediana delle sessioni con quel carico più della
+    /// tolleranza: lì il confronto non è a parità di movimento.
+    /// </summary>
+    public IReadOnlyList<(double CaricoKg, int Sessione, double ProfonditaMm, double MedianaMm)> ProfonditaFuori(double tolleranzaMm)
+    {
+        var elenco = new List<(double, int, double, double)>();
+        foreach (double carico in Carichi)
+        {
+            var medie = Enumerable.Range(0, Sessioni.Count).Select(i => Profondita(i, carico)).ToList();
+            double mediana = ControlloProfondita.Mediana(medie);
+            foreach (int i in ControlloProfondita.FuoriTolleranza(medie, tolleranzaMm)) elenco.Add((carico, i, medie[i], mediana));
+        }
+        return elenco;
+    }
+
     /// <summary>null se meno di due sessioni hanno un valore per quel carico.</summary>
     public Variazione? Variazione(double carico)
     {

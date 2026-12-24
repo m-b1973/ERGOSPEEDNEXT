@@ -20,7 +20,9 @@ public sealed record SeriePerProfilo(double CaricoKg, IReadOnlyList<RipetizioneA
 /// </summary>
 public sealed class CreazioneProfilo(Archivio archivio)
 {
-    public EsitoProfilo Crea(long sessioneId, Esercizio esercizio, MetricaPrincipale metrica)
+    /// <summary>Con profondita il profilo usa solo le ripetizioni entro l'intervallo, e lo ricorda (anche nei ricalcoli).</summary>
+    public EsitoProfilo Crea(long sessioneId, Esercizio esercizio, MetricaPrincipale metrica,
+        IntervalloProfondita? profondita = null)
     {
         var sessione = archivio.LeggiSessione(sessioneId);
         // un profilo per sessione ed esercizio: per rifarlo (ad esempio dopo aver aggiunto serie) si elimina il vecchio
@@ -30,9 +32,9 @@ public sealed class CreazioneProfilo(Archivio archivio)
         var serie = archivio.SerieDellaSessione(sessioneId).Where(s => s.EsercizioId == esercizio.Id)
             .Select(s => archivio.LeggiSerie(s.Id, conCampioni: false))
             .Select(s => new SeriePerProfilo(s.CaricoKg, s.Ripetizioni)).ToList();
-        var calcolati = Calcola(serie, esercizio, metrica, sessione.MassaCorporeaKg);
+        var calcolati = Calcola(serie, esercizio, metrica, sessione.MassaCorporeaKg, profondita);
         long id = archivio.SalvaProfilo(sessione.AtletaId, esercizio.Id, sessione.DataOra, sessioneId,
-            calcolati.CaricoVelocita, calcolati.ForzaVelocita);
+            calcolati.CaricoVelocita, calcolati.ForzaVelocita, profondita);
         return new EsitoProfilo(archivio.Profili(sessione.AtletaId, esercizio.Id).Single(p => p.Id == id),
             calcolati.AvvisoForzaVelocita);
     }
@@ -40,11 +42,17 @@ public sealed class CreazioneProfilo(Archivio archivio)
     /// <summary>
     /// I due profili dalle serie dell'esercizio, senza salvarli (serve anche per ricalcolarli dopo una correzione).
     /// ArgumentException con il motivo se il carico-velocità non è calcolabile (meno di 3 carichi, retta che non scende,
-    /// 1RM non valido, MPV mancante).
+    /// 1RM non valido, MPV mancante). Con profondita contano solo le ripetizioni entro l'intervallo (quelle senza
+    /// profondità no).
     /// </summary>
     public static ProfiliCalcolati Calcola(IReadOnlyList<SeriePerProfilo> serie, Esercizio esercizio,
-        MetricaPrincipale metrica, double massaCorporeaKg)
+        MetricaPrincipale metrica, double massaCorporeaKg, IntervalloProfondita? profondita = null)
     {
+        if (profondita is not null)
+            serie = serie.Select(s => s with
+            {
+                Ripetizioni = s.Ripetizioni.Where(r => profondita.Contiene(r.Misure.EccentricoDaInizialeMm)).ToList(),
+            }).Where(s => s.Ripetizioni.Count > 0).ToList();
         var puntiCv = new List<PuntoCaricoVelocita>();
         var puntiFv = new List<PuntoForzaVelocita>();
         foreach (var s in serie)

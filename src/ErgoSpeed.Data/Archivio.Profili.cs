@@ -11,24 +11,26 @@ public sealed partial class Archivio
     private const string SelezioneProfili =
         "SELECT p.Id, p.AtletaId, p.EsercizioId, p.Data, p.SessioneId, p.Metrica, p.A, p.B, p.R2, p.MvtMs, p.UnoRmKg, " +
         "p.CaricoMinKg, p.CaricoMaxKg, p.Punti, f.F0N, f.V0Ms, f.PmaxW, f.Sfv, f.R2, f.MassaCorporeaKg, " +
-        "f.CaricoOttimaleKg, f.Punti " +
+        "f.CaricoOttimaleKg, f.Punti, p.ProfonditaMinMm, p.ProfonditaMaxMm " +
         "FROM ProfiloCaricoVelocita p LEFT JOIN ProfiloForzaVelocita f ON f.ProfiloCaricoVelocitaId = p.Id ";
 
     /// <summary>Salva i due profili in una sola transazione; restituisce l'Id del profilo carico-velocità.</summary>
     public long SalvaProfilo(long atletaId, long esercizioId, DateTime data, long? sessioneId,
-        ProfiloCaricoVelocita caricoVelocita, ProfiloForzaVelocita? forzaVelocita)
+        ProfiloCaricoVelocita caricoVelocita, ProfiloForzaVelocita? forzaVelocita, IntervalloProfondita? profondita = null)
     {
         using var c = Apri();
         using var t = c.BeginTransaction();
         using var cv = Comando(c, t,
             "INSERT INTO ProfiloCaricoVelocita (AtletaId, EsercizioId, Data, SessioneId, Metrica, A, B, R2, MvtMs, UnoRmKg, " +
-            "CaricoMinKg, CaricoMaxKg, Punti) VALUES ($a, $e, $d, $s, $m, $pa, $pb, $r2, $mvt, $rm, $min, $max, $punti) " +
+            "CaricoMinKg, CaricoMaxKg, Punti, ProfonditaMinMm, ProfonditaMaxMm) " +
+            "VALUES ($a, $e, $d, $s, $m, $pa, $pb, $r2, $mvt, $rm, $min, $max, $punti, $pmin, $pmax) " +
             "RETURNING Id",
             ("$a", atletaId), ("$e", esercizioId), ("$d", data.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
             ("$s", sessioneId), ("$m", (int)caricoVelocita.Metrica), ("$pa", caricoVelocita.A), ("$pb", caricoVelocita.B),
             ("$r2", caricoVelocita.R2), ("$mvt", caricoVelocita.MvtMs), ("$rm", caricoVelocita.UnoRmKg),
             ("$min", caricoVelocita.CaricoMinKg), ("$max", caricoVelocita.CaricoMaxKg),
-            ("$punti", JsonSerializer.Serialize(caricoVelocita.Punti)));
+            ("$punti", JsonSerializer.Serialize(caricoVelocita.Punti)), ("$pmin", profondita?.MinMm),
+            ("$pmax", profondita?.MaxMm));
         long id = (long)cv.ExecuteScalar()!;
         if (forzaVelocita is { } fv) InserisciForzaVelocita(c, t, id, fv);
         t.Commit();
@@ -152,7 +154,9 @@ public sealed partial class Archivio
             : new ProfiloForzaVelocita(r.GetDouble(14), r.GetDouble(15), r.GetDouble(16), r.GetDouble(17), r.GetDouble(18),
                 r.GetDouble(19), r.IsDBNull(20) ? double.NaN : r.GetDouble(20),
                 JsonSerializer.Deserialize<List<PuntoForzaVelocita>>(r.GetString(21)) ?? []);
+        IntervalloProfondita? profondita = r.IsDBNull(22) || r.IsDBNull(23)
+            ? null : new IntervalloProfondita(r.GetDouble(22), r.GetDouble(23));
         return new ProfiloSalvato(r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), LeggiDataOra(r.GetString(3)),
-            r.IsDBNull(4) ? null : r.GetInt64(4), cv, fv);
+            r.IsDBNull(4) ? null : r.GetInt64(4), cv, fv, profondita);
     }
 }

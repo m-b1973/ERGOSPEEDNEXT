@@ -17,6 +17,7 @@ public sealed partial class Archivio
     private const string ChiaveSegnale = "SegnaleAcustico";
     private const string ChiaveSimulatore = "SimulatoreFile";
     private const string ChiaveR2 = "R2Minimo";
+    private const string ChiaveProfondita = "ToleranzaProfonditaMm";
 
     private readonly string _stringaConnessione;
 
@@ -324,6 +325,9 @@ public sealed partial class Archivio
         if (double.TryParse(LeggiImpostazione(ChiaveR2), NumberStyles.Float, CultureInfo.InvariantCulture, out var r2)
             && r2 >= 0.5 && r2 <= 0.99)
             p = p with { R2Minimo = r2 };
+        if (double.TryParse(LeggiImpostazione(ChiaveProfondita), NumberStyles.Float, CultureInfo.InvariantCulture, out var mm)
+            && mm >= 5 && mm <= 200)
+            p = p with { ToleranzaProfonditaMm = mm };
         return p;
     }
 
@@ -332,12 +336,15 @@ public sealed partial class Archivio
         ValidaSoglia(p.SogliaPerdita);
         if (!(p.R2Minimo >= 0.5 && p.R2Minimo <= 0.99))
             throw new ArgumentException("R² minimo dei profili non valido: inserire un valore tra 0,50 e 0,99.");
+        if (!(p.ToleranzaProfonditaMm >= 5 && p.ToleranzaProfonditaMm <= 200))
+            throw new ArgumentException("Tolleranza di profondità non valida: inserire un valore tra 5 e 200 mm.");
         ScriviImpostazione(ChiaveMetrica, p.Metrica.ToString());
         ScriviImpostazione(ChiaveSoglia, p.SogliaPerdita.ToString("R", CultureInfo.InvariantCulture));
         ScriviImpostazione(ChiaveSegnale, p.SegnaleAcustico.ToString());
         if (string.IsNullOrWhiteSpace(p.SimulatoreFile)) CancellaImpostazione(ChiaveSimulatore);
         else ScriviImpostazione(ChiaveSimulatore, p.SimulatoreFile.Trim());
         ScriviImpostazione(ChiaveR2, p.R2Minimo.ToString("R", CultureInfo.InvariantCulture));
+        ScriviImpostazione(ChiaveProfondita, p.ToleranzaProfonditaMm.ToString("R", CultureInfo.InvariantCulture));
     }
 
     private static void ValidaSoglia(double soglia)
