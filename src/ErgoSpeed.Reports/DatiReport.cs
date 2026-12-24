@@ -26,8 +26,12 @@ public sealed record SerieReport(SerieSalvata Serie, string Esercizio, IReadOnly
 public sealed record DatiSessione(RiepilogoSessione Sessione, IReadOnlyList<SerieReport> Serie,
     IReadOnlyList<ProfiliEsercizio> Profili);
 
-/// <summary>Profili di un esercizio dal più vecchio al più recente (almeno uno).</summary>
-public sealed record ProfiliEsercizio(Esercizio Esercizio, IReadOnlyList<ProfiloSalvato> Storia)
+/// <summary>
+/// Profili di un esercizio dal più vecchio al più recente (almeno uno). Profondita: per carico, delle ripetizioni usate
+/// dall'ultimo profilo (vuota se la sessione non c'è più o l'esercizio inizia in salita), con la tolleranza delle Impostazioni.
+/// </summary>
+public sealed record ProfiliEsercizio(Esercizio Esercizio, IReadOnlyList<ProfiloSalvato> Storia,
+    IReadOnlyList<ProfonditaCarico>? Profondita = null, double TolleranzaProfonditaMm = 30)
 {
     public ProfiloSalvato Ultimo => Storia[^1];
 }
@@ -85,10 +89,25 @@ public static class LetturaReport
     /// <summary>Profili dello stesso atleta ed esercizio fino a p compreso (ordine Data, poi Id); null se l'esercizio non c'è.</summary>
     private static ProfiliEsercizio? Storia(Archivio archivio, ProfiloSalvato p, IReadOnlyDictionary<long, Esercizio> esercizi) =>
         esercizi.TryGetValue(p.EsercizioId, out var esercizio)
-            ? new ProfiliEsercizio(esercizio, archivio.Profili(p.AtletaId, p.EsercizioId)
+            ? ConProfondita(archivio, new ProfiliEsercizio(esercizio, archivio.Profili(p.AtletaId, p.EsercizioId)
                 .Where(x => x.Data < p.Data || (x.Data == p.Data && x.Id <= p.Id))
-                .OrderBy(x => x.Data).ThenBy(x => x.Id).ToList())
+                .OrderBy(x => x.Data).ThenBy(x => x.Id).ToList()))
             : null;
+
+    /// <summary>Aggiunge la profondità per carico dell'ultimo profilo, dalle serie della sua sessione (filtro compreso).</summary>
+    private static ProfiliEsercizio ConProfondita(Archivio archivio, ProfiliEsercizio g)
+    {
+        var p = g.Ultimo;
+        if (p.SessioneId is not { } sessione) return g;
+        var serie = archivio.SerieDellaSessione(sessione).Where(s => s.EsercizioId == p.EsercizioId)
+            .Select(s => archivio.LeggiSerie(s.Id, conCampioni: false))
+            .Select(s => new SeriePerProfilo(s.CaricoKg, s.Ripetizioni)).ToList();
+        return g with
+        {
+            Profondita = ControlloProfondita.PerCarico(serie, p.Profondita),
+            TolleranzaProfonditaMm = archivio.LeggiPreferenze().ToleranzaProfonditaMm,
+        };
+    }
 
     /// <summary>Le sessioni dei filtri dello Storico dalla più vecchia, senza limite di numero.</summary>
     public static IReadOnlyList<DatiSessione> Sessioni(Archivio archivio, FiltroSessioni filtro) =>
@@ -120,8 +139,8 @@ public static class LetturaReport
         var esercizi = archivio.Esercizi().ToDictionary(e => e.Id);
         var gruppi = archivio.UltimiProfili(atletaId)
             .Where(p => esercizi.ContainsKey(p.EsercizioId))
-            .Select(p => new ProfiliEsercizio(esercizi[p.EsercizioId],
-                archivio.Profili(atletaId, p.EsercizioId).OrderBy(x => x.Data).ThenBy(x => x.Id).ToList()))
+            .Select(p => ConProfondita(archivio, new ProfiliEsercizio(esercizi[p.EsercizioId],
+                archivio.Profili(atletaId, p.EsercizioId).OrderBy(x => x.Data).ThenBy(x => x.Id).ToList())))
             .OrderBy(g => g.Esercizio.Nome, StringComparer.CurrentCulture)
             .ToList();
         return new DatiAtleta(atleta, archivio.UltimaMassaCorporea(atletaId), gruppi, adesso);

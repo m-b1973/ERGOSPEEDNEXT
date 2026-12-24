@@ -104,7 +104,12 @@ internal static class TestiGuida
             "profondità danno lo stesso valore. Se cala durante la serie, l'atleta sta riducendo la profondità. Tra atleti di " +
             "statura diversa, gli stessi millimetri corrispondono ad angoli diversi. Manca negli esercizi che iniziano in " +
             "concentrica, come stacco e trazioni, dove vale lo spostamento eccentrico totale. Se l'atleta si sposta durante la serie, il " +
-            "riferimento può cambiare di qualche centimetro.",
+            "riferimento può cambiare di qualche centimetro. È la misura che decide se due prove dello stesso atleta si possono " +
+            "confrontare a parità di carico, perché la forza dipende dall'angolo al ginocchio. Nei Profili e nel confronto nel tempo " +
+            "un carico o una sessione viene segnalato quando la sua profondità media si scosta dalla mediana degli altri di più " +
+            "della tolleranza scelta nelle Impostazioni (30 mm se non la cambi). Un profilo si può creare anche solo con le " +
+            "ripetizioni scese tra due profondità: il programma propone l'obiettivo di profondità dell'atleta, o la mediana della " +
+            "sessione, più e meno la tolleranza.",
         ["ampiezza_ecc"] =
             "È la strada fatta dal filo in tutta la discesa, dall'inizio alla fine, anche quando comincia sopra la posizione " +
             "iniziale. Nei salti consecutivi comprende quindi il volo. Si misura fino al punto più basso. Una sosta fino " +

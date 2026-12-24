@@ -1,4 +1,5 @@
 using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Data;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -22,6 +23,8 @@ public static class SezioneProfilo
         ("F0 e V0", "la forza massima teorica a velocità zero e la velocità massima teorica senza carico"),
         ("Pmax e carico ottimale", "la potenza più alta che l'atleta può esprimere e il carico a cui la raggiunge"),
         ("Zone", "la velocità attesa a ogni percentuale dell'1RM: aiutano a scegliere il carico guardando la velocità"),
+        ("Profondità", "quanto si scende dalla posizione iniziale (in piedi) al punto più basso; la forza dipende dall'angolo " +
+                       "al ginocchio, quindi due misure si confrontano solo a profondità simile"),
     ];
 
     public static void Componi(IContainer contenitore, ProfiliEsercizio g, double r2Minimo) => contenitore.Column(c =>
@@ -74,6 +77,26 @@ public static class SezioneProfilo
             });
             c.Item().Image(GraficiReport.Sintesi(fv, AsseCaricoTotale.Corpo(g.Esercizio.QuotaMassaCorporea, fv),
                 g.Esercizio.QuotaMassaCorporea));
+        }
+
+        if (g.Profondita is { Count: > 0 } profondita)
+        {
+            c.Item().Text("Profondità per carico").Style(StilePdf.Sottotitolo);
+            if (p.Profondita is { } filtro)
+                c.Item().Text($"Profilo creato solo con le ripetizioni scese tra {Num(filtro.MinMm, "0")} e {Num(filtro.MaxMm, "0")} mm.");
+            var fuori = ControlloProfondita.FuoriTolleranza(profondita.Select(x => x.MediaMm).ToList(), g.TolleranzaProfonditaMm)
+                .ToHashSet();
+            c.Item().Element(x => StilePdf.Tabella(x, ["Carico", "Profondità media", "Da – a", "Ripetizioni", ""],
+                profondita.Select((d, i) => ((IReadOnlyList<string>)
+                [
+                    Kg(d.CaricoKg), $"{Num(d.MediaMm, "0")} mm", $"{Num(d.MinMm, "0")}–{Num(d.MaxMm, "0")} mm",
+                    $"{d.Ripetizioni}", fuori.Contains(i) ? "diversa" : "",
+                ], false))));
+            if (fuori.Count > 0)
+                c.Item().Text($"Attenzione: la profondità di alcuni carichi si scosta dalla mediana " +
+                              $"({Num(ControlloProfondita.Mediana(profondita.Select(x => x.MediaMm)), "0")} mm) di più di " +
+                              $"± {Num(g.TolleranzaProfonditaMm, "0")} mm: il profilo mescola movimenti diversi.")
+                    .FontColor(Colors.Orange.Darken2);
         }
 
         c.Item().Text("Zone di carico").Style(StilePdf.Sottotitolo);

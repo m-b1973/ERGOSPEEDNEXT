@@ -11,9 +11,6 @@ public sealed record EsitoProfilo(ProfiloSalvato Profilo, string? AvvisoForzaVel
 public sealed record ProfiliCalcolati(ProfiloCaricoVelocita CaricoVelocita, ProfiloForzaVelocita? ForzaVelocita,
     string? AvvisoForzaVelocita);
 
-/// <summary>Carico e ripetizioni di una serie dell'esercizio, come entrano nel profilo.</summary>
-public sealed record SeriePerProfilo(double CaricoKg, IReadOnlyList<RipetizioneArchiviata> Ripetizioni);
-
 /// <summary>
 /// Profili carico-velocità e forza-velocità da una sessione salvata (§10, §11, "calcolo comune"): punti dalle ripetizioni
 /// non escluse delle serie dell'esercizio; la ripetizione migliore per carico la sceglie CalcoloProfili.

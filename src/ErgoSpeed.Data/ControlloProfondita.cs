@@ -1,7 +1,9 @@
 using ErgoSpeed.Analysis.Ripetizioni;
-using ErgoSpeed.Data;
 
-namespace ErgoSpeed.Live;
+namespace ErgoSpeed.Data;
+
+/// <summary>Carico e ripetizioni di una serie dell'esercizio, come entrano nel profilo.</summary>
+public sealed record SeriePerProfilo(double CaricoKg, IReadOnlyList<RipetizioneArchiviata> Ripetizioni);
 
 /// <summary>Profondità delle ripetizioni valide di un carico: media, minima e massima (mm dalla posizione iniziale).</summary>
 public sealed record ProfonditaCarico(double CaricoKg, double MediaMm, double MinMm, double MaxMm, int Ripetizioni);
