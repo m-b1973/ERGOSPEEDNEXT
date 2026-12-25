@@ -110,7 +110,7 @@ internal static class TestiGuida
             "confrontare a parità di carico, perché la forza dipende dall'angolo al ginocchio. Nei Profili e nel confronto nel tempo " +
             "un carico o una sessione viene segnalato quando la sua profondità media si scosta dalla mediana degli altri di più " +
             "della tolleranza scelta nelle Impostazioni (25 mm se non la cambi). In Allenamento ogni ripetizione si confronta con l'obiettivo di profondità o, se non è scritto, con " +
-            "la prima ripetizione valida della seduta: fuori tolleranza conta lo stesso, ma viene segnalata. Un profilo si può creare anche solo con le " +
+            "la prima ripetizione valida della seduta (una nuova seduta comincia dopo 30 minuti senza serie): fuori tolleranza conta lo stesso, ma viene segnalata. Un profilo si può creare anche solo con le " +
             "ripetizioni scese tra due profondità: il programma propone l'obiettivo di profondità dell'atleta, o la mediana della " +
             "sessione, più e meno la tolleranza.",
         ["ampiezza_ecc"] =

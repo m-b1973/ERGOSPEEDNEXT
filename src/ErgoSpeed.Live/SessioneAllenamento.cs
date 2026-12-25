@@ -100,7 +100,7 @@ public sealed class SessioneAllenamento
             && cv.R2 >= preferenze.R2Minimo)
             zona = cv.IntervalloVelocita(z.MinPercento, z.MaxPercento);
         var profondita = obiettivoProfonditaMm is { } obiettivo ? new RiferimentoProfondita(obiettivo, OrigineRiferimento.Obiettivo)
-            : _archivio.PrimaProfonditaDelGiorno(Atleta.Id, esercizio, _adesso()) is { } prima
+            : _archivio.PrimaProfonditaDellaSeduta(Atleta.Id, esercizio, _adesso()) is { } prima
                 ? new RiferimentoProfondita(prima, OrigineRiferimento.Seduta) : null;
         var impostazioni = new ImpostazioniSerie(parametri, caricoKg,
             caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica,
@@ -150,7 +150,7 @@ public sealed class SessioneAllenamento
                 long id = _archivio.SalvaSerie(new SerieDaSalvare(_sessioneId.Value, esercizio.Id, imp.CaricoKg, esito.Stato,
                     riferimento, imp.Perdita.Soglia, imp.Metrica, esito.Campioni,
                     esito.Ripetizioni.Select(r => new RipetizioneArchiviata(r.Misure, r.Esclusa, r.Perdita?.Perdita)).ToList(),
-                    ProfiloId: riferimento == "profilo" ? profiloId : null));
+                    ProfiloId: riferimento == "profilo" ? profiloId : null, RegistrataIl: _adesso()));
                 _serieSalvate++;
                 registrata = new SerieRegistrata(id, _serieSalvate, esito.Stato, esito);
             }

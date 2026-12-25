@@ -77,8 +77,9 @@ public sealed partial class Archivio
             Scala(c, t, k.SessioneId, a.DopoOrdine, +1);
             using var serie = Comando(c, t,
                 "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica, " +
-                "Origine, FileOrigine, ImprontaOrigine, ProfiloId, Correzioni, DivisaDa) VALUES ($s, $e, $c, $o, $st, $r, $so, " +
-                "$m, $or, $f, $h, (SELECT Id FROM ProfiloCaricoVelocita WHERE Id = $p), $nota, $dd) RETURNING Id",
+                "Origine, FileOrigine, ImprontaOrigine, ProfiloId, Correzioni, DivisaDa, RegistrataIl) VALUES ($s, $e, $c, $o, $st, $r, $so, " +
+                "$m, $or, $f, $h, (SELECT Id FROM ProfiloCaricoVelocita WHERE Id = $p), $nota, $dd, " +
+                "(SELECT RegistrataIl FROM Serie WHERE Id = $dd)) RETURNING Id",
                 ("$s", k.SessioneId), ("$e", s.EsercizioId), ("$c", s.CaricoKg), ("$o", a.DopoOrdine + 1), ("$st", (int)s.Stato),
                 ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica), ("$or", (int)s.Origine),
                 ("$f", s.FileOrigine), ("$h", s.ImprontaOrigine), ("$p", s.ProfiloId), ("$nota", a.Nota), ("$dd", a.DivisaDa));

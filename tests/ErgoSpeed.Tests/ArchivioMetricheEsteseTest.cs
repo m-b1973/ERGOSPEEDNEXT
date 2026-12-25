@@ -35,7 +35,7 @@ public sealed class ArchivioMetricheEsteseTest : IDisposable
     private const string TogliMigrazione8 =
         "ALTER TABLE Ripetizione DROP COLUMN EccDaInizialeMm; ALTER TABLE Ripetizione DROP COLUMN ConOltreInizialeMm; " + TogliMigrazione11;
 
-    internal const string TogliMigrazione13 = "ALTER TABLE Ripetizione DROP COLUMN ConAnticipoInversioneS; DROP TABLE VideoSerie; ";
+    internal const string TogliMigrazione13 = "ALTER TABLE Ripetizione DROP COLUMN ConAnticipoInversioneS; DROP TABLE VideoSerie; ALTER TABLE Serie DROP COLUMN RegistrataIl; ";
 
     /// <summary>Le colonne delle migrazioni da 11 a 13: da togliere quando si torna a una versione precedente.</summary>
     internal const string TogliMigrazione11 = "ALTER TABLE Serie DROP COLUMN Correzioni; ALTER TABLE Serie DROP COLUMN DivisaDa; " +

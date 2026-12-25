@@ -93,6 +93,44 @@ public sealed class RiferimentoProfonditaTest : IDisposable
     }
 
     [Fact]
+    public async Task TrentaMinutiSenzaSerie_CominciaUnaNuovaSeduta()
+    {
+        // prova del 25/12/2026: un'ora dopo valeva ancora la profondità della prova precedente
+        var sessione = Sessione();
+        await Registra(sessione, Squat(280));
+
+        _adesso = _adesso.AddMinutes(31);
+        Assert.Equal(324, (await Registra(sessione, Squat(324, 338))).Riferimento!.Mm, 8.0);
+        _adesso = _adesso.AddMinutes(10);
+        Assert.Equal(324, (await Registra(Sessione(), Squat(350))).Riferimento!.Mm, 8.0);
+    }
+
+    [Fact]
+    public async Task PauseCorte_LaSedutaContinuaAncheOltreTrentaMinutiEAMezzanotte()
+    {
+        _adesso = new DateTime(2026, 12, 25, 23, 30, 0);
+        var sessione = Sessione();
+        await Registra(sessione, Squat(400));
+        for (int i = 0; i < 3; i++)
+        {
+            _adesso = _adesso.AddMinutes(20);
+            Assert.Equal(400, (await Registra(sessione, Squat(380))).Riferimento!.Mm, 8.0);
+        }
+    }
+
+    [Fact]
+    public async Task InMezzoUnAltroEsercizio_LaSedutaContinua()
+    {
+        var sessione = Sessione();
+        await Registra(sessione, Squat(400));
+        _adesso = _adesso.AddMinutes(20);
+        await Registra(sessione, Squat(300), esercizio: "Panca piana");
+        _adesso = _adesso.AddMinutes(20);
+
+        Assert.Equal(400, (await Registra(sessione, Squat(380))).Riferimento!.Mm, 8.0);
+    }
+
+    [Fact]
     public async Task AltroGiornoOAltroEsercizio_SiRiparteDallaPrimaRipetizione()
     {
         await Registra(Sessione(), Squat(400));

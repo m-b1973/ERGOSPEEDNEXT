@@ -33,11 +33,11 @@ public enum StatoSerie { Completa, Interrotta }
 /// <summary>Una ripetizione con il suo stato: Perdita come frazione, null se esclusa.</summary>
 public sealed record RipetizioneArchiviata(Ripetizione Misure, bool Esclusa, double? Perdita);
 
-/// <summary>Riferimento: "serie", "profilo" (piano 5) oppure "importato".</summary>
+/// <summary>Riferimento: "serie", "profilo" (piano 5) oppure "importato". RegistrataIl: ora di fine, solo per le serie acquisite.</summary>
 public sealed record SerieDaSalvare(long SessioneId, long EsercizioId, double CaricoKg, StatoSerie Stato,
     string Riferimento, double SogliaUsata, MetricaPrincipale Metrica, IReadOnlyList<Campione> Campioni,
     IReadOnlyList<RipetizioneArchiviata> Ripetizioni, OrigineSerie Origine = OrigineSerie.Acquisita,
-    string? FileOrigine = null, string? ImprontaOrigine = null, long? ProfiloId = null);
+    string? FileOrigine = null, string? ImprontaOrigine = null, long? ProfiloId = null, DateTime? RegistrataIl = null);
 
 public sealed record SerieSalvata(long Id, long SessioneId, long EsercizioId, double CaricoKg, int Ordine,
     StatoSerie Stato, string Riferimento, double SogliaUsata, MetricaPrincipale Metrica,

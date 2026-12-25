@@ -253,24 +253,45 @@ public sealed partial class Archivio
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Dopo questo tempo senza serie dell'atleta comincia una nuova seduta: le pause tra le serie sono più corte.</summary>
+    public static readonly TimeSpan PausaTraSedute = TimeSpan.FromMinutes(30);
+
     /// <summary>
-    /// Profondità della prima ripetizione valida registrata quel giorno per atleta ed esercizio (negli esercizi che iniziano in
-    /// salita, la strada della salita); null se non ce ne sono. Si cerca per giorno e non per sessione perché cambiando massa
-    /// o zona, o riavviando il programma, la stessa seduta prosegue in un'altra sessione. Le serie importate non contano.
+    /// Profondità della prima ripetizione valida dell'esercizio nella seduta in corso (negli esercizi che iniziano in salita, la
+    /// strada della salita); null se non ce ne sono. La seduta sono le serie dell'atleta, di qualunque esercizio, senza pause
+    /// più lunghe di PausaTraSedute: non la sessione, che cambia con la massa, la zona o riavviando il programma. Le serie
+    /// importate non contano.
     /// </summary>
-    public double? PrimaProfonditaDelGiorno(long atletaId, Esercizio esercizio, DateTime giorno)
+    public double? PrimaProfonditaDellaSeduta(long atletaId, Esercizio esercizio, DateTime adesso)
     {
-        string colonna = esercizio.IniziaConEccentrica ? "r.EccDaInizialeMm" : "r.ConAmpiezzaMm";
         using var c = Apri();
-        using var cmd = Comando(c, null, $"""
-            SELECT {colonna} FROM Ripetizione r JOIN Serie s ON s.Id = r.SerieId JOIN Sessione se ON se.Id = s.SessioneId
-            WHERE se.AtletaId = $a AND s.EsercizioId = $e AND s.Origine = $o AND r.Esclusa = 0 AND {colonna} IS NOT NULL
-              AND se.DataOra >= $da AND se.DataOra < $fino
-            ORDER BY se.DataOra, se.Id, s.Ordine, r.Numero LIMIT 1
-            """, ("$a", atletaId), ("$e", esercizio.Id), ("$o", (int)OrigineSerie.Acquisita),
-            ("$da", giorno.Date.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
-            ("$fino", giorno.Date.AddDays(1).ToString(FormatoDataOra, CultureInfo.InvariantCulture)));
-        return cmd.ExecuteScalar() is double mm ? mm : null;
+        var seduta = new List<long>();
+        // le serie salvate prima della 1.0.36 non hanno l'ora: vale quella della sessione
+        using (var cmd = Comando(c, null, """
+            SELECT s.Id, COALESCE(s.RegistrataIl, se.DataOra) AS Ora FROM Serie s JOIN Sessione se ON se.Id = s.SessioneId
+            WHERE se.AtletaId = $a AND s.Origine = $o AND Ora <= $adesso ORDER BY Ora DESC, se.Id DESC, s.Ordine DESC
+            """, ("$a", atletaId), ("$o", (int)OrigineSerie.Acquisita),
+            ("$adesso", adesso.ToString(FormatoDataOra, CultureInfo.InvariantCulture))))
+        using (var r = cmd.ExecuteReader())
+        {
+            var dopo = adesso;
+            while (r.Read() && LeggiDataOra(r.GetString(1)) is var ora && dopo - ora <= PausaTraSedute)
+            {
+                seduta.Add(r.GetInt64(0));
+                dopo = ora;
+            }
+        }
+        string colonna = esercizio.IniziaConEccentrica ? "EccDaInizialeMm" : "ConAmpiezzaMm";
+        seduta.Reverse();
+        foreach (long serie in seduta)
+        {
+            using var cmd = Comando(c, null, $"""
+                SELECT r.{colonna} FROM Ripetizione r JOIN Serie s ON s.Id = r.SerieId
+                WHERE s.Id = $s AND s.EsercizioId = $e AND r.Esclusa = 0 AND r.{colonna} IS NOT NULL ORDER BY r.Numero LIMIT 1
+                """, ("$s", serie), ("$e", esercizio.Id));
+            if (cmd.ExecuteScalar() is double mm) return mm;
+        }
+        return null;
     }
 
     // ---- soglie di rilevamento (§7)

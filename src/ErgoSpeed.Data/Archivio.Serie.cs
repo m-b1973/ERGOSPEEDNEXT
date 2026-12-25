@@ -56,11 +56,12 @@ public sealed partial class Archivio
 
         using var serie = Comando(c, t,
             "INSERT INTO Serie (SessioneId, EsercizioId, CaricoKg, Ordine, Stato, Riferimento, SogliaUsata, Metrica, " +
-            "Origine, FileOrigine, ImprontaOrigine, ProfiloId) VALUES ($s, $e, $c, $o, $st, $r, $so, $m, $or, $f, $h, " +
+            "Origine, FileOrigine, ImprontaOrigine, RegistrataIl, ProfiloId) VALUES ($s, $e, $c, $o, $st, $r, $so, $m, $or, $f, $h, $q, " +
             "(SELECT Id FROM ProfiloCaricoVelocita WHERE Id = $p)) RETURNING Id",
             ("$s", s.SessioneId), ("$e", s.EsercizioId), ("$c", s.CaricoKg), ("$o", prossimo), ("$st", (int)s.Stato),
             ("$r", s.Riferimento), ("$so", s.SogliaUsata), ("$m", (int)s.Metrica), ("$or", (int)s.Origine),
-            ("$f", s.FileOrigine), ("$h", s.ImprontaOrigine), ("$p", s.ProfiloId));
+            ("$f", s.FileOrigine), ("$h", s.ImprontaOrigine), ("$p", s.ProfiloId),
+            ("$q", s.RegistrataIl?.ToString(FormatoDataOra, CultureInfo.InvariantCulture)));
         long id = (long)serie.ExecuteScalar()!;
 
         using var campioni = Comando(c, t,
