@@ -205,16 +205,42 @@
                     <sp:WpfPlot x:Name="GraficoBarre" Height="280" />
                 </DockPanel>
                 <DockPanel Grid.Row="3" Margin="0,10,0,0">
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" LastChildFill="False">
+                        <TextBlock x:Name="TitoloTraccia" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
                         <ComboBox DockPanel.Dock="Right" Width="270" Margin="8,0,0,0" ItemsSource="{Binding OpzioniTracciaSeconda}"
                                   SelectedItem="{Binding CurvaSeconda}"
                                   ToolTip="Seconda curva nel tempo (arancione): se l'unità è diversa usa l'asse di destra" />
                         <ComboBox DockPanel.Dock="Right" Width="270" Margin="0" ItemsSource="{Binding OpzioniTraccia}"
                                   SelectedItem="{Binding CurvaPrima}"
                                   ToolTip="Prima curva nel tempo (blu). Sul grafico: Ctrl + rotellina ingrandisce, trascinando si sposta" />
-                        <TextBlock x:Name="TitoloTraccia" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                        <ComboBox DockPanel.Dock="Right" Width="210" Margin="0,0,8,0" ItemsSource="{Binding OpzioniFiltro}"
+                                  SelectedItem="{Binding FiltroScelto}"
+                                  ToolTip="Come si ricava la curva della velocità. Serve solo per confronto: misure, profili e report restano a 10 Hz. Pro e contro nella Guida, «Filtri e scelte di metodo»" />
                     </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="{Binding ConfrontoVisibile, Converter={StaticResource Visibile}}">
+                        <TextBlock Text="{Binding TitoloConfronto}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="«Scelto» è il filtro del menu, «Tempo» è il tempo al picco di V. Inizio e fine della salita sono gli stessi: cambia solo il filtro. Le misure salvate restano a 10 Hz."
+                                   FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource TestoSecondario}" Margin="0,0,0,4" />
+                        <DataGrid ItemsSource="{Binding ConfrontoFiltro}" MaxHeight="190" CanUserSortColumns="False" HorizontalAlignment="Left"
+                                  Focusable="False">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="Foreground" Value="{Binding Colore}" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="N°" Binding="{Binding Numero}" MinWidth="50" />
+                                <DataGridTextColumn Header="V max 10 Hz (m/s)" Binding="{Binding VMax10}" />
+                                <DataGridTextColumn Header="V max scelto (m/s)" Binding="{Binding VMax}" />
+                                <DataGridTextColumn Header="Differenza (%)" Binding="{Binding DifferenzaV}" />
+                                <DataGridTextColumn Header="Tempo 10 Hz (s)" Binding="{Binding Tempo10}" />
+                                <DataGridTextColumn Header="Tempo scelto (s)" Binding="{Binding Tempo}" />
+                                <DataGridTextColumn Header="Differenza (ms)" Binding="{Binding DifferenzaT}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
                     <sp:WpfPlot x:Name="GraficoTraccia" Height="280" />
                 </DockPanel>
                 <DockPanel x:Name="IntestazioneRipetizioni" Grid.Row="4" Margin="0,12,0,4">
