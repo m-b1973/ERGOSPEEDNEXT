@@ -24,6 +24,17 @@ public partial class MenuColonne : UserControl
         _scorrimento.Tick += (_, _) => ScorriAiBordi();
     }
 
+    /// <summary>La riga in cima al riquadro, per chi sceglie altro che colonne.</summary>
+    public string Istruzione
+    {
+        get => TestoIstruzione.Text;
+        set => TestoIstruzione.Text = value;
+    }
+
+    /// <summary>Riquadro accanto al pulsante: può usare quasi tutta l'altezza della finestra.</summary>
+    public void AdattaA(double altezzaFinestra) =>
+        Scorrimento.MaxHeight = Math.Clamp(altezzaFinestra - AltezzaFissa - 60, AltezzaMinima, 640);
+
     private SceltaColonne? Scelta => DataContext as SceltaColonne;
 
     /// <summary>

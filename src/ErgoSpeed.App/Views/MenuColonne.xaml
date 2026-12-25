@@ -4,7 +4,7 @@
     <Border Background="{StaticResource Pannello}" BorderBrush="{StaticResource TestoSecondario}" BorderThickness="1"
             CornerRadius="6" Padding="14,10">
         <StackPanel>
-            <TextBlock Text="Spunta le colonne da mostrare; trascinale per cambiarne l'ordine" Foreground="{StaticResource TestoSecondario}"
+            <TextBlock x:Name="TestoIstruzione" Text="Spunta le colonne da mostrare; trascinale per cambiarne l'ordine" Foreground="{StaticResource TestoSecondario}"
                        Margin="0,0,0,6" />
             <ScrollViewer x:Name="Scorrimento" MaxHeight="420" VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="Elenco" ItemsSource="{Binding Voci}" Background="Transparent"
@@ -16,7 +16,7 @@
                                 <DockPanel>
                                     <!-- maniglia: sei punti -->
                                     <Border DockPanel.Dock="Left" Background="Transparent" Cursor="SizeNS" Padding="4,0,12,0"
-                                            ToolTip="Trascina per spostare la colonna">
+                                            ToolTip="Trascina per spostare">
                                         <Path VerticalAlignment="Center" Fill="{StaticResource TestoSecondario}"
                                               Data="M0,0h3v3h-3z M6,0h3v3h-3z M0,6h3v3h-3z M6,6h3v3h-3z M0,12h3v3h-3z M6,12h3v3h-3z" />
                                     </Border>
@@ -33,7 +33,7 @@
                 </ItemsControl>
             </ScrollViewer>
             <Button Content="Torna alle fondamentali" Command="{Binding RipristinaCommand}" Margin="0,10,0,0"
-                    ToolTip="Rimette le colonne e l'ordine di partenza" />
+                    ToolTip="Rimette le voci e l'ordine di partenza" />
         </StackPanel>
     </Border>
 </UserControl>

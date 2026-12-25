@@ -25,10 +25,15 @@ public sealed partial class SceltaColonne : ObservableObject
 {
     private readonly string _chiave;
     private readonly Action<string, string> _salva;
+    private readonly IReadOnlySet<string> _visibiliIniziali;
+    private readonly IReadOnlyList<string> _ordineIniziale;
     private bool _ripristino;
 
-    public SceltaColonne(string chiave, Func<string, string?> leggi, Action<string, string> salva)
+    /// <param name="predefinite">Voci di partenza, nel loro ordine; null = quelle di Allenamento.</param>
+    public SceltaColonne(string chiave, Func<string, string?> leggi, Action<string, string> salva, IReadOnlyList<string>? predefinite = null)
     {
+        _visibiliIniziali = predefinite?.ToHashSet() ?? ColonneAllenamento.Predefinite;
+        _ordineIniziale = (predefinite ?? []).Union(ColonneAllenamento.Scelte.Select(m => m.Id)).ToList();
         _chiave = chiave;
         _salva = salva;
         string? scelte = null, ordine = null;
@@ -41,8 +46,8 @@ public sealed partial class SceltaColonne : ObservableObject
         {
             // restano le colonne di partenza
         }
-        var visibili = ColonneAllenamento.Leggi(scelte);
-        foreach (var m in ColonneAllenamento.LeggiOrdine(ordine))
+        var visibili = ColonneAllenamento.Leggi(scelte ?? ColonneAllenamento.Scrivi(_visibiliIniziali));
+        foreach (var m in ColonneAllenamento.LeggiOrdine(ordine ?? ColonneAllenamento.ScriviOrdine(_ordineIniziale)))
         {
             var voce = new ColonnaVisibile(m.Id, m.Intestazione, visibili.Contains(m.Id));
             voce.PropertyChanged += (_, e) =>
@@ -82,9 +87,9 @@ public sealed partial class SceltaColonne : ObservableObject
     private void Ripristina()
     {
         _ripristino = true;
-        foreach (var c in Voci) c.Visibile = ColonneAllenamento.Predefinite.Contains(c.Id);
+        foreach (var c in Voci) c.Visibile = _visibiliIniziali.Contains(c.Id);
         _ripristino = false;
-        Disponi(ColonneAllenamento.Scelte.Select(m => m.Id).ToList());
+        Disponi(_ordineIniziale);
         SalvaVisibili();
         ConfermaOrdine();
     }

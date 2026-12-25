@@ -26,27 +26,6 @@ public sealed record VoceGrafico(string Id, string Nome, string Unita)
     public override string ToString() => Nome;
 }
 
-/// <summary>Filtro della velocità scelto per guardare la traccia.</summary>
-public sealed record VoceFiltro(TipoFiltro Tipo, string Nome)
-{
-    public override string ToString() => Nome;
-}
-
-/// <summary>V max e tempo al picco di una ripetizione a 10 Hz (le misure salvate) e con il filtro scelto.</summary>
-public sealed class RigaConfrontoFiltri(RipetizioneArchiviata r, PiccoSalita p)
-{
-    private double Salvata => r.Misure.Concentrica.VelocitaPiccoMs;
-    private double TempoSalvato => r.Misure.TempoAlPiccoS;
-    public string Numero => r.Esclusa ? $"{r.Misure.Numero} (esclusa)" : $"{r.Misure.Numero}";
-    public string VMax10 => Formato.Num(Salvata, "0.00");
-    public string VMax => Formato.Num(p.VelocitaMs, "0.00");
-    public string DifferenzaV => Formato.Num((p.VelocitaMs / Salvata - 1) * 100, "+0.0;−0.0;0.0");
-    public string Tempo10 => Formato.Num(TempoSalvato, "0.000");
-    public string Tempo => Formato.Num(p.TempoS, "0.000");
-    public string DifferenzaT => Formato.Num((p.TempoS - TempoSalvato) * 1000, "+0;−0;0");
-    public Brush Colore => r.Esclusa ? Colori.TestoSecondario : Colori.Testo;
-}
-
 public sealed class RigaSessione(RiepilogoSessione s)
 {
     public long Id => s.Id;
@@ -140,7 +119,6 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         _servizi = servizi;
         _coloreMessaggio = Colori.TestoSecondario;
-        _filtroScelto = OpzioniFiltro[0];
         Colonne = new SceltaColonne(ChiaveColonne, _servizi.Archivio.LeggiImpostazione, SalvaColonne);
 
         OpzioniBarre = ColonneAllenamento.Scelte.Select(m => new VoceGrafico(m.Id, m.Intestazione, m.Unita)).ToList();
@@ -213,46 +191,6 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     partial void OnBarraSecondaChanged(VoceGrafico value) => SalvaGrafico(ChiaveBarre, BarraPrima, BarraSeconda);
     partial void OnCurvaPrimaChanged(VoceGrafico value) => SalvaGrafico(ChiaveTraccia, CurvaPrima, CurvaSeconda);
     partial void OnCurvaSecondaChanged(VoceGrafico value) => SalvaGrafico(ChiaveTraccia, CurvaPrima, CurvaSeconda);
-
-    /// <summary>
-    /// Filtro della sola curva della velocità, per confronto: misure, profili e report restano a 10 Hz. Non si salva apposta:
-    /// a ogni avvio si riparte da 10 Hz, così non si leggono per sbaglio curve ricavate in un altro modo.
-    /// </summary>
-    public IReadOnlyList<VoceFiltro> OpzioniFiltro { get; } =
-    [
-        new(TipoFiltro.Hz10, "Filtro 10 Hz (misure)"),
-        new(TipoFiltro.Media5mm, "Media mobile 5 mm"),
-        new(TipoFiltro.Grezzo, "Senza filtro (grezzo)"),
-    ];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TitoloConfronto))]
-    private VoceFiltro _filtroScelto;
-
-    [ObservableProperty] private bool _confrontoVisibile;
-
-    /// <summary>Una riga per ripetizione; vuota a 10 Hz e nelle serie senza campioni.</summary>
-    public ObservableCollection<RigaConfrontoFiltri> ConfrontoFiltro { get; } = [];
-
-    public string TitoloConfronto => $"Picco della salita: 10 Hz e {FiltroScelto.Nome.ToLower()}";
-
-    partial void OnFiltroSceltoChanged(VoceFiltro value)
-    {
-        CalcolaConfronto(SerieMostrata);
-        GraficiCambiati?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void CalcolaConfronto(SerieSalvata? serie)
-    {
-        ConfrontoFiltro.Clear();
-        if (FiltroScelto.Tipo != TipoFiltro.Hz10 && serie is { Campioni.Count: > 1 })
-        {
-            var picchi = ConfrontoFiltri.Picchi(ConfrontoFiltri.Velocita(serie.Campioni, FiltroScelto.Tipo),
-                serie.Ripetizioni.Select(r => r.Misure).ToList());
-            for (int i = 0; i < picchi.Count; i++) ConfrontoFiltro.Add(new RigaConfrontoFiltri(serie.Ripetizioni[i], picchi[i]));
-        }
-        ConfrontoVisibile = ConfrontoFiltro.Count > 0;
-    }
 
     private (string Prima, string Seconda) LeggiScelta(string chiave, string prima, string seconda)
     {
@@ -665,6 +603,28 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         }
     }
 
+    /// <summary>Servono i campioni: le serie importate da riepilogo non li hanno.</summary>
+    [ObservableProperty] private bool _analisiPossibile;
+
+    [RelayCommand]
+    private void AnalizzaRipetizione()
+    {
+        if (SerieMostrata is not { } serie || SessioneSelezionata is not { } sessione || SerieSelezionata is not { } riga || !AnalisiPossibile) return;
+        try
+        {
+            var esercizio = _servizi.Archivio.Esercizi().First(e => e.Id == serie.EsercizioId);
+            var vm = new AnalisiRipetizioneViewModel(_servizi,
+                $"{sessione.Titolo} · serie {riga.Ordine}: {riga.Esercizio}, {riga.Carico}", serie, esercizio, Ripetizioni.ToList(), IndiceSelezionato);
+            new Views.AnalisiRipetizioneWindow(vm) { Owner = Application.Current.MainWindow }.ShowDialog();
+            // al ritorno resta scelta l'ultima ripetizione guardata
+            SelezionaRipetizione(vm.Indice);
+        }
+        catch (Exception e) when (e is SqliteException or InvalidOperationException)
+        {
+            Mostra($"Analisi non disponibile: {e.Message}", errore: true);
+        }
+    }
+
     [RelayCommand]
     private void Confronta()
     {
@@ -816,7 +776,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     private void MostraSerie(SerieSalvata? serie)
     {
         SerieMostrata = serie;
-        CalcolaConfronto(serie);
+        AnalisiPossibile = serie is { Campioni.Count: > 1, Ripetizioni.Count: > 0 };
         SerieCaricata?.Invoke(this, serie);
     }
 

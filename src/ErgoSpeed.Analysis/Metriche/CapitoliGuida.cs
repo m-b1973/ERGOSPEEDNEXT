@@ -125,7 +125,7 @@ public static class CapitoliGuida
              "Istante del picco meno stabile: fino a 20 ms di errore nel 95% dei casi simulati, contro 4-7 del 10 Hz.",
              "Ogni tanto sbaglia l'inversione di quasi mezzo secondo.",
              "Accelerazione, forza e potenza inutilizzabili."],
-            "Solo per confronto, nello Storico."),
+            "Solo per confronto, nella finestra «Analisi della ripetizione» dello Storico."),
 
         new("Media mobile su 5 mm",
             "La velocità è 5 mm ÷ il tempo impiegato a percorrerli. La media mobile è un ottimo modo per ridurre il rumore casuale " +
@@ -142,7 +142,7 @@ public static class CapitoliGuida
             ["Liscia in modo diverso a ogni velocità: due serie a carichi diversi sono trattate con due filtri diversi.",
              "Al picco non toglie la vibrazione; piano liscia troppo e sposta l'inizio della salita (fino a 31 ms nel 95% delle prove, contro 9).",
              "Rende instabile l'accelerazione, e con lei la fine della spinta."],
-            "Scartata per le misure; disponibile per confronto nello Storico."),
+            "Scartata per le misure; disponibile per confronto nella finestra «Analisi della ripetizione» dello Storico."),
 
         new("Filtro a 10 Hz",
             "È un filtro di Butterworth [1], scelto perché non altera le variazioni lente: sotto i 5 Hz resta oltre il 99% del segnale. È " +
@@ -179,7 +179,7 @@ public static class CapitoliGuida
             ["Forza e potenza medie abbastanza stabili per seguire la stessa persona nello stesso esercizio."],
             ["Sono stime: la forza è calcolata, non misurata, e dipende dalla massa corporea inserita.",
              "Anche a 10 Hz i valori istantanei cambiano molto con il filtro."],
-            "Sempre a 10 Hz, anche quando nello Storico si sceglie un altro filtro. Per lo stesso motivo non si mostrano forza e potenza " +
+            "Sempre a 10 Hz, anche quando nell'analisi della ripetizione si accendono gli altri filtri. Per lo stesso motivo non si mostrano forza e potenza " +
             "massime, RFD e accelerazioni massime."),
 
         new("Un misto dei filtri",

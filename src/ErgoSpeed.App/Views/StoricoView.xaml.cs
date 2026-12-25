@@ -20,12 +20,8 @@ public partial class StoricoView : UserControl
     /// <summary>In modifica servono anche i comandi e "Cosa cambierà": la pagina si allunga.</summary>
     private const double AltezzaModifica = 420;
 
-    /// <summary>Con un filtro diverso da 10 Hz sotto la traccia c'è anche la tabella di confronto.</summary>
-    private const double AltezzaConfronto = 250;
-
     private void AggiornaAltezza() =>
-        Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima + (_vm?.InModifica == true ? AltezzaModifica : 0)
-                                                                       + (_vm?.ConfrontoVisibile == true ? AltezzaConfronto : 0));
+        Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima + (_vm?.InModifica == true ? AltezzaModifica : 0));
 
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
@@ -85,7 +81,6 @@ public partial class StoricoView : UserControl
         _vm.GraficiCambiati += AlCambioGrafici;
         MostraAtleta();
         MostraElenco();
-        AggiornaAltezza();
         Disegna(this, _vm.SerieMostrata);
     }
 
@@ -124,7 +119,6 @@ public partial class StoricoView : UserControl
     private void AlCambioFiltro(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(StoricoViewModel.AtletaFiltro)) MostraAtleta();
-        if (e.PropertyName == nameof(StoricoViewModel.ConfrontoVisibile)) AggiornaAltezza();
         if (e.PropertyName == nameof(StoricoViewModel.Modifica))
         {
             AggiornaAltezza();
@@ -303,9 +297,7 @@ public partial class StoricoView : UserControl
     private SerieSalvata? _serieFiltrata;
     private SegnaleFiltrato _segnale = SegnaleFiltrato.Vuoto;
 
-    /// <summary>
-    /// Posizione dai campioni; accelerazione sempre a 10 Hz, perché senza quel filtro è solo rumore; velocità con il filtro scelto.
-    /// </summary>
+    /// <summary>Velocità e accelerazione dal segnale filtrato come per le metriche; la posizione dai campioni.</summary>
     private void DisegnaCurve(ScottPlot.Plot traccia, SerieSalvata serie)
     {
         if (_vm is null) return;
@@ -316,49 +308,32 @@ public partial class StoricoView : UserControl
         AsseDestro(traccia, destra ? seconda!.Unita : null);
         Curva(traccia, serie, prima.Id, Accento, aDestra: false);
         if (seconda is not null) Curva(traccia, serie, seconda.Id, Arancione, destra);
-        // con un altro filtro la velocità a 10 Hz resta sopra, in chiaro, come riferimento
-        if (_vm.FiltroScelto.Tipo != TipoFiltro.Hz10 && new[] { prima, seconda }.FirstOrDefault(c => c?.Id == StoricoViewModel.CurvaVelocita) is { } v)
-            Linea(traccia, Segnale(serie), Segnale(serie).VelocitaMs, Riferimento, aDestra: destra && v == seconda, spessore: 1.5f);
-    }
-
-    private static readonly ScottPlot.Color Riferimento = ScottPlot.Color.FromHex("#E8EAED");
-
-    private SegnaleFiltrato Segnale(SerieSalvata serie)
-    {
-        if (!ReferenceEquals(_serieFiltrata, serie))
-        {
-            _segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
-            _serieFiltrata = serie;
-        }
-        return _segnale;
-    }
-
-    private static void Linea(ScottPlot.Plot traccia, SegnaleFiltrato s, double[] valori, ScottPlot.Color colore, bool aDestra, float spessore) =>
-        Linea(traccia, Enumerable.Range(0, s.Lunghezza).Select(s.Tempo).ToArray(), valori, colore, aDestra, spessore);
-
-    private static void Linea(ScottPlot.Plot traccia, double[] tempi, double[] valori, ScottPlot.Color colore, bool aDestra, float spessore)
-    {
-        if (tempi.Length < 2) return;
-        var linea = traccia.Add.Scatter(tempi, valori);
-        linea.MarkerSize = 0;
-        linea.LineWidth = spessore;
-        linea.Color = colore;
-        if (aDestra) linea.Axes.YAxis = traccia.Axes.Right;
     }
 
     private void Curva(ScottPlot.Plot traccia, SerieSalvata serie, string id, ScottPlot.Color colore, bool aDestra)
     {
-        var filtro = _vm?.FiltroScelto.Tipo ?? TipoFiltro.Hz10;
+        double[] tempi, valori;
         if (id == StoricoViewModel.CurvaPosizione)
-            Linea(traccia, serie.Campioni.Select(c => c.TempoS).ToArray(), serie.Campioni.Select(c => c.PosizioneMm).ToArray(), colore, aDestra, 2);
-        else if (id == StoricoViewModel.CurvaVelocita && filtro != TipoFiltro.Hz10)
         {
-            var curva = ConfrontoFiltri.Velocita(serie.Campioni, filtro);
-            Linea(traccia, curva.TempiS, curva.VelocitaMs, colore, aDestra, 1.5f);
+            tempi = serie.Campioni.Select(c => c.TempoS).ToArray();
+            valori = serie.Campioni.Select(c => c.PosizioneMm).ToArray();
         }
         else
-            Linea(traccia, Segnale(serie), id == StoricoViewModel.CurvaVelocita ? Segnale(serie).VelocitaMs : Segnale(serie).AccelerazioneMs2,
-                colore, aDestra, 2);
+        {
+            if (!ReferenceEquals(_serieFiltrata, serie))
+            {
+                _segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
+                _serieFiltrata = serie;
+            }
+            if (_segnale.Lunghezza < 2) return;
+            tempi = Enumerable.Range(0, _segnale.Lunghezza).Select(_segnale.Tempo).ToArray();
+            valori = id == StoricoViewModel.CurvaVelocita ? _segnale.VelocitaMs : _segnale.AccelerazioneMs2;
+        }
+        var linea = traccia.Add.Scatter(tempi, valori);
+        linea.MarkerSize = 0;
+        linea.LineWidth = 2;
+        linea.Color = colore;
+        if (aDestra) linea.Axes.YAxis = traccia.Axes.Right;
     }
 
     /// <summary>L'asse di destra solo per una seconda metrica con un'altra unità; senza, niente numeri rimasti da prima.</summary>
@@ -370,14 +345,9 @@ public partial class StoricoView : UserControl
             : new ScottPlot.TickGenerators.NumericAutomatic();
     }
 
-    private string NomeCurva(VoceGrafico v) => v.Id switch
+    private static string NomeCurva(VoceGrafico v) => v.Id switch
     {
-        StoricoViewModel.CurvaVelocita => _vm?.FiltroScelto.Tipo switch
-        {
-            TipoFiltro.Media5mm => "Velocità media su 5 mm (in chiaro: 10 Hz)",
-            TipoFiltro.Grezzo => "Velocità senza filtro (in chiaro: 10 Hz)",
-            _ => "Velocità",
-        },
+        StoricoViewModel.CurvaVelocita => "Velocità",
         StoricoViewModel.CurvaAccelerazione => "Accelerazione",
         _ => "Posizione",
     };
