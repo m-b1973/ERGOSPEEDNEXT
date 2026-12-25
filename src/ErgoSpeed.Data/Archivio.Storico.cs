@@ -95,7 +95,8 @@ public sealed partial class Archivio
                    (SELECT COUNT(*) FROM Ripetizione r WHERE r.SerieId = s.Id AND r.Esclusa = 0),
                    (SELECT MAX(CASE WHEN s.Metrica = 0 THEN r.MpvMs ELSE r.ConVelocitaMediaMs END)
                     FROM Ripetizione r WHERE r.SerieId = s.Id AND r.Esclusa = 0),
-                   s.Correzioni, s.DivisaDa
+                   s.Correzioni, s.DivisaDa,
+                   (SELECT COUNT(*) FROM VideoSerie v WHERE v.SerieId = s.Id)
             FROM Serie s JOIN Esercizio e ON e.Id = s.EsercizioId
             WHERE s.SessioneId = $s ORDER BY s.Ordine
             """,
@@ -107,7 +108,7 @@ public sealed partial class Archivio
             elenco.Add(new RiepilogoSerie(r.GetInt64(0), r.GetInt32(1), r.GetInt64(2), r.GetString(3), r.GetDouble(4),
                 (StatoSerie)r.GetInt32(5), (OrigineSerie)r.GetInt32(6), (MetricaPrincipale)r.GetInt32(7), r.GetInt32(8),
                 r.IsDBNull(9) ? null : r.GetDouble(9), r.IsDBNull(10) ? null : r.GetString(10),
-                r.IsDBNull(11) ? null : r.GetInt64(11)));
+                r.IsDBNull(11) ? null : r.GetInt64(11), r.GetInt32(12)));
         }
         return elenco;
     }

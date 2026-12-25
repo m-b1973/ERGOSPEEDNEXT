@@ -41,14 +41,14 @@ internal static class TestiGuida
         ["v_media"] =
             "È lo spazio fatto in salita diviso per il tempo impiegato: dall'inizio della salita, in fondo, alla fine, in alto. " +
             "Nei salti finisce allo stacco. Comprende anche l'eventuale frenata finale, e con i carichi leggeri risulta quindi di " +
-            "solito più bassa dell'MPV. Quando la percentuale propulsiva è 100, come nelle salite lente e nei salti, è lo stesso " +
-            "numero dell'MPV: non è un errore, la spinta dura tutta la salita. Il programma la calcola come media delle velocità " +
-            "misurate istante per istante, 1000 al secondo: coincide con spostamento concentrico ÷ durata concentrica a meno di " +
-            "due millesimi (sui tracciati veri, al centesimo, una volta su 46). Se in fondo c'è una fase isometrica, il tempo " +
+            "solito più bassa dell'MPV. Quando la percentuale propulsiva è 100, come nelle salite lente e nei salti, è " +
+            "praticamente il numero dell'MPV: non è un errore, la spinta dura tutta la salita. L'MPV si calcola come media delle " +
+            "velocità istante per istante, quindi tra i due può restare un centesimo di differenza per l'arrotondamento. Se in fondo c'è una fase isometrica, il tempo " +
             "parte da quando il carico si rimette in moto.",
         ["v_media_ecc"] =
-            "Descrive il ritmo con cui si scende. La velocità è scritta come numero positivo, anche se il movimento va verso il " +
-            "basso. Moltiplicata per la durata della discesa dà quasi esattamente lo spostamento eccentrico totale.",
+            "È lo spazio fatto in discesa diviso per il tempo impiegato, dall'inizio alla fine della discesa: descrive il ritmo con cui si scende. La velocità è scritta come numero positivo, anche se il movimento va verso il " +
+            "basso. La discesa finisce quando si va " +
+            "sotto 0,05 m/s: gli ultimi millimetri, fatti quasi da fermi, contano nello spostamento eccentrico totale ma non qui.",
         ["v_picco"] =
             "È un solo istante della salita, il momento in cui il carico smette di accelerare e comincia a rallentare. Ha senso " +
             "soprattutto nei gesti esplosivi (salti, squat veloci), dove la media nasconde il momento migliore. " +
@@ -57,8 +57,10 @@ internal static class TestiGuida
             "È l'istante in cui la discesa è più veloce: prima il carico prende velocità, dopo lo si frena. Va letta insieme a " +
             "V media eccentrica: se le due sono vicine la discesa è stata a ritmo costante.",
         ["tempo_picco_v"] =
-            "Dice quanto dura la parte di salita che porta alla velocità massima, quella in cui la forza supera il peso. " +
-            "Confrontata con la durata dice quanta parte della salita serve a prendere velocità. Da non confondere con la fase " +
+            "Dice quanto si impiega, dal punto in cui si smette di scendere, per arrivare alla velocità massima. Parte " +
+            "dall'inversione, mentre durata, medie, MPV e accelerazione media partono quando la salita supera 0,05 m/s: per questo può " +
+            "essere anche più lungo della durata. Se in fondo si resta quasi fermi o si risale pianissimo, quel tempo può essere compreso: confrontare " +
+            "ripetizioni con la stessa partenza. Da non confondere con la fase " +
             "propulsiva, che continua anche dopo il picco finché si spinge.",
         ["spazio_picco_v"] =
             "È la strada fatta dall'inizio della salita fino al punto in cui la velocità è massima; lo spostamento concentrico è " +
@@ -80,8 +82,8 @@ internal static class TestiGuida
             "Toglie dalla media l'eventuale frenata finale, che con i carichi leggeri abbassa la V media anche se l'atleta ha spinto " +
             "al massimo. Così carichi leggeri e pesanti si confrontano alla pari: per questo è la metrica principale predefinita, " +
             "usata per perdita, profili e stime. Nei salti è la media fino allo stacco, poco dopo il picco di velocità: " +
-            "tra i due si spinge ancora, ma meno del peso, e quindi si rallenta già. Quando la percentuale propulsiva è 100 è la media di tutta la salita, cioè lo " +
-            "stesso numero della V media.",
+            "tra i due si spinge ancora, ma meno del peso, e quindi si rallenta già. Quando la percentuale propulsiva è 100 è la media di tutta la salita, cioè " +
+            "praticamente la V media (al più un centesimo di differenza).",
         ["percentuale_propulsiva"] =
             "Dice se c'è stata una frenata finale e quanto è durata. 100 = il carico si è fermato senza che l'atleta lo trattenesse: " +
             "è normale con carichi medi e pesanti e nelle salite lente, di solito quando la velocità media è sotto circa 0,8 m/s. Con carichi leggeri " +

@@ -21,7 +21,7 @@ public static class MisureAllenamento
     private static readonly IReadOnlyList<MisuraAllenamento> Tutte =
     [
         new("v_picco", "Velocità max", "m/s", "0.00", false, r => r.Concentrica.VelocitaPiccoMs),
-        new("tempo_picco_v", "Tempo velocità max", "s", "0.00", false, r => r.Concentrica.TempoAlPiccoS),
+        new("tempo_picco_v", "Tempo velocità max", "s", "0.00", false, r => r.TempoAlPiccoS),
         new("spazio_picco_v", "Spazio velocità max", "mm", "0", false, r => r.Concentrica.PosizionePiccoMm),
         new("ampiezza", "Spostamento concentrico", "mm", "0", false, r => r.Concentrica.AmpiezzaMm),
         new("oltre_iniziale", "Concentrico oltre la pos. iniziale", "mm", "0", false, r => r.ConcentricoOltreInizialeMm),

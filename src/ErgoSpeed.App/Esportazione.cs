@@ -42,6 +42,13 @@ public static class Esportazione
         return ($"Salvato: {percorso}", false);
     }
 
+    /// <summary>Apre la cartella in Esplora file, creandola se non c'è.</summary>
+    public static void ApriCartella(string cartella)
+    {
+        Directory.CreateDirectory(cartella);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{cartella}\"") { UseShellExecute = true });
+    }
+
     private static void Apri(string percorso)
     {
         try

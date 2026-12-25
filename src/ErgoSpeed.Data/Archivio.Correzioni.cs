@@ -48,6 +48,8 @@ public sealed partial class Archivio
             using var ordine = Comando(c, t, "SELECT Ordine FROM Serie WHERE Id = $id AND SessioneId = $s",
                 ("$id", tolta), ("$s", k.SessioneId));
             long posto = ordine.ExecuteScalar() as long? ?? throw new KeyNotFoundException($"Serie {tolta} non trovata.");
+            // la serie sparisce perché riunita alla prima parte: i suoi video passano a quella
+            if (k.Riscritte is [var prima, ..]) CopiaVideo(c, t, tolta, prima.SerieId);
             Esegui(c, t, "DELETE FROM Serie WHERE Id = $id", ("$id", tolta));
             Scala(c, t, k.SessioneId, posto, -1);
         }
@@ -85,6 +87,7 @@ public sealed partial class Archivio
                 Esegui(c, t, "INSERT INTO CampioniSerie (SerieId, Dati, VersioneFormato) VALUES ($id, $d, $v)",
                     ("$id", id), ("$d", CodificaCampioni.Comprimi(s.Campioni)), ("$v", CodificaCampioni.Versione));
             InserisciRipetizioni(c, t, id, s.Ripetizioni);
+            if (a.DivisaDa is { } origine) CopiaVideo(c, t, origine, id);
         }
 
         foreach (var p in k.Profili ?? [])

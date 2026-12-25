@@ -34,6 +34,41 @@ public static class RicostruzioneFasi
         return ripetizioni.Select(r => Salto.FinoAlloStacco(segnale, r, p, massaSistemaKg)).ToList();
     }
 
+    /// <summary>
+    /// V media di salita e discesa come spostamento ÷ durata per le serie salvate prima della 1.0.28; senza campioni resta quella
+    /// salvata. Lo spostamento si rilegge dal segnale: quello salvato della discesa arriva al punto più basso, oltre la fine della fase.
+    /// </summary>
+    public static IReadOnlyList<Ripetizione> ConVelocitaMedie(IReadOnlyList<Campione> campioni, IReadOnlyList<Ripetizione> ripetizioni)
+    {
+        if (campioni.Count < 2) return ripetizioni;
+        var segnale = ElaborazioneSegnale.Elabora(campioni);
+        MisureFase Corretta(MisureFase f)
+        {
+            if (!double.IsFinite(f.InizioS) || !double.IsFinite(f.DurataS)) return f;
+            int inizio = (int)Math.Round((f.InizioS - segnale.T0) * segnale.Fs);
+            int fine = inizio + (int)Math.Round(f.DurataS * segnale.Fs);
+            if (inizio < 0 || fine >= segnale.Lunghezza || fine <= inizio) return f;
+            return f with
+            {
+                VelocitaMediaMs = Math.Abs(segnale.PosizioneM[fine] - segnale.PosizioneM[inizio]) / ((fine - inizio) / segnale.Fs),
+            };
+        }
+        return ripetizioni.Select(r => r with
+        {
+            Concentrica = Corretta(r.Concentrica),
+            Eccentrica = r.Eccentrica is { } e ? Corretta(e) : null,
+        }).ToList();
+    }
+
+    /// <summary>Tempo tra l'inversione e l'inizio della salita per le serie salvate prima della migrazione 13; 0 senza campioni.</summary>
+    public static IReadOnlyList<Ripetizione> ConInversione(IReadOnlyList<Campione> campioni, IReadOnlyList<Ripetizione> ripetizioni,
+        bool concentricaVersoAlto)
+    {
+        if (campioni.Count < 2) return ripetizioni;
+        var segnale = ElaborazioneSegnale.Elabora(campioni);
+        return ripetizioni.Select(r => r with { AnticipoInversioneS = Inversione.AnticipoS(segnale, r, concentricaVersoAlto) }).ToList();
+    }
+
     /// <summary>Spostamenti dalla posizione iniziale per le serie salvate prima della 1.0.12; NaN senza campioni.</summary>
     public static IReadOnlyList<(double Discesa, double Salita, double Totale)> DallaPosizioneIniziale(IReadOnlyList<Campione> campioni,
         IReadOnlyList<Ripetizione> ripetizioni, bool concentricaVersoAlto, bool iniziaConEccentrica) =>

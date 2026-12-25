@@ -121,17 +121,19 @@ public static class CatalogoMetriche
 
         // Velocità
         Fase("v_media", "V media", "m/s", GruppoMetrica.Velocita, "velocità media su tutta la fase.",
-            "media della velocità istante per istante dall'inizio alla fine della fase",
+            "spostamento ÷ tempo, dall'inizio alla fine della fase",
             "Più alta = più veloce. Cala quando il carico sale o arriva la fatica.", "0.00", true, true,
             f => f.VelocitaMediaMs, leggereDiscesa: "Più bassa = discesa più lenta e controllata.");
         Fase("v_picco", "V picco", "m/s", GruppoMetrica.Velocita, "velocità più alta raggiunta nella fase.",
             "massimo della velocità nella fase", "Indica l'esplosività; è più variabile della media.", "0.00", true, true,
             f => f.VelocitaPiccoMs, leggereDiscesa: "Molto più alta della media = carico lasciato cadere e poi frenato di colpo.");
         Fase("tempo_picco_v", "Tempo al picco di V", "s", GruppoMetrica.Velocita,
-            "quanto tempo dopo l'inizio della fase si raggiunge la velocità più alta.",
-            "istante del picco di velocità − inizio della fase",
-            "Più breve = si arriva prima alla massima velocità.", "0.00", true, false, f => f.TempoAlPiccoS,
+            "quanto tempo passa da quando si smette di scendere alla velocità più alta.",
+            "istante del picco di velocità − istante dell'inversione, cioè l'ultimo in cui il carico smette di scendere; negli " +
+            "esercizi che iniziano in salita, dall'inizio della salita",
+            "Più breve = si arriva prima alla massima velocità. Può comprendere una sosta in fondo.", "0.00", true, false, f => f.TempoAlPiccoS,
             soloSalita: true); // in discesa la velocità è quasi costante e il picco salta da un punto all'altro
+        l[^1] = l[^1] with { Valore = c => c.Ripetizione.TempoAlPiccoS }; // dall'inversione, che non è nella fase
         Fase("spazio_picco_v", "Spazio al picco di V", "mm", GruppoMetrica.Velocita,
             "quanta strada si è fatta quando si raggiunge la velocità più alta.",
             "distanza tra la posizione al picco di velocità e quella d'inizio fase",
@@ -139,7 +141,7 @@ public static class CatalogoMetriche
             f => f.PosizionePiccoMm);
         Fase("acc_media", "Accelerazione media", "m/s²", GruppoMetrica.Velocita,
             "quanto in fretta si prende velocità, dall'inizio della fase al picco di velocità.",
-            "V picco ÷ tempo al picco di V",
+            "V picco ÷ tempo dall'inizio della salita (0,05 m/s) al picco",
             "Più alta = si arriva prima e più forte alla velocità massima. Ha senso nei gesti veloci; nelle salite lente il " +
             "picco è piatto e il valore cambia molto da una ripetizione all'altra.", "0.00", true, false,
             f => f.TempoAlPiccoS > 0 ? f.VelocitaPiccoMs / f.TempoAlPiccoS : double.NaN, soloSalita: true);

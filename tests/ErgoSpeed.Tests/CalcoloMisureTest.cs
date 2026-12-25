@@ -27,6 +27,7 @@ public class CalcoloMisureTest
         Assert.InRange(m.AmpiezzaMm, 595, 605);
         Assert.InRange(m.DurataS, 0.48, 0.52);
         Assert.InRange(m.VelocitaMediaMs, 1.16, 1.22);
+        Assert.Equal(m.AmpiezzaMm / 1000 / m.DurataS, m.VelocitaMediaMs, 12);
         Assert.InRange(m.VelocitaPiccoMs, 1.885 * 0.98, 1.885 * 1.02);
         Assert.InRange(m.TempoAlPiccoS, 0.22, 0.27);
         Assert.InRange(m.PosizionePiccoMm, 280, 320);
@@ -67,6 +68,7 @@ public class CalcoloMisureTest
 
         Assert.Equal(VersoFase.Eccentrica, m.Verso);
         Assert.InRange(m.VelocitaMediaMs, 0.70, 0.78);
+        Assert.Equal(m.AmpiezzaMm / 1000 / m.DurataS, m.VelocitaMediaMs, 12);
         Assert.InRange(m.VelocitaPiccoMs, 1.178 * 0.98, 1.178 * 1.02);
     }
 }

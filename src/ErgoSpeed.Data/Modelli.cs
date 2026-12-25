@@ -62,7 +62,7 @@ public sealed record RiepilogoSessione(long Id, long AtletaId, string NomeAtleta
 /// </summary>
 public sealed record RiepilogoSerie(long Id, int Ordine, long EsercizioId, string NomeEsercizio, double CaricoKg,
     StatoSerie Stato, OrigineSerie Origine, MetricaPrincipale Metrica, int RipetizioniValide, double? Migliore,
-    string? Correzioni = null, long? DivisaDa = null);
+    string? Correzioni = null, long? DivisaDa = null, int NumeroVideo = 0);
 
 public sealed record MisuraMassa(DateTime Data, double Kg);
 

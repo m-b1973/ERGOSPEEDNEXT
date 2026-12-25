@@ -113,6 +113,21 @@ internal static class Migrazioni
         ALTER TABLE ProfiloCaricoVelocita ADD COLUMN ProfonditaMinMm REAL;
         ALTER TABLE ProfiloCaricoVelocita ADD COLUMN ProfonditaMaxMm REAL;
         """,
+        // 1.0.28: tempo al picco di V dall'inversione (le altre misure restano dalla soglia) e V media = spostamento ÷ durata
+        """
+        ALTER TABLE Ripetizione ADD COLUMN ConAnticipoInversioneS REAL;
+        UPDATE Ripetizione SET DinamicaCalcolata = 0 WHERE SerieId IN (SELECT SerieId FROM CampioniSerie);
+        """,
+        // 1.0.28: video collegati alle serie; i file stanno nella cartella dei video, qui solo il percorso
+        """
+        CREATE TABLE VideoSerie (
+            Id INTEGER PRIMARY KEY,
+            SerieId INTEGER NOT NULL REFERENCES Serie(Id) ON DELETE CASCADE,
+            Percorso TEXT NOT NULL COLLATE NOCASE,
+            Aggiunto TEXT NOT NULL,
+            UNIQUE (SerieId, Percorso)
+        );
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;

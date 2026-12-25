@@ -125,6 +125,15 @@
                     <TextBox Text="{Binding FileSimulatore, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
 
+                <TextBlock Style="{StaticResource Titolo}" Text="Video delle serie" />
+                <TextBlock Text="{Binding CartellaDeiVideo}" FontSize="17" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Etichetta}" TextWrapping="Wrap"
+                           Text="I video aggiunti dallo Storico si copiano qui. Il backup dell'archivio non comprende i video: copia anche questa cartella. Se la cambi, i video già collegati restano dove sono." />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Cambia cartella…" Command="{Binding CambiaCartellaVideoCommand}" />
+                    <Button Content="Apri la cartella dei video" Command="{Binding ApriCartellaVideoCommand}" />
+                </StackPanel>
+
                 <TextBlock Style="{StaticResource Titolo}" Text="Dati e backup" />
                 <TextBlock Text="{Binding CartellaDati}" FontSize="17" TextWrapping="Wrap" />
                 <TextBlock Style="{StaticResource Etichetta}"

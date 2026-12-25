@@ -16,7 +16,7 @@ public sealed partial class Archivio
     private static readonly string ColonneDinamica = string.Join(", ",
         new[] { "Con", "Ecc" }.SelectMany(f => MisureDinamiche.Nomi.Select(n => f + n)));
 
-    private const string ColonneDaIniziale = "DinamicaCalcolata, EccDaInizialeMm, ConOltreInizialeMm";
+    private const string ColonneDaIniziale = "DinamicaCalcolata, EccDaInizialeMm, ConOltreInizialeMm, ConAnticipoInversioneS";
 
     /// <summary>Nuova sessione; la massa corporea viene registrata anche nello storico dell'atleta (§11).</summary>
     public long CreaSessione(long atletaId, DateTime dataOra, double massaCorporeaKg,
@@ -77,7 +77,7 @@ public sealed partial class Archivio
     private static void InserisciRipetizioni(SqliteConnection c, SqliteTransaction t, long id,
         IReadOnlyList<RipetizioneArchiviata> ripetizioni)
     {
-        string segnaposti = string.Join(", ", Enumerable.Range(0, 56).Select(i => "$p" + i));
+        string segnaposti = string.Join(", ", Enumerable.Range(0, 57).Select(i => "$p" + i));
         foreach (var r in ripetizioni)
         {
             var m = r.Misure;
@@ -93,6 +93,7 @@ public sealed partial class Archivio
                 m.Propulsiva.ForzaMediaN, m.Propulsiva.PotenzaMediaW, m.Propulsiva.PotenzaPiccoW,
                 .. Dinamica(m.DinamicaConcentrica), .. Dinamica(m.DinamicaEccentrica),
                 m.DinamicaConcentrica is null ? 0 : 1, m.EccentricoDaInizialeMm, m.ConcentricoOltreInizialeMm,
+                m.AnticipoInversioneS,
             ];
             using var rip = Comando(c, t,
                 $"INSERT INTO Ripetizione (SerieId, {ColonneRipetizione}, {ColonneDinamica}, {ColonneDaIniziale}) VALUES ($id, {segnaposti})",
@@ -156,6 +157,7 @@ public sealed partial class Archivio
                 DinamicaEccentrica = eccentrica is null ? null : LeggiDinamica(38),
                 EccentricoDaInizialeMm = D(r, 54),
                 ConcentricoOltreInizialeMm = D(r, 55),
+                AnticipoInversioneS = r.IsDBNull(56) ? 0 : r.GetDouble(56),
             };
             elenco.Add(new RipetizioneArchiviata(ripetizione, r.GetInt64(1) != 0, r.IsDBNull(2) ? null : r.GetDouble(2)));
         }

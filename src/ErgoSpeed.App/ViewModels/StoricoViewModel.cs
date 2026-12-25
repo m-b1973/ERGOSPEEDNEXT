@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -42,8 +44,14 @@ public sealed class RigaSessione(RiepilogoSessione s)
     public string Note => s.Note ?? "";
 }
 
-public sealed class RigaSerie(RiepilogoSerie s)
+public sealed partial class RigaSerie(RiepilogoSerie s) : ObservableObject
 {
+    /// <summary>Video collegati; cambia senza ricaricare la tabella.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TestoVideo))]
+    private int _numeroVideo = s.NumeroVideo;
+
+    public string TestoVideo => NumeroVideo == 0 ? "" : NumeroVideo.ToString();
     public long Id => s.Id;
     public RiepilogoSerie Dati => s;
     public int Ordine => s.Ordine;
@@ -319,6 +327,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     {
         Modifica = null;
         Ripetizioni.Clear();
+        CaricaVideo();
         if (value is null)
         {
             MostraSerie(null);
@@ -469,7 +478,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         if (SessioneSelezionata is not { } s) return;
         var risposta = MessageBox.Show(
             $"Eliminare la sessione di {s.Atleta} del {s.Data}?\n\nVerranno cancellate le sue {s.Serie} serie con ripetizioni " +
-            "e campioni. L'operazione non si può annullare.",
+            "e campioni. L'operazione non si può annullare. I file dei video collegati restano nella loro cartella.",
             "Elimina sessione", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (risposta != MessageBoxResult.Yes) return;
         try
@@ -482,6 +491,114 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         catch (SqliteException e)
         {
             Mostra(e.Message, errore: true);
+        }
+    }
+
+    /// <summary>Video della serie scelta.</summary>
+    public ObservableCollection<VideoCollegato> Video { get; } = [];
+
+    private void CaricaVideo()
+    {
+        Video.Clear();
+        if (SerieSelezionata is not { } serie) return;
+        try
+        {
+            foreach (var v in _servizi.Archivio.VideoDellaSerie(serie.Id)) Video.Add(v);
+            serie.NumeroVideo = Video.Count;
+        }
+        catch (SqliteException e)
+        {
+            Mostra($"Video non leggibili: {e.Message}", errore: true);
+        }
+    }
+
+    /// <summary>Copia i video scelti nella cartella dei video e li collega alla serie; intanto il programma resta usabile.</summary>
+    [RelayCommand]
+    private async Task AggiungiVideo()
+    {
+        if (SessioneSelezionata is not { } sessione || SerieSelezionata is not { } serie) return;
+        var dialogo = new OpenFileDialog
+        {
+            Title = $"Video della serie {serie.Ordine}: {serie.Esercizio}, {serie.Carico}",
+            Filter = $"Video|{string.Join(';', CartellaVideo.Estensioni.Select(x => "*" + x))}",
+            Multiselect = true,
+        };
+        if (dialogo.ShowDialog() != true) return;
+        await CollegaVideo(sessione, serie, dialogo.FileNames);
+    }
+
+    internal async Task CollegaVideo(RigaSessione sessione, RigaSerie serie, IReadOnlyList<string> file)
+    {
+        int fatti = 0;
+        try
+        {
+            string cartella = _servizi.Archivio.LeggiCartellaVideo();
+            string nome = NomeFile.Video(sessione.Dati, serie.Dati);
+            foreach (string origine in file)
+            {
+                Mostra($"Copio il video {fatti + 1} di {file.Count} nella cartella dei video…", errore: false);
+                _servizi.Archivio.CollegaVideo(serie.Id, await CartellaVideo.AggiungiAsync(origine, cartella, nome));
+                fatti++;
+            }
+            Mostra(fatti == 1 ? $"Video collegato alla serie {serie.Ordine}." : $"{fatti} video collegati alla serie {serie.Ordine}.",
+                errore: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or SqliteException)
+        {
+            Mostra($"Video non collegato: {e.Message}", errore: true);
+        }
+        // durante la copia si può essere passati a un'altra serie
+        if (SerieSelezionata?.Id == serie.Id) CaricaVideo();
+        else if (Serie.FirstOrDefault(r => r.Id == serie.Id) is { } riga) riga.NumeroVideo += fatti;
+    }
+
+    [RelayCommand]
+    private void ApriVideo(VideoCollegato video)
+    {
+        try
+        {
+            string cartella = _servizi.Archivio.LeggiCartellaVideo();
+            if (CartellaVideo.Trova(video.Percorso, cartella) is not { } percorso)
+            {
+                Mostra($"«{video.Nome}» non si trova più: è stato spostato, rinominato o cancellato. Rimettilo in {cartella} " +
+                       "con lo stesso nome, oppure togli il collegamento con ✕.", errore: true);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(percorso) { UseShellExecute = true });
+        }
+        catch (Exception e) when (e is Win32Exception or SqliteException)
+        {
+            Mostra($"Video non aperto: {e.Message}", errore: true);
+        }
+    }
+
+    [RelayCommand]
+    private void TogliVideo(VideoCollegato video)
+    {
+        if (MessageBox.Show($"Togliere «{video.Nome}» dalla serie?\n\nIl file resta nella cartella dei video.", "Video della serie",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            _servizi.Archivio.ScollegaVideo(video.Id);
+            CaricaVideo();
+            Mostra("Collegamento tolto: il file resta nella cartella dei video.", errore: false);
+        }
+        catch (SqliteException e)
+        {
+            Mostra(e.Message, errore: true);
+        }
+    }
+
+    [RelayCommand]
+    private void ApriCartellaVideo()
+    {
+        try
+        {
+            Esportazione.ApriCartella(_servizi.Archivio.LeggiCartellaVideo());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or SqliteException)
+        {
+            Mostra($"Cartella dei video non disponibile: {e.Message}", errore: true);
         }
     }
 

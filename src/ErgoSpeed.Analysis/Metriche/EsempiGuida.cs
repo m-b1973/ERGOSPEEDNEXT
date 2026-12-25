@@ -13,7 +13,7 @@ internal static class EsempiGuida
         ["v_media_ecc"] = "Discesa di 243 mm in 1,612 s = 0,15 m/s.",
         ["v_picco"] = "2,09 m/s.",
         ["v_picco_ecc"] = "0,21 m/s.",
-        ["tempo_picco_v"] = "0,31 s dopo l'inizio della salita, poco prima dello stacco.",
+        ["tempo_picco_v"] = "0,109 s dall'inversione all'inizio della salita + 0,311 s fino al picco = 0,42 s.",
         ["spazio_picco_v"] = "261 mm su 329 della salita.",
         ["acc_media"] = "2,088 m/s ÷ 0,311 s = 6,71 m/s².",
         ["spazio_picco_v_ecc"] = "107 mm su 254 della discesa.",

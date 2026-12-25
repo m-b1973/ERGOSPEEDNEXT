@@ -27,6 +27,12 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
     /// </summary>
     public double ConcentricoOltreInizialeMm { get; init; } = double.NaN;
 
+    /// <summary>Quanto prima della soglia di velocità il carico ha smesso di scendere; 0 senza una discesa prima della salita.</summary>
+    public double AnticipoInversioneS { get; init; }
+
+    /// <summary>Dall'inversione al picco di velocità. Concentrica.TempoAlPiccoS parte invece dalla soglia, come tutte le altre misure.</summary>
+    public double TempoAlPiccoS => Concentrica.TempoAlPiccoS + AnticipoInversioneS;
+
     /// <summary>Discesa totale meno quella dalla posizione iniziale: quanto più in alto è cominciata, per la salita precedente.</summary>
     public double EccentricoParzialeMm => (Eccentrica?.AmpiezzaMm ?? double.NaN) - EccentricoDaInizialeMm;
 }
@@ -95,7 +101,10 @@ public static class AnalisiSerie
             };
         var atterraggi = TogliAtterraggi(ripetizioni);
         for (int i = 0; i < ripetizioni.Count; i++)
-            ripetizioni[i] = Salto.FinoAlloStacco(segnale, ripetizioni[i], p, massaSistemaKg);
+            ripetizioni[i] = Salto.FinoAlloStacco(segnale, ripetizioni[i], p, massaSistemaKg) with
+            {
+                AnticipoInversioneS = Inversione.AnticipoS(segnale, ripetizioni[i], p.ConcentricaVersoAlto),
+            };
         double Tempo(int i) => segnale.T0 + i / segnale.Fs;
         return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
             .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);

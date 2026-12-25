@@ -15,7 +15,7 @@ public sealed class MisureAllenamentoTest
         var display = MisureAllenamento.Display(iniziaConEccentrica: true);
         Assert.Equal(["v_picco", "tempo_picco_v", "spazio_picco_v", "da_iniziale_ecc"], display.Select(m => m.Id));
         Assert.Equal(
-            [Squat.Concentrica.VelocitaPiccoMs, Squat.Concentrica.TempoAlPiccoS, Squat.Concentrica.PosizionePiccoMm, Squat.EccentricoDaInizialeMm],
+            [Squat.Concentrica.VelocitaPiccoMs, Squat.TempoAlPiccoS, Squat.Concentrica.PosizionePiccoMm, Squat.EccentricoDaInizialeMm],
             display.Select(m => m.Valore(Squat)));
     }
 

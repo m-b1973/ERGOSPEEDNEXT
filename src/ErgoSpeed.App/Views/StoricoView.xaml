@@ -143,6 +143,34 @@
                         <Button Content="Salva massa" Command="{Binding SalvaMassaCommand}" Margin="8,0,0,0"
                                 Visibility="{Binding MassaModificata, Converter={StaticResource Visibile}}" />
                     </StackPanel>
+                    <!-- video della serie scelta: un clic sul nome lo apre con il lettore di Windows -->
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsEnabled="{Binding SerieScelta}">
+                        <TextBlock Text="Video della serie" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,6" Foreground="{StaticResource TestoSecondario}" />
+                        <ItemsControl ItemsSource="{Binding Video}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,10,6">
+                                        <Button Command="{Binding DataContext.ApriVideoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Margin="0,0,2,0" ToolTip="{Binding Percorso}">
+                                            <TextBlock Text="{Binding Nome, StringFormat=▶ {0}}" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <Button Content="✕" Command="{Binding DataContext.TogliVideoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Padding="10,4" Margin="0"
+                                                ToolTip="Toglie il video dalla serie: il file resta nella cartella" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Aggiungi video…" Command="{Binding AggiungiVideoCommand}" Margin="0,0,8,6"
+                                ToolTip="Scegli uno o più video: vengono copiati nella cartella dei video e collegati a questa serie" />
+                        <Button Content="Apri la cartella" Command="{Binding ApriCartellaVideoCommand}" Margin="0,0,0,6"
+                                ToolTip="La cartella dei video; si cambia nelle Impostazioni" />
+                    </WrapPanel>
                     <DataGrid ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieSelezionata}" MaxHeight="140">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Serie" Binding="{Binding Ordine}" />
@@ -150,6 +178,7 @@
                             <DataGridTextColumn Header="Carico" Binding="{Binding Carico}" />
                             <DataGridTextColumn Header="Ripetizioni" Binding="{Binding Ripetizioni}" />
                             <DataGridTextColumn Header="Migliore" Binding="{Binding Migliore}" />
+                            <DataGridTextColumn Header="Video" Binding="{Binding TestoVideo}" />
                             <DataGridTextColumn Header="Stato" Binding="{Binding Stato}" />
                             <DataGridTextColumn Header="Origine" Binding="{Binding Origine}" />
                             <DataGridTextColumn Header="Correzioni" Binding="{Binding Correzioni}" Width="*" MinWidth="120">

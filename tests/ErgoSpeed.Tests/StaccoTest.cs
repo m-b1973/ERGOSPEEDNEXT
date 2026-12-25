@@ -23,7 +23,7 @@ public sealed class StaccoTest
             Assert.InRange(r.Concentrica.DurataS, 0.44, 0.52);
             Assert.Equal(783, r.Concentrica.AmpiezzaMm, 25.0);
             Assert.Equal(1, r.Propulsiva.PercentualePropulsiva);
-            Assert.Equal(r.Propulsiva.MpvMs, r.Concentrica.VelocitaMediaMs, 9);
+            Assert.Equal(r.Propulsiva.MpvMs, r.Concentrica.VelocitaMediaMs, 0.005);
         });
     }
 

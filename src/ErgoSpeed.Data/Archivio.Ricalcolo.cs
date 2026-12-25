@@ -41,6 +41,8 @@ public sealed partial class Archivio
                     rilevate = RicostruzioneFasi.FinoAlloStacco(serie.Campioni,
                         rilevate.Select((r, i) => r with { ConcentricoOltreInizialeMm = daIniziale[i].Item2 }).ToList(),
                         esercizio.ConcentricaVersoAlto, massa);
+                    rilevate = RicostruzioneFasi.ConInversione(serie.Campioni, rilevate, esercizio.ConcentricaVersoAlto);
+                    rilevate = RicostruzioneFasi.ConVelocitaMedie(serie.Campioni, rilevate);
                     misure.AddRange(RicostruzioneFasi.Dinamiche(serie.Campioni, rilevate, esercizio.ConcentricaVersoAlto, massa));
                     ripetizioni = serie.Ripetizioni.Select((r, i) => r with { Misure = rilevate[i] }).ToList();
                 }
@@ -75,6 +77,7 @@ public sealed partial class Archivio
             {
                 ("$s", serieId), ("$n", m.Numero), ("$am", Finito(m.Concentrica.AmpiezzaMm)), ("$du", Finito(m.Concentrica.DurataS)),
                 ("$vm", Finito(m.Concentrica.VelocitaMediaMs)), ("$pp", Finito(m.Propulsiva.PercentualePropulsiva)),
+                ("$ai", Finito(m.AnticipoInversioneS)), ("$ve", Finito(m.Eccentrica?.VelocitaMediaMs ?? double.NaN)),
             };
             var (fondo, oltre, totale) = k < daIniziale.Count ? daIniziale[k] : (double.NaN, double.NaN, double.NaN);
             parametri.Add(("$di", Finito(fondo)));
@@ -84,7 +87,7 @@ public sealed partial class Archivio
             parametri.AddRange(Dinamica(discesa).Select((v, i) => ("$e" + i, Finito(v))));
             using var cmd = Comando(c, t,
                 $"UPDATE Ripetizione SET {assegnazioni}, EccDaInizialeMm = $di, ConOltreInizialeMm = $oi, EccAmpiezzaMm = COALESCE($to, EccAmpiezzaMm), " +
-                "ConAmpiezzaMm = $am, ConDurataS = $du, ConVelocitaMediaMs = $vm, PropPercentuale = $pp, DinamicaCalcolata = 1 " +
+                "ConAmpiezzaMm = $am, ConDurataS = $du, ConVelocitaMediaMs = $vm, EccVelocitaMediaMs = COALESCE($ve, EccVelocitaMediaMs), PropPercentuale = $pp, ConAnticipoInversioneS = $ai, DinamicaCalcolata = 1 " +
                 "WHERE SerieId = $s AND Numero = $n",
                 [.. parametri]);
             cmd.ExecuteNonQuery();

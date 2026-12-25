@@ -15,21 +15,21 @@ public static class CalcoloMisure
     public static MisureFase MisuraFase(SegnaleFiltrato s, Fase f, ParametriRilevamento p)
     {
         double segno = SegnoFisico(f, p);
-        double somma = 0, picco = double.MinValue;
+        double picco = double.MinValue;
         int iPicco = f.Inizio;
         for (int i = f.Inizio; i <= f.Fine; i++)
         {
             double v = s.VelocitaMs[i] * segno;
-            somma += v;
             if (v > picco) { picco = v; iPicco = i; }
         }
-        int campioni = f.Fine - f.Inizio + 1;
+        double spazioM = Math.Abs(s.PosizioneM[f.Fine] - s.PosizioneM[f.Inizio]), durata = (f.Fine - f.Inizio) / s.Fs;
         return new MisureFase(
             f.Verso,
             s.Tempo(f.Inizio),
-            Math.Abs(s.PosizioneM[f.Fine] - s.PosizioneM[f.Inizio]) * 1000,
-            (f.Fine - f.Inizio) / s.Fs,
-            somma / campioni,
+            spazioM * 1000,
+            durata,
+            // spostamento ÷ tempo, dall'inizio alla fine della fase (scelta dell'utente, 1.0.28)
+            durata > 0 ? spazioM / durata : 0,
             picco,
             (iPicco - f.Inizio) / s.Fs,
             Math.Abs(s.PosizioneM[iPicco] - s.PosizioneM[f.Inizio]) * 1000);

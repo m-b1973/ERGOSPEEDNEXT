@@ -70,6 +70,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
             TolleranzaProfonditaTesto = Formato.Num(p.ToleranzaProfonditaMm, "0");
             SegnaleAcustico = p.SegnaleAcustico;
             FileSimulatore = p.SimulatoreFile ?? "";
+            CartellaDeiVideo = _servizi.Archivio.LeggiCartellaVideo();
             var r = _servizi.Archivio.LeggiRilevamento();
             DurataMinimaTesto = Formato.Num(r.DurataMinimaS, "0.###");
             SogliaVelocitaTesto = Formato.Num(r.SogliaVelocitaMs, "0.###");
@@ -211,6 +212,39 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
     [RelayCommand]
     private void ApriCartellaDati() => ApriCartella(CartellaDati);
 
+    [ObservableProperty] private string _cartellaDeiVideo = "";
+
+    [RelayCommand]
+    private void CambiaCartellaVideo()
+    {
+        var dialogo = new OpenFolderDialog { Title = "Cartella dove tenere i video delle serie" };
+        if (Directory.Exists(CartellaDeiVideo)) dialogo.InitialDirectory = CartellaDeiVideo;
+        if (dialogo.ShowDialog() != true) return;
+        try
+        {
+            _servizi.Archivio.ScriviCartellaVideo(dialogo.FolderName);
+            CartellaDeiVideo = dialogo.FolderName;
+            Mostra("Cartella dei video cambiata.", errore: false);
+        }
+        catch (Exception e) when (e is ArgumentException or SqliteException)
+        {
+            Mostra($"Cartella dei video non cambiata: {e.Message}", errore: true);
+        }
+    }
+
+    [RelayCommand]
+    private void ApriCartellaVideo()
+    {
+        try
+        {
+            ApriCartella(CartellaDeiVideo);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Mostra($"Cartella dei video non disponibile: {e.Message}", errore: true);
+        }
+    }
+
     [RelayCommand]
     private void SfogliaSimulatore()
     {
@@ -229,11 +263,7 @@ public sealed partial class ImpostazioniViewModel : ObservableObject, ISezioneAt
         EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == selezionato) ?? Esercizi.FirstOrDefault();
     }
 
-    private static void ApriCartella(string cartella)
-    {
-        Directory.CreateDirectory(cartella);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{cartella}\"") { UseShellExecute = true });
-    }
+    private static void ApriCartella(string cartella) => Esportazione.ApriCartella(cartella);
 
     private void Mostra(string testo, bool errore)
     {

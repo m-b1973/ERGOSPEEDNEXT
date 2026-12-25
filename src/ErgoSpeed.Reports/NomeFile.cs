@@ -17,6 +17,11 @@ public static class NomeFile
     public static string Sessione(RiepilogoSessione s, string coda) =>
         Pulito($"{s.NomeAtleta} {s.DataOra.ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture)}") + coda;
 
+    /// <summary>Nome del video di una serie, senza estensione: atleta, data e ora, serie, esercizio e carico.</summary>
+    public static string Video(RiepilogoSessione s, RiepilogoSerie serie) =>
+        Pulito(Sessione(s, $" serie {serie.Ordine} {serie.NomeEsercizio} " +
+                           $"{serie.CaricoKg.ToString("0.##", CultureInfo.GetCultureInfo("it-IT"))} kg"));
+
     public static string Atleta(Atleta a, DateTime giorno, string coda) =>
         Pulito($"{a.NomeCompleto} profili {Giorno(giorno)}") + coda;
 
