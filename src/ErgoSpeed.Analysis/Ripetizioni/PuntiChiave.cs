@@ -63,6 +63,18 @@ public static class PuntiChiave
         return s.PosizioneM[PuntoBasso(s, da, a, alto)] * 1000 + r.EccentricoDaInizialeMm * alto;
     }
 
+    /// <summary>
+    /// Secondi da togliere ai tempi della seconda ripetizione perché il punto scelto cada nello stesso istante della prima. Se
+    /// una delle due non ha quel punto (per esempio senza discesa) si allinea l'inizio della salita. 0 senza punti.
+    /// </summary>
+    public static double Scarto(IReadOnlyList<PuntoChiave> prima, IReadOnlyList<PuntoChiave> seconda, TipoPunto punto)
+    {
+        foreach (var tipo in new[] { punto, TipoPunto.InizioSalita })
+            if (prima.FirstOrDefault(p => p.Tipo == tipo) is { } a && seconda.FirstOrDefault(p => p.Tipo == tipo) is { } b)
+                return b.TempoS - a.TempoS;
+        return 0;
+    }
+
     private static int PuntoBasso(SegnaleFiltrato s, int da, int a, double alto)
     {
         int fondo = da;

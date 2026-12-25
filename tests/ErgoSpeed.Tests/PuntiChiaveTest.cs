@@ -70,6 +70,31 @@ public sealed class PuntiChiaveTest
         Assert.True(double.IsNaN(PuntiChiave.PosizioneInizialeMm(s, ripetizioni[0], true)));
     }
 
+    [Theory]
+    [InlineData(TipoPunto.InizioSalita)]
+    [InlineData(TipoPunto.InizioDiscesa)]
+    [InlineData(TipoPunto.Picco)]
+    public void Scarto_PortaIlPuntoSceltoNelloStessoIstante(TipoPunto tipo)
+    {
+        var (s, r) = Analizza(Traiettoria.Squat(3).Campioni());
+        var a = PuntiChiave.Di(s, r[0], true);
+        var b = PuntiChiave.Di(s, r[2], true);
+        double scarto = PuntiChiave.Scarto(a, b, tipo);
+        Assert.True(scarto > 1);
+        Assert.Equal(a.Single(p => p.Tipo == tipo).TempoS, b.Single(p => p.Tipo == tipo).TempoS - scarto, 9);
+        Assert.Equal(-scarto, PuntiChiave.Scarto(b, a, tipo), 9);
+    }
+
+    [Fact]
+    public void Scarto_SenzaDiscesaInUna_AllineaLInizioDellaSalita()
+    {
+        var (s, r) = Analizza(Traiettoria.Squat(2).Campioni());
+        var a = PuntiChiave.Di(s, r[0] with { Eccentrica = null }, true);
+        var b = PuntiChiave.Di(s, r[1], true);
+        Assert.Equal(PuntiChiave.Scarto(a, b, TipoPunto.InizioSalita), PuntiChiave.Scarto(a, b, TipoPunto.InizioDiscesa));
+        Assert.Equal(0, PuntiChiave.Scarto([], b, TipoPunto.Picco));
+    }
+
     [Fact]
     public void SenzaSegnale_Vuoto()
     {

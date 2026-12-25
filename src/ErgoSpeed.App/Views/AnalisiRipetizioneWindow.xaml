@@ -50,6 +50,7 @@
                 <Button Content="Salita" Click="Salita_Click" ToolTip="Dall'inversione al punto più alto" />
                 <Button Content="Picco" Click="Picco_Click" ToolTip="Da vicino il picco di velocità, dove i filtri si distinguono di più" />
             </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
             <ItemsControl ItemsSource="{Binding Filtri}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -58,13 +59,30 @@
                     <DataTemplate>
                         <CheckBox IsChecked="{Binding Visibile}" Margin="0,0,20,0" FontSize="15" MinWidth="0">
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding NumeroPrima}" FontWeight="Bold" Margin="0,0,3,0" />
                                 <Rectangle Width="24" Height="4" RadiusX="2" RadiusY="2" Fill="{Binding Colore}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <StackPanel Orientation="Horizontal"
+                                            Visibility="{Binding DataContext.InConfronto, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Visibile}}">
+                                    <TextBlock Text="{Binding NumeroSeconda}" FontWeight="Bold" Margin="0,0,3,0" />
+                                    <Line X1="0" X2="28" Y1="2" Y2="2" Stroke="{Binding ColoreSeconda}" StrokeThickness="4" StrokeDashArray="2,1" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                </StackPanel>
                                 <TextBlock Text="{Binding Nome}" />
                             </StackPanel>
                         </CheckBox>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <StackPanel Orientation="Horizontal" Margin="4,0,0,0"
+                        ToolTip="Sovrappone un'altra ripetizione della serie, per esempio la prima e l'ultima per vedere la fatica. I filtri accesi valgono per tutte e due; la seconda è tratteggiata">
+                <TextBlock Text="Confronta con" FontSize="15" VerticalAlignment="Center" />
+                <ComboBox Width="190" MinHeight="36" FontSize="15" Margin="8,0,0,0" ItemsSource="{Binding VociConfronto, Mode=OneTime}" SelectedIndex="{Binding VoceConfronto}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="12,0,0,0" Visibility="{Binding InConfronto, Converter={StaticResource Visibile}}"
+                        ToolTip="Il punto che cade nello stesso istante nelle due ripetizioni">
+                <TextBlock Text="Allinea" FontSize="15" VerticalAlignment="Center" />
+                <ComboBox Width="165" MinHeight="36" FontSize="15" Margin="8,0,0,0" ItemsSource="{Binding Allineamenti}" SelectedItem="{Binding Allineamento}" />
+            </StackPanel>
+            </WrapPanel>
         </DockPanel>
 
         <TextBlock DockPanel.Dock="Bottom" FontSize="13" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap" Margin="0,8,0,0"
@@ -88,6 +106,7 @@
                         <DataGridTextColumn Header="N°" Binding="{Binding Numero}" ElementStyle="{StaticResource Centro}" />
                         <DataGridTextColumn Header="Punto" Binding="{Binding Nome}" Width="*" ElementStyle="{StaticResource Centro}" />
                         <DataGridTextColumn Header="s" Binding="{Binding Tempo}" ElementStyle="{StaticResource Destra}" />
+                        <DataGridTextColumn x:Name="ColonnaTempoSeconda" Header="s" Binding="{Binding TempoSeconda}" ElementStyle="{StaticResource Destra}" />
                         <DataGridTextColumn Header="mm" Binding="{Binding Posizione}" ElementStyle="{StaticResource Destra}" />
                         <DataGridTextColumn Header="m/s" Binding="{Binding Velocita}" ElementStyle="{StaticResource Destra}" />
                     </DataGrid.Columns>
@@ -118,9 +137,11 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="10 Hz" Binding="{Binding Hz10}" ElementStyle="{StaticResource Destra}" />
+                        <DataGridTextColumn x:Name="ColonnaPrima" Header="10 Hz" Binding="{Binding Hz10}" ElementStyle="{StaticResource Destra}" />
                         <DataGridTextColumn x:Name="ColonnaMedia5" Header="5 mm" Binding="{Binding Media5}" ElementStyle="{StaticResource Destra}" />
                         <DataGridTextColumn x:Name="ColonnaGrezzo" Header="Grezzo" Binding="{Binding Grezzo}" ElementStyle="{StaticResource Destra}" />
+                        <DataGridTextColumn x:Name="ColonnaSeconda" Header="" Binding="{Binding Seconda}" ElementStyle="{StaticResource Destra}" />
+                        <DataGridTextColumn x:Name="ColonnaDifferenza" Header="Diff." Binding="{Binding Differenza}" ElementStyle="{StaticResource Destra}" />
                     </DataGrid.Columns>
                 </DataGrid>
                 <Popup x:Name="RiquadroMisure" PlacementTarget="{Binding ElementName=PulsanteMisure}" Placement="Left" StaysOpen="False" AllowsTransparency="True">
@@ -138,8 +159,12 @@
             </Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,4">
                 <TextBlock Text="Velocità (m/s)" FontSize="16" FontWeight="SemiBold" Margin="0,0,16,0" />
-                <TextBlock x:Name="Lettura" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
-                           Foreground="{StaticResource TestoSecondario}" />
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="Lettura" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TestoSecondario}" />
+                    <!-- la riga c'è sempre durante il confronto: comparendo con il mouse sposterebbe i grafici -->
+                    <TextBlock x:Name="LetturaSeconda" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TestoSecondario}"
+                               Visibility="{Binding InConfronto, Converter={StaticResource Visibile}}" />
+                </StackPanel>
             </DockPanel>
             <sp:WpfPlot x:Name="GraficoVelocita" Grid.Row="1" />
             <TextBlock Grid.Row="2" Text="Posizione (mm)" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
