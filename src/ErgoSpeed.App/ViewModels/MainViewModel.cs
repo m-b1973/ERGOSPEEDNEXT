@@ -27,12 +27,15 @@ public sealed partial class MainViewModel : ObservableObject
         _servizi = servizi;
         Live = new LiveViewModel(servizi);
         Impostazioni = new ImpostazioniViewModel(servizi);
+        var storico = new StoricoViewModel(servizi);
+        var video = new AnalisiVideoViewModel(servizi);
         Sezioni =
         [
             new Sezione("Allenamento", Live),
             new Sezione("Atleti", new AtletiViewModel(servizi)),
             new Sezione("Profili", new ProfiliViewModel(servizi)),
-            new Sezione("Storico e report", new StoricoViewModel(servizi)),
+            new Sezione("Storico e report", storico),
+            new Sezione("Analisi video", video),
             new Sezione("Impostazioni", Impostazioni),
             new Sezione("Guida alle metriche", new GuidaViewModel()),
         ];
@@ -42,6 +45,11 @@ public sealed partial class MainViewModel : ObservableObject
             var atleti = Sezioni.First(s => s.Contenuto is AtletiViewModel);
             SezioneSelezionata = atleti;
             ((AtletiViewModel)atleti.Contenuto).NuovoCommand.Execute(null);
+        };
+        storico.AnalisiVideoRichiesta += (_, serie) =>
+        {
+            video.Prepara(serie.Sessione, serie.Serie);
+            SezioneSelezionata = Sezioni.First(s => s.Contenuto == video);
         };
         servizi.Sensore.StatoCambiato += (_, stato) => Application.Current.Dispatcher.InvokeAsync(() => AggiornaStato(stato));
         AggiornaStato(servizi.Sensore.Stato);

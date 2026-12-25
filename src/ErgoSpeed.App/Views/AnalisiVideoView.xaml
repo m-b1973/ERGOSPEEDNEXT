@@ -1,0 +1,136 @@
+<UserControl x:Class="ErgoSpeed.App.Views.AnalisiVideoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,0,10,6" />
+        </Style>
+        <Style x:Key="Etichetta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,6" />
+            <Setter Property="Foreground" Value="{StaticResource TestoSecondario}" />
+        </Style>
+        <Style x:Key="Numero" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <!-- che cosa si guarda -->
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource Etichetta}" Text="Atleta" />
+            <ComboBox ItemsSource="{Binding Atleti}" SelectedItem="{Binding AtletaScelto}" DisplayMemberPath="Nome" MinWidth="150" />
+            <TextBlock Style="{StaticResource Etichetta}" Text="Sessione" />
+            <ComboBox ItemsSource="{Binding Sessioni}" SelectedItem="{Binding SessioneScelta}" DisplayMemberPath="Nome" MinWidth="200" MaxWidth="300" />
+            <ComboBox ItemsSource="{Binding Serie}" SelectedItem="{Binding SerieScelta}" DisplayMemberPath="Nome" MinWidth="220" MaxWidth="340" />
+            <TextBlock Style="{StaticResource Etichetta}" Text="Video" />
+            <ComboBox ItemsSource="{Binding Video}" SelectedItem="{Binding VideoScelto}" DisplayMemberPath="Nome" MinWidth="150" MaxWidth="190"
+                      ToolTip="{Binding VideoScelto.Nome}" />
+            <Button Content="Aggiungi video…" Command="{Binding AggiungiVideoCommand}"
+                    ToolTip="Scegli uno o più video: vengono copiati nella cartella dei video e collegati a questa serie" />
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Messaggio}" Foreground="{Binding ColoreMessaggio}" FontSize="15" TextWrapping="Wrap"
+                   MinHeight="22" Margin="0,6,0,0" />
+        <!-- in che punto coincidono -->
+        <WrapPanel DockPanel.Dock="Bottom" IsEnabled="{Binding HaVideo}" Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Etichetta}" Text="Ferma il video in questo momento:" />
+            <ComboBox ItemsSource="{Binding Punti}" SelectedItem="{Binding PuntoScelto}" MinWidth="170"
+                      ToolTip="Un istante che si riconosce bene nel video: il punto più basso è il più facile" />
+            <TextBlock Style="{StaticResource Etichetta}" Text="della" />
+            <ComboBox ItemsSource="{Binding Ripetizioni}" SelectedItem="{Binding RipetizioneScelta}" DisplayMemberPath="Nome" MinWidth="150" />
+            <Button Content="Sincronizza qui" Command="{Binding SincronizzaCommand}"
+                    ToolTip="Il fotogramma che vedi diventa il punto scelto della ripetizione scelta" />
+            <Button Content="Secondo punto" Command="{Binding SecondoPuntoCommand}" IsEnabled="{Binding Sincronizzato}"
+                    ToolTip="Solo per i video salvati al rallentatore: ferma il video nello stesso punto di una ripetizione lontana, meglio l'ultima" />
+            <Button Content="◀ cursore" Command="{Binding CorreggiCommand}" CommandParameter="-" IsEnabled="{Binding Sincronizzato}"
+                    ToolTip="Il cursore sul grafico torna indietro di un fotogramma; il video resta fermo" />
+            <Button Content="cursore ▶" Command="{Binding CorreggiCommand}" CommandParameter="+" IsEnabled="{Binding Sincronizzato}"
+                    ToolTip="Il cursore sul grafico va avanti di un fotogramma; il video resta fermo" />
+            <Button Content="Togli" Command="{Binding TogliSincroniaCommand}" IsEnabled="{Binding Sincronizzato}" ToolTip="Toglie la sincronizzazione" />
+            <TextBlock Text="{Binding StatoSincronia}" Foreground="{Binding ColoreSincronia}" FontSize="15" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="6,0,0,6" />
+        </WrapPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="280" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="1.25*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0" IsEnabled="{Binding HaVideo}">
+                    <Button x:Name="PulsanteCorsa" Content="▶ Riproduci" Click="Corsa_Click" MinWidth="120" ToolTip="Barra spaziatrice" />
+                    <Button Content="◀ 1" Click="Indietro_Click" ToolTip="Un fotogramma indietro (freccia sinistra)" />
+                    <Button Content="1 ▶" Click="Avanti_Click" ToolTip="Un fotogramma avanti (freccia destra)" />
+                    <ComboBox x:Name="SceltaVelocita" SelectedIndex="0" SelectionChanged="Velocita_Cambiata" MinWidth="76" ToolTip="Velocità di riproduzione">
+                        <ComboBoxItem Content="1×" Tag="1" />
+                        <ComboBoxItem Content="½×" Tag="0.5" />
+                        <ComboBoxItem Content="¼×" Tag="0.25" />
+                    </ComboBox>
+                    <Button Content="⟳ Ruota" Command="{Binding RuotaCommand}" ToolTip="Gira l'immagine di 90 gradi" />
+                    <TextBlock x:Name="TempoVideo" Style="{StaticResource Etichetta}" />
+                    <TextBlock Style="{StaticResource Etichetta}" Text="{Binding DettaglioVideo}" />
+                </WrapPanel>
+                <Slider x:Name="Barra" DockPanel.Dock="Bottom" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Focusable="False"
+                        IsEnabled="{Binding HaVideo}" ValueChanged="Barra_Cambiata" Margin="0,6,0,0" />
+                <Border Background="Black" CornerRadius="4" ClipToBounds="True">
+                    <Grid>
+                        <MediaElement x:Name="Lettore" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True" IsMuted="True"
+                                      Stretch="Uniform" MediaOpened="Lettore_Aperto" MediaFailed="Lettore_Fallito" MediaEnded="Lettore_Finito">
+                            <MediaElement.LayoutTransform>
+                                <RotateTransform Angle="{Binding Rotazione}" />
+                            </MediaElement.LayoutTransform>
+                        </MediaElement>
+                        <TextBlock x:Name="SenzaVideo" Text="Nessun video per questa serie: premi «Aggiungi video…»" FontSize="17" TextWrapping="Wrap"
+                                   TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                                   Foreground="{StaticResource TestoSecondario}" />
+                    </Grid>
+                </Border>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent"
+                          ResizeBehavior="PreviousAndNext" Focusable="False" ToolTip="Trascina per allargare il video o i grafici" />
+            <DockPanel Grid.Column="2">
+                <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
+                    <StackPanel>
+                        <TextBlock Text="Velocità" Foreground="{StaticResource TestoSecondario}" FontSize="14" />
+                        <TextBlock Style="{StaticResource Numero}" Text="{Binding TestoVelocita}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Posizione" Foreground="{StaticResource TestoSecondario}" FontSize="14" />
+                        <TextBlock Style="{StaticResource Numero}" Text="{Binding TestoPosizione}" />
+                        <TextBlock Text="{Binding TestoDaIniziale}" FontSize="13" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Tempo della serie" Foreground="{StaticResource TestoSecondario}" FontSize="14" />
+                        <TextBlock Style="{StaticResource Numero}" Text="{Binding TestoTempo}" />
+                        <TextBlock Text="{Binding TestoRipetizione}" FontSize="13" Foreground="{StaticResource TestoSecondario}" />
+                    </StackPanel>
+                </UniformGrid>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                    <Button Content="◀ Ripetizione" Command="{Binding RipetizionePrecedenteCommand}" ToolTip="Il punto scelto della ripetizione precedente" />
+                    <Button Content="Ripetizione ▶" Command="{Binding RipetizioneSuccessivaCommand}" ToolTip="Il punto scelto della ripetizione successiva" />
+                    <Button x:Name="PulsanteVista" Click="Vista_Click" />
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Clicca o trascina sui grafici per spostare il video" />
+                </WrapPanel>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <sp:WpfPlot x:Name="GraficoVelocita" />
+                    <sp:WpfPlot x:Name="GraficoPosizione" Grid.Row="1" />
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

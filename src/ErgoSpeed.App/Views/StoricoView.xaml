@@ -168,6 +168,8 @@
                         </ItemsControl>
                         <Button Content="Aggiungi video…" Command="{Binding AggiungiVideoCommand}" Margin="0,0,8,6"
                                 ToolTip="Scegli uno o più video: vengono copiati nella cartella dei video e collegati a questa serie" />
+                        <Button Content="Analizza con il grafico" Command="{Binding AnalizzaVideoCommand}" Margin="0,0,8,6"
+                                ToolTip="Apre la sezione Analisi video: il filmato accanto a velocità e posizione, sincronizzati" />
                         <Button Content="Apri la cartella" Command="{Binding ApriCartellaVideoCommand}" Margin="0,0,0,6"
                                 ToolTip="La cartella dei video; si cambia nelle Impostazioni" />
                     </WrapPanel>

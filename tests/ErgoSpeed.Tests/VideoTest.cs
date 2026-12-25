@@ -1,4 +1,5 @@
 using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.Analysis.Video;
 using ErgoSpeed.Data;
 using ErgoSpeed.Live;
 using ErgoSpeed.Reports;
@@ -130,6 +131,37 @@ public sealed class VideoTest : IDisposable
         correzione.Applica(correzione.PreparaModifica(r, new DateTime(2026, 12, 25)));
         Assert.Single(_db.Archivio.SerieDellaSessione(_sessione));
         Assert.Equal(["a.mp4", "b.mp4"], _db.Archivio.VideoDellaSerie(id).Select(v => v.Nome));
+    }
+
+    [Fact]
+    public void Sincronia_SalvataTolta_ESegueLaSerieDivisa()
+    {
+        long id = Serie(4);
+        _db.Archivio.CollegaVideo(id, @"C:\v\a.mp4");
+        var video = _db.Archivio.VideoDellaSerie(id)[0];
+        Assert.Null(video.Sincronia);
+        Assert.Equal(0, video.Rotazione);
+
+        var uno = new SincroniaVideo(new PuntoSincronia(7.5, 1.25));
+        _db.Archivio.SalvaSincronia(video.Id, uno);
+        _db.Archivio.SalvaRotazione(video.Id, 90);
+        Assert.Equal(uno, _db.Archivio.VideoDellaSerie(id)[0].Sincronia);
+        var due = new SincroniaVideo(new PuntoSincronia(7.5, 1.25), new PuntoSincronia(47.5, 6.25));
+        _db.Archivio.SalvaSincronia(video.Id, due);
+        _db.Archivio.CollegaVideo(id, @"C:\v\a.mp4"); // già collegato: la sincronizzazione resta
+
+        // le parti di una serie divisa tengono i tempi di prima, quindi vale anche per loro
+        long squat = _db.Esercizio("Squat").Id;
+        var correzione = new CorrezioneSerie(_db.Archivio);
+        correzione.Applica(correzione.PreparaModifica(_db.Archivio.LeggiSerie(id).Ripetizioni.Select(x =>
+            new RipetizioneDaModificare(id, x.Misure.Numero, squat, x.Misure.Numero > 2 ? 60 : 42.5, false)).ToList(), new DateTime(2026, 12, 25)));
+        var parti = _db.Archivio.SerieDellaSessione(_sessione);
+        Assert.Equal(2, parti.Count);
+        Assert.All(parti, p => Assert.Equal((due, 90),
+            (_db.Archivio.VideoDellaSerie(p.Id)[0].Sincronia!, _db.Archivio.VideoDellaSerie(p.Id)[0].Rotazione)));
+
+        _db.Archivio.SalvaSincronia(video.Id, null);
+        Assert.Null(_db.Archivio.VideoDellaSerie(id)[0].Sincronia);
     }
 
     [Fact]

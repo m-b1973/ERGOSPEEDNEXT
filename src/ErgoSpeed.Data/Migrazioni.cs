@@ -130,6 +130,14 @@ internal static class Migrazioni
         """,
         // 1.0.36: ora di fine della serie, per capire dove finisce una seduta; vuota nelle serie di prima
         "ALTER TABLE Serie ADD COLUMN RegistrataIl TEXT;\n",
+        // 1.0.38: sincronizzazione del video con la serie (uno o due istanti in comune) e rotazione dell'immagine in gradi
+        """
+        ALTER TABLE VideoSerie ADD COLUMN Video1S REAL;
+        ALTER TABLE VideoSerie ADD COLUMN Serie1S REAL;
+        ALTER TABLE VideoSerie ADD COLUMN Video2S REAL;
+        ALTER TABLE VideoSerie ADD COLUMN Serie2S REAL;
+        ALTER TABLE VideoSerie ADD COLUMN Rotazione INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 
     public static int VersioneCorrente => Passi.Length;

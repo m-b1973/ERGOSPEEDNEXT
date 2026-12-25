@@ -47,7 +47,8 @@ public sealed class SensoreUsb(IFornitoreCanale fornitore, ILogDiagnostica? log 
             if (_ciclo is not null) return;
             _cts = new CancellationTokenSource();
             var token = _cts.Token;
-            _ciclo = Task.Factory.StartNew(() => Ciclo(token), token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            // senza il token: chiudendo prima che parta, il compito risulterebbe annullato e la chiusura darebbe errore
+            _ciclo = Task.Factory.StartNew(() => Ciclo(token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
     }
 

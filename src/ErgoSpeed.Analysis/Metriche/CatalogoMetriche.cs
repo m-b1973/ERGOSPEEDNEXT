@@ -113,6 +113,12 @@ public static class CatalogoMetriche
             "la salita",
             "Percentuale propulsiva 100 = nessuna frenata finale: normale con carichi medi e pesanti e nelle salite lente.");
 
+        Base("base_video", "Video e grafico sincronizzati", "Come si collega l'istante del video a quello della serie.",
+            "tempo della serie = istante comune + (tempo del video − stesso istante nel video) ÷ rapporto; rapporto = 1, oppure " +
+            "ricavato dal secondo punto",
+            "Dopo la sincronizzazione controllare un'altra ripetizione: se il cursore non coincide, il video è al rallentatore e serve il secondo punto.");
+        l[^1] = l[^1] with { DoveCompare = "nella sezione Analisi video" };
+
         // Misura di fase, salita e discesa una accanto all'altra. leggereDiscesa: come leggerla in discesa, se diverso.
         void Fase(string id, string nome, string unita, GruppoMetrica g, string spiegazione, string formula, string leggere,
             string formato, bool principaleSalita, bool principaleDiscesa, Func<MisureFase, double> valore,

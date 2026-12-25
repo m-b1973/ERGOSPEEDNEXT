@@ -46,6 +46,14 @@ internal static class TestiGuida
             "fine a 1,09 s = si rallenta di circa 1,4 m/s ogni secondo, molto meno di 9,81. Attenzione: «spinta» non vuol dire «accelerazione»; il carico smette di " +
             "accelerare al picco di velocità, misurato da Tempo e Spazio al picco di V.",
 
+        ["base_video"] =
+            "Il video e il sensore partono in momenti diversi: per metterli insieme basta un istante che si riconosce in entrambi. Il più " +
+            "facile è il punto più basso di una ripetizione: si ferma il video lì e si preme «Sincronizza qui». Da quel momento una linea sui " +
+            "grafici segue il video, e un clic sul grafico porta il video a quell'istante. La sincronizzazione resta salvata. I video già salvati al rallentatore durano più del " +
+            "gesto vero: per questi serve un secondo punto, meglio nell'ultima ripetizione, da cui si ricava di quanto sono rallentati. La " +
+            "precisione dipende dal video: un fotogramma dura 33 millesimi a 30 al secondo e 8 a 120, quindi per i salti e i movimenti veloci " +
+            "conviene filmare a 120 o più. Velocità e posizione vengono sempre dal sensore, mai dal video.",
+
         // Velocità
         ["v_media"] =
             "È lo spazio fatto in salita diviso per il tempo impiegato: dall'inizio della salita, in fondo, alla fine, in alto. " +

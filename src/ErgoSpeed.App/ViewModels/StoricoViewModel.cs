@@ -518,14 +518,7 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
     private async Task AggiungiVideo()
     {
         if (SessioneSelezionata is not { } sessione || SerieSelezionata is not { } serie) return;
-        var dialogo = new OpenFileDialog
-        {
-            Title = $"Video della serie {serie.Ordine}: {serie.Esercizio}, {serie.Carico}",
-            Filter = $"Video|{string.Join(';', CartellaVideo.Estensioni.Select(x => "*" + x))}",
-            Multiselect = true,
-        };
-        if (dialogo.ShowDialog() != true) return;
-        await CollegaVideo(sessione, serie, dialogo.FileNames);
+        if (VideoSuDisco.Scegli(serie.Dati) is { Count: > 0 } file) await CollegaVideo(sessione, serie, file);
     }
 
     internal async Task CollegaVideo(RigaSessione sessione, RigaSerie serie, IReadOnlyList<string> file)
@@ -533,12 +526,10 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         int fatti = 0;
         try
         {
-            string cartella = _servizi.Archivio.LeggiCartellaVideo();
-            string nome = NomeFile.Video(sessione.Dati, serie.Dati);
             foreach (string origine in file)
             {
                 Mostra($"Copio il video {fatti + 1} di {file.Count} nella cartella dei video…", errore: false);
-                _servizi.Archivio.CollegaVideo(serie.Id, await CartellaVideo.AggiungiAsync(origine, cartella, nome));
+                await VideoSuDisco.CollegaAsync(_servizi.Archivio, sessione.Dati, serie.Dati, origine);
                 fatti++;
             }
             Mostra(fatti == 1 ? $"Video collegato alla serie {serie.Ordine}." : $"{fatti} video collegati alla serie {serie.Ordine}.",
@@ -551,6 +542,15 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         // durante la copia si può essere passati a un'altra serie
         if (SerieSelezionata?.Id == serie.Id) CaricaVideo();
         else if (Serie.FirstOrDefault(r => r.Id == serie.Id) is { } riga) riga.NumeroVideo += fatti;
+    }
+
+    /// <summary>L'utente vuole vedere il video della serie accanto ai grafici: ci pensa la sezione Analisi video.</summary>
+    public event EventHandler<(long Sessione, long Serie)>? AnalisiVideoRichiesta;
+
+    [RelayCommand]
+    private void AnalizzaVideo()
+    {
+        if (SessioneSelezionata is { } sessione && SerieSelezionata is { } serie) AnalisiVideoRichiesta?.Invoke(this, (sessione.Id, serie.Id));
     }
 
     [RelayCommand]
