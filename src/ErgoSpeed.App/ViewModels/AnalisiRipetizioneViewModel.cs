@@ -78,6 +78,7 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
     private readonly SerieSalvata _serie;
     private readonly bool _versoAlto;
     private readonly HashSet<string> _nascosti;
+    private readonly string _nomeFile;
 
     /// <summary>L'indice, da 0, della ripetizione mostrata.</summary>
     [ObservableProperty]
@@ -93,12 +94,13 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
     [ObservableProperty] private string _messaggio = "";
 
     public AnalisiRipetizioneViewModel(Servizi servizi, string titolo, SerieSalvata serie, Esercizio esercizio,
-        IReadOnlyList<RigaRipetizioneStorico> ripetizioni, int indice, ProfiloCaricoVelocita? profilo)
+        IReadOnlyList<RigaRipetizioneStorico> ripetizioni, int indice, ProfiloCaricoVelocita? profilo, string nomeFile = "Analisi")
     {
         _servizi = servizi;
         _serie = serie;
         _versoAlto = esercizio.ConcentricaVersoAlto;
         Titolo = titolo;
+        _nomeFile = nomeFile;
         _allineamento = Allineamenti[0];
         Ripetizioni = ripetizioni;
         Segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
@@ -283,6 +285,64 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
             foreach (var f in Filtri.Where(f => f.Visibile && f.Tipo != TipoFiltro.Hz10))
                 Confronta($"    con {(f.Tipo == TipoFiltro.Media5mm ? "media 5 mm" : "segnale grezzo")}", Misurato(f.Tipo, Indice), Misurato(f.Tipo, c.Indice));
         }
+    }
+
+    /// <summary>Salva in PDF quello che si vede: Da e A sono gli estremi del tempo inquadrato.</summary>
+    public void SalvaPdf(double da, double a)
+    {
+        string quali = Confronto is { } c ? $"ripetizioni {Indice + 1} e {c.Indice + 1}" : $"ripetizione {Indice + 1}";
+        var esito = Esportazione.Salva("Analisi della ripetizione in PDF", Esportazione.FiltroPdf, NomeFile.Pulito($"{_nomeFile} {quali}") + ".pdf",
+            percorso => PdfAnalisi.Salva(DatiPdf(da, a), percorso), apri: true);
+        if (esito is { } e) Messaggio = e.Testo;
+    }
+
+    public DatiAnalisi DatiPdf(double da, double a)
+    {
+        var accesi = Filtri.Where(f => f.Visibile).ToList();
+        string Quale(int indice) => InConfronto ? $"rip. {indice + 1}, " : "";
+        // tinte più scure di quelle a schermo, per il foglio bianco
+        static string Stampa(TipoFiltro tipo, bool seconda) => tipo switch
+        {
+            TipoFiltro.Hz10 => seconda ? "#C2337A" : "#2D7DD2",
+            TipoFiltro.Media5mm => seconda ? "#3F6B00" : "#D9730D",
+            _ => seconda ? "#202124" : "#8A8F95",
+        };
+        static double[] Da0(double[] tempi, double origine) => tempi.Select(t => t - origine).ToArray();
+        CurvaAnalisi Velocita(FiltroAnalisi f, int indice, double origine, bool seconda) => new(Quale(indice) + f.Nome, Stampa(f.Tipo, seconda),
+            Da0(f.Curva.TempiS, origine), f.Curva.VelocitaMs, (f.Tipo == TipoFiltro.Hz10 ? 2 : 1.2f) + (seconda ? 0.4f : 0), seconda);
+        double[] tempi = Filtri[0].Curva.TempiS, quote = Segnale.PosizioneM.Select(p => p * 1000).ToArray();
+        CurvaAnalisi Posizione(int indice, double origine, bool seconda) =>
+            new($"rip. {indice + 1}", Stampa(TipoFiltro.Hz10, seconda), Da0(tempi, origine), quote, seconda ? 2.4f : 2, seconda);
+
+        List<CurvaAnalisi> velocita = [.. accesi.Select(f => Velocita(f, Indice, OrigineS, false))];
+        List<CurvaAnalisi> posizione = [Posizione(Indice, OrigineS, false)];
+        var c = Confronto;
+        if (c is not null)
+        {
+            velocita.AddRange(accesi.Select(f => Velocita(f, c.Indice, c.OrigineS, true)));
+            posizione.Add(Posizione(c.Indice, c.OrigineS, true));
+        }
+
+        var punti = Punti.Where(p => p.Visibile).ToList();
+        IReadOnlyList<string> SenzaVuote(params string?[] celle) => celle.OfType<string>().ToList();
+        var tabellaPunti = new TabellaAnalisi(SenzaVuote("N°", "Punto", "s", c is null ? null : $"s rip. {c.Indice + 1}", "mm", "m/s"),
+            punti.Select(p => SenzaVuote($"{p.Numero}", p.Nome, p.Tempo, c is null ? null : p.TempoSeconda, p.Posizione, p.Velocita)).ToList());
+        var tabellaMisure = c is null
+            ? new TabellaAnalisi(SenzaVuote("Misura", "10 Hz", ConMedia5 ? "5 mm" : null, ConGrezzo ? "Grezzo" : null),
+                RigheMisure.Select(m => SenzaVuote(m.Nome, m.Hz10, ConMedia5 ? m.Media5 : null, ConGrezzo ? m.Grezzo : null)).ToList())
+            : new TabellaAnalisi(["Misura", $"Rip. {Indice + 1}", $"Rip. {c.Indice + 1}", "Diff."],
+                RigheMisure.Select(m => SenzaVuote(m.Nome, m.Hz10, m.Seconda, m.Differenza)).ToList());
+
+        string nota = "I tempi partono dall'inizio della ripetizione" + (c is null ? "" : $" {Indice + 1}; le due ripetizioni sono allineate su: {Allineamento.Nome}") +
+            ". Punti e misure sono a 10 Hz, come quelle salvate." + (ConMedia5 || ConGrezzo
+                ? " I valori con media 5 mm e segnale grezzo sono ricalcolati solo per confronto: lì la spinta può risultare finita troppo presto, " +
+                  "e ne risentono MPV, % propulsiva, potenza e perdita; nei salti anche spostamento, durata e V media."
+                : "");
+        return new DatiAnalisi(Titolo, c is null ? Voci[Indice] : $"Ripetizione {Indice + 1} a confronto con la {c.Indice + 1} (tratteggiata)",
+            velocita, posizione, da, a, HaIniziale && MostraIniziale ? PosizioneInizialeMm : null,
+            punti.Select(p => new PuntoAnalisi(p.Numero, p.X, p.Punto.PosizioneMm, p.Punto.VelocitaMs,
+                c?.Punti.FirstOrDefault(q => q.Tipo == p.Punto.Tipo) is { } q ? (q.TempoS - c.OrigineS, q.PosizioneMm, q.VelocitaMs) : null)).ToList(),
+            tabellaPunti, tabellaMisure, nota);
     }
 
     private string? Leggi(string chiave)

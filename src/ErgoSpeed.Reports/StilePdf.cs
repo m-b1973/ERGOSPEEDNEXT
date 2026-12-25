@@ -74,9 +74,9 @@ internal static class StilePdf
             }
         });
 
-    private static IContainer Cella(IContainer c) =>
+    public static IContainer Cella(IContainer c) =>
         c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(2).PaddingHorizontal(3);
 
-    private static IContainer CellaIntestazione(IContainer c) =>
+    public static IContainer CellaIntestazione(IContainer c) =>
         c.Background(Colors.Grey.Lighten3).PaddingVertical(3).PaddingHorizontal(3);
 }

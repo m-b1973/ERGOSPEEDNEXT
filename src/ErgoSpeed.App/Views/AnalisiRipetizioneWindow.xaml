@@ -33,7 +33,9 @@
     </Window.Resources>
     <DockPanel Margin="16,12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <Button DockPanel.Dock="Right" Content="Chiudi" IsCancel="True" Click="Chiudi_Click" MinWidth="100" Margin="16,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Chiudi" IsCancel="True" Click="Chiudi_Click" MinWidth="100" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Salva in PDF" Click="SalvaPdf_Click" Margin="16,0,0,0"
+                    ToolTip="I grafici come li vedi adesso, con i punti e le misure scelti" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="◀" Command="{Binding PrecedenteCommand}" ToolTip="Ripetizione precedente (freccia sinistra)" />
                 <ComboBox Width="250" MinHeight="36" FontSize="15" Margin="6,0,0,0" ItemsSource="{Binding Voci, Mode=OneTime}" SelectedIndex="{Binding Indice}" />

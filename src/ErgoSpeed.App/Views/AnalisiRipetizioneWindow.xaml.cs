@@ -314,5 +314,11 @@ public partial class AnalisiRipetizioneWindow : Window
         ((UIElement)((FrameworkElement)sender).Parent).RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 
+    private void SalvaPdf_Click(object sender, RoutedEventArgs e)
+    {
+        var limiti = GraficoVelocita.Plot.Axes.GetLimits();
+        _vm.SalvaPdf(limiti.Left, limiti.Right);
+    }
+
     private void Chiudi_Click(object sender, RoutedEventArgs e) => Close();
 }
