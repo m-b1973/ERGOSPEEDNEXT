@@ -266,11 +266,13 @@ public static class CapitoliGuida
             "Lo spostamento eccentrico si misura dalla posizione in piedi prima della prima discesa, non da dove finisce la ripetizione " +
             "precedente. La forza che si riesce a esprimere cambia con l'angolo delle articolazioni: due squat a profondità diverse non " +
             "sono confrontabili anche se la velocità è uguale. Nei profili e nei confronti il programma avvisa quando le profondità " +
-            "si scostano oltre la tolleranza scelta.",
+            "si scostano oltre la tolleranza scelta.\n" +
+            "Durante l'allenamento ogni ripetizione si confronta con l'obiettivo scritto o, se manca, con la prima ripetizione valida della seduta.",
             [],
             ["Tutte le ripetizioni hanno lo stesso riferimento.",
              "Si riconoscono i confronti falsati dalla profondità."],
             ["Se l'atleta non è ben dritto prima della prima discesa, tutta la serie risulta meno profonda.",
+             "Se durante la serie ci si sposta o non ci si raddrizza del tutto, lo scostamento può sbagliare di qualche centimetro.",
              "Dipende da dove si aggancia il filo: verso l'estremità del bilanciere lo spostamento può risultare più lungo [27]."],
             "Posizione iniziale come zero della serie."),
 

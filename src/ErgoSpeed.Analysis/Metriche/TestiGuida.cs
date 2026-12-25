@@ -23,6 +23,15 @@ internal static class TestiGuida
             "finisce allo stacco, perché in volo non si spinge più: è l'istante in cui la forza a terra arriva a zero (l'accelerazione " +
             "scende sotto −9,81 m/s²). Si riconosce un salto quando si sale almeno 120 mm oltre la posizione iniziale e allo stacco si va " +
             "ad almeno 1 m/s. Lo stacco è stimato dal filo, non misurato sotto i piedi.",
+        ["base_riferimento"] =
+            "Serve a vedere subito se le ripetizioni sono tutte alla stessa profondità. Se l'obiettivo è scritto prima della serie vale " +
+            "quello; se è vuoto, il riferimento lo fissa da sola la prima ripetizione valida, senza ripetizioni di prova: utile con i " +
+            "carichi molto pesanti. Se quella ripetizione viene esclusa, il riferimento passa alla successiva. Vale per tutta la seduta, cioè per le serie dello stesso " +
+            "esercizio, finché l'atleta non resta più di 30 minuti senza fare serie, di qualunque esercizio; dopo, si riparte dalla prima ripetizione. La tolleranza è di 25 mm in più o in meno e si " +
+            "cambia nelle Impostazioni. Il riquadro della posizione diventa verde quando si arriva alla profondità giusta e giallo se si " +
+            "scende troppo; il rosso compare solo quando si comincia a risalire senza esserci arrivati. Una ripetizione fuori tolleranza " +
+            "conta lo stesso, ma lo scostamento è scritto nella tabella e nel messaggio di fine serie. Esempio: riferimento 245 mm, ripetizione di 329 mm = +84, giallo; " +
+            "una di 150 mm = −95, rosso.",
         ["base_massa"] =
             "Nello squat non si solleva solo il bilanciere ma anche il proprio corpo, nella panca solo il bilanciere. La quota di " +
             "massa corporea è scritta in ogni esercizio: 1 = tutto il corpo, 0 = niente. Esempio: squat con 40 kg e atleta di " +
@@ -109,8 +118,8 @@ internal static class TestiGuida
             "riferimento può cambiare di qualche centimetro. È la misura che decide se due prove dello stesso atleta si possono " +
             "confrontare a parità di carico, perché la forza dipende dall'angolo al ginocchio. Nei Profili e nel confronto nel tempo " +
             "un carico o una sessione viene segnalato quando la sua profondità media si scosta dalla mediana degli altri di più " +
-            "della tolleranza scelta nelle Impostazioni (25 mm se non la cambi). In Allenamento ogni ripetizione si confronta con l'obiettivo di profondità o, se non è scritto, con " +
-            "la prima ripetizione valida della seduta (una nuova seduta comincia dopo 30 minuti senza serie): fuori tolleranza conta lo stesso, ma viene segnalata. Un profilo si può creare anche solo con le " +
+            "della tolleranza scelta nelle Impostazioni (25 mm se non la cambi). In Allenamento ogni ripetizione si confronta con la profondità di riferimento (vedi la voce omonima in «Come si misura»): " +
+            "fuori tolleranza conta lo stesso, ma viene segnalata. Un profilo si può creare anche solo con le " +
             "ripetizioni scese tra due profondità: il programma propone l'obiettivo di profondità dell'atleta, o la mediana della " +
             "sessione, più e meno la tolleranza.",
         ["ampiezza_ecc"] =

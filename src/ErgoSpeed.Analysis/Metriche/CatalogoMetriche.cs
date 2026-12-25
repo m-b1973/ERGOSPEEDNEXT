@@ -98,7 +98,13 @@ public static class CatalogoMetriche
         Base("base_fasi", "Salita e discesa", "Dove cominciano e finiscono le fasi di una ripetizione.",
             "tratto nello stesso verso con velocità di almeno 0,05 m/s; le soste fino a 0,10 s non lo interrompono. Vale se " +
             "dura almeno 0,15 s e 100 mm. La ripetizione conta se la salita raggiunge lo spostamento minimo dell'esercizio. Nei salti la salita finisce allo stacco",
-            "Se una ripetizione corta non viene contata, abbassare lo spostamento minimo dell'esercizio.");
+            "Lo spostamento minimo (di norma 100 mm) serve solo a evitare false registrazioni: non è la profondità da raggiungere. " +
+            "Se una ripetizione corta non viene contata, abbassarlo.");
+        Base("base_riferimento", "Profondità di riferimento", "La profondità con cui si confronta ogni ripetizione durante l'allenamento.",
+            "obiettivo scritto in Allenamento; se è vuoto, profondità della prima ripetizione valida della seduta. " +
+            "Scostamento = profondità della ripetizione − riferimento",
+            "Verde = entro la tolleranza, giallo = troppo profonda, rosso = poco profonda. La ripetizione conta in ogni caso.");
+        l[^1] = l[^1] with { DoveCompare = "in Allenamento: riquadro della posizione, tabella e messaggio di fine serie" };
         Base("base_massa", "Massa del sistema e forza", "Quanta massa si sposta davvero: serve per forza e potenza.",
             "massa m = carico + quota dell'esercizio × massa corporea; forza F = m · (a + 9,81); potenza P = F · v",
             "Aggiornare la massa corporea a ogni sessione: da lei dipendono forza e potenza.");

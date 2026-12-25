@@ -159,6 +159,8 @@ public sealed class CatalogoMetricheTest
     {
         Assert.All(CatalogoMetriche.Tutte, m => Assert.True(m.Dettagli.Length > 60, m.Id));
         Assert.Contains(CatalogoMetriche.Cerca("butterworth"), m => m.Gruppo == GruppoMetrica.Basi);
+        foreach (string parola in new[] { "seduta", "tolleranza", "giallo", "obiettivo" })
+            Assert.Contains(CatalogoMetriche.Cerca(parola), m => m.Id == "base_riferimento");
         Assert.All(CatalogoMetriche.Tutte.Where(m => m.Gruppo == GruppoMetrica.Basi), m => Assert.Null(m.Valore));
     }
 
