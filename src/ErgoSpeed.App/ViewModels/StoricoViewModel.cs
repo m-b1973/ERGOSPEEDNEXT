@@ -614,7 +614,8 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         {
             var esercizio = _servizi.Archivio.Esercizi().First(e => e.Id == serie.EsercizioId);
             var vm = new AnalisiRipetizioneViewModel(_servizi,
-                $"{sessione.Titolo} · serie {riga.Ordine}: {riga.Esercizio}, {riga.Carico}", serie, esercizio, Ripetizioni.ToList(), IndiceSelezionato);
+                $"{sessione.Titolo} · serie {riga.Ordine}: {riga.Esercizio}, {riga.Carico}", serie, esercizio, Ripetizioni.ToList(), IndiceSelezionato,
+                _servizi.Archivio.UltimoProfilo(sessione.Dati.AtletaId, serie.EsercizioId)?.CaricoVelocita);
             new Views.AnalisiRipetizioneWindow(vm) { Owner = Application.Current.MainWindow }.ShowDialog();
             // al ritorno resta scelta l'ultima ripetizione guardata
             SelezionaRipetizione(vm.Indice);

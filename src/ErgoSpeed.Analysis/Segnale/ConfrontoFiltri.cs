@@ -1,5 +1,3 @@
-using ErgoSpeed.Analysis.Ripetizioni;
-
 namespace ErgoSpeed.Analysis.Segnale;
 
 /// <summary>Modi di ricavare la velocità dai campioni. Le misure salvate usano sempre Hz10: gli altri due servono per confronto.</summary>
@@ -7,12 +5,6 @@ public enum TipoFiltro { Hz10, Media5mm, Grezzo }
 
 /// <summary>Velocità nel tempo; i passi sono regolari solo con Hz10.</summary>
 public sealed record CurvaVelocita(double[] TempiS, double[] VelocitaMs);
-
-/// <summary>Il picco della salita con un filtro: velocità e tempo dall'inversione, come in Ripetizione.TempoAlPiccoS.</summary>
-public readonly record struct PiccoSalita(double VelocitaMs, double TempoS)
-{
-    public static PiccoSalita Mancante { get; } = new(double.NaN, double.NaN);
-}
 
 public static class ConfrontoFiltri
 {
@@ -43,28 +35,26 @@ public static class ConfrontoFiltri
     }
 
     /// <summary>
-    /// Picco di ogni salita con la curva data. L'inizio e la fine della salita restano quelli delle misure salvate, così la
-    /// differenza dipende solo dal filtro.
+    /// Il segnale come sarebbe con quel filtro, a passo regolare: posizione del sensore non filtrata, velocità della curva e
+    /// accelerazione ricavata da quella velocità. Hz10 dà quello delle misure.
     /// </summary>
-    public static IReadOnlyList<PiccoSalita> Picchi(CurvaVelocita curva, IReadOnlyList<Ripetizione> ripetizioni) =>
-        ripetizioni.Select(r =>
+    public static SegnaleFiltrato Segnale(IReadOnlyList<Campione> campioni, TipoFiltro filtro)
+    {
+        const double fs = ElaborazioneSegnale.FrequenzaCampionamento;
+        if (filtro == TipoFiltro.Hz10) return ElaborazioneSegnale.Elabora(campioni);
+        var curva = Velocita(campioni, filtro);
+        if (campioni.Count < 2 || curva.TempiS.Length < 2) return SegnaleFiltrato.Vuoto;
+        var posizione = ElaborazioneSegnale.Ricampiona(campioni, fs);
+        var velocita = new double[posizione.Length];
+        int j = 0;
+        for (int i = 0; i < velocita.Length; i++)
         {
-            double inizio = r.Concentrica.InizioS, fine = inizio + r.Concentrica.DurataS;
-            if (!double.IsFinite(inizio) || !double.IsFinite(fine)) return PiccoSalita.Mancante;
-            int primo = Array.BinarySearch(curva.TempiS, inizio);
-            if (primo < 0) primo = ~primo;
-            double somma = 0, massimo = double.MinValue, minimo = double.MaxValue, tMassimo = 0, tMinimo = 0;
-            int n = 0;
-            for (int i = primo; i < curva.TempiS.Length && curva.TempiS[i] <= fine; i++, n++)
-            {
-                double v = curva.VelocitaMs[i];
-                somma += v;
-                if (v > massimo) (massimo, tMassimo) = (v, curva.TempiS[i]);
-                if (v < minimo) (minimo, tMinimo) = (v, curva.TempiS[i]);
-            }
-            if (n == 0) return PiccoSalita.Mancante;
-            // negli esercizi in cui la salita fa rientrare il filo la velocità del filo è negativa
-            var (v0, t0) = somma >= 0 ? (massimo, tMassimo) : (-minimo, tMinimo);
-            return new PiccoSalita(v0, t0 - inizio + r.AnticipoInversioneS);
-        }).ToList();
+            double t = campioni[0].TempoS + i / fs;
+            while (j < curva.TempiS.Length - 2 && curva.TempiS[j + 1] < t) j++;
+            double a = curva.TempiS[j], b = curva.TempiS[j + 1];
+            double u = b > a ? Math.Clamp((t - a) / (b - a), 0, 1) : 0;
+            velocita[i] = curva.VelocitaMs[j] + (curva.VelocitaMs[j + 1] - curva.VelocitaMs[j]) * u;
+        }
+        return new SegnaleFiltrato(campioni[0].TempoS, fs, posizione, velocita, ElaborazioneSegnale.Derivata(velocita, fs));
+    }
 }

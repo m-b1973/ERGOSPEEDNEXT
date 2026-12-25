@@ -80,16 +80,55 @@ public static class AnalisiSerie
                 ? fasi[vicina]
                 : null;
 
-            ripetizioni.Add(new Ripetizione(
-                ripetizioni.Count + 1,
-                CalcoloMisure.MisuraFase(segnale, fasi[k], p),
-                CalcoloMisure.MisuraPropulsiva(segnale, fasi[k], p, massaSistemaKg),
-                eccentrica is null ? null : CalcoloMisure.MisuraFase(segnale, eccentrica, p))
-            {
-                DinamicaConcentrica = CalcoloDinamica.Misura(segnale, fasi[k], p, massaSistemaKg),
-                DinamicaEccentrica = eccentrica is null ? null : CalcoloDinamica.Misura(segnale, eccentrica, p, massaSistemaKg),
-            });
+            ripetizioni.Add(DaFasi(segnale, ripetizioni.Count + 1, fasi[k], eccentrica, p, massaSistemaKg));
         }
+        ConPosizioneIniziale(segnale, ripetizioni, p);
+        var atterraggi = TogliAtterraggi(ripetizioni);
+        for (int i = 0; i < ripetizioni.Count; i++) ripetizioni[i] = Completa(segnale, ripetizioni[i], p, massaSistemaKg);
+        double Tempo(int i) => segnale.T0 + i / segnale.Fs;
+        return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
+            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);
+    }
+
+    /// <summary>
+    /// Le ripetizioni già riconosciute, rimisurate su un altro segnale della stessa serie con le stesse regole: inizio e fine delle
+    /// fasi, stacco e fine della spinta sono quelli che si trovano su quel segnale. Quali siano le ripetizioni non si ridecide: le
+    /// serie vecchie, divise o corrette restano com'erano. null se su quel segnale la salita non si riconosce.
+    /// </summary>
+    public static IReadOnlyList<Ripetizione?> Rimisura(SegnaleFiltrato segnale, IReadOnlyList<Ripetizione> riconosciute,
+        ParametriRilevamento p, double massaSistemaKg)
+    {
+        if (segnale.Lunghezza < 2) return riconosciute.Select(_ => (Ripetizione?)null).ToList();
+        // la serie può essere stata registrata con uno spostamento minimo più basso di quello di oggi
+        p = p with { AmpiezzaMinimaMm = Math.Min(p.AmpiezzaMinimaMm, new ParametriRilevamento().AmpiezzaMinimaMm) };
+        var fasi = RilevatoreFasi.Trova(segnale, p);
+        Fase? Corrispondente(MisureFase? f)
+        {
+            if (f is null || !double.IsFinite(f.InizioS) || !double.IsFinite(f.DurataS)) return null;
+            double da = (f.InizioS - segnale.T0) * segnale.Fs, a = da + f.DurataS * segnale.Fs;
+            double InComune(Fase x) => Math.Min(a, x.Fine) - Math.Max(da, x.Inizio);
+            return fasi.Where(x => x.Verso == f.Verso && InComune(x) > 0).MaxBy(InComune);
+        }
+        var trovate = new List<Ripetizione>();
+        foreach (var r in riconosciute)
+            if (Corrispondente(r.Concentrica) is { } salita)
+                trovate.Add(DaFasi(segnale, r.Numero, salita, Corrispondente(r.Eccentrica), p, massaSistemaKg));
+        ConPosizioneIniziale(segnale, trovate, p);
+        return riconosciute.Select(r => trovate.Find(t => t.Numero == r.Numero) is { } t ? Completa(segnale, t, p, massaSistemaKg) : null).ToList();
+    }
+
+    private static Ripetizione DaFasi(SegnaleFiltrato segnale, int numero, Fase salita, Fase? discesa, ParametriRilevamento p, double massaSistemaKg) =>
+        new(numero,
+            CalcoloMisure.MisuraFase(segnale, salita, p),
+            CalcoloMisure.MisuraPropulsiva(segnale, salita, p, massaSistemaKg),
+            discesa is null ? null : CalcoloMisure.MisuraFase(segnale, discesa, p))
+        {
+            DinamicaConcentrica = CalcoloDinamica.Misura(segnale, salita, p, massaSistemaKg),
+            DinamicaEccentrica = discesa is null ? null : CalcoloDinamica.Misura(segnale, discesa, p, massaSistemaKg),
+        };
+
+    private static void ConPosizioneIniziale(SegnaleFiltrato segnale, List<Ripetizione> ripetizioni, ParametriRilevamento p)
+    {
         var daIniziale = PosizioneIniziale.Misura(segnale, ripetizioni, p.ConcentricaVersoAlto, p.IniziaConEccentrica);
         for (int i = 0; i < ripetizioni.Count; i++)
             ripetizioni[i] = ripetizioni[i] with
@@ -99,16 +138,13 @@ public static class AnalisiSerie
                 EccentricoDaInizialeMm = daIniziale[i].Discesa,
                 ConcentricoOltreInizialeMm = daIniziale[i].Salita,
             };
-        var atterraggi = TogliAtterraggi(ripetizioni);
-        for (int i = 0; i < ripetizioni.Count; i++)
-            ripetizioni[i] = Salto.FinoAlloStacco(segnale, ripetizioni[i], p, massaSistemaKg) with
-            {
-                AnticipoInversioneS = Inversione.AnticipoS(segnale, ripetizioni[i], p.ConcentricaVersoAlto),
-            };
-        double Tempo(int i) => segnale.T0 + i / segnale.Fs;
-        return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
-            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);
     }
+
+    private static Ripetizione Completa(SegnaleFiltrato segnale, Ripetizione r, ParametriRilevamento p, double massaSistemaKg) =>
+        Salto.FinoAlloStacco(segnale, r, p, massaSistemaKg) with
+        {
+            AnticipoInversioneS = Inversione.AnticipoS(segnale, r, p.ConcentricaVersoAlto),
+        };
 
     /// <summary>Quota della profondità abituale sotto la quale, dopo un salto, ci si sta solo ammortizzando (nelle prove 0,3–0,45).</summary>
     private const double QuotaAmmortizzata = 0.6;

@@ -3,9 +3,11 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErgoSpeed.Analysis.Metriche;
+using ErgoSpeed.Analysis.Profili;
 using ErgoSpeed.Analysis.Ripetizioni;
 using ErgoSpeed.Analysis.Segnale;
 using ErgoSpeed.Data;
+using ErgoSpeed.Live;
 using ErgoSpeed.Reports;
 using Microsoft.Data.Sqlite;
 
@@ -13,7 +15,7 @@ namespace ErgoSpeed.App.ViewModels;
 
 /// <summary>Una curva di velocità che si può accendere o spegnere.</summary>
 public sealed partial class FiltroAnalisi(TipoFiltro tipo, string nome, string breve, string colore, string coloreSeconda, CurvaVelocita curva,
-    IReadOnlyList<PiccoSalita> picchi) : ObservableObject
+    IReadOnlyList<ContestoMetrica?> misure) : ObservableObject
 {
     public TipoFiltro Tipo => tipo;
     public string Nome => nome;
@@ -22,7 +24,8 @@ public sealed partial class FiltroAnalisi(TipoFiltro tipo, string nome, string b
     /// <summary>Lo stesso filtro sulla ripetizione di confronto.</summary>
     public string ColoreSeconda => coloreSeconda;
     public CurvaVelocita Curva => curva;
-    public IReadOnlyList<PiccoSalita> Picchi => picchi;
+    /// <summary>Le misure di ogni ripetizione con questo filtro: a 10 Hz quelle salvate; null dove la salita non si riconosce.</summary>
+    public IReadOnlyList<ContestoMetrica?> Misure => misure;
     [ObservableProperty] private bool _visibile;
 
     /// <summary>Numeri delle due ripetizioni accanto ai colori; vuoti senza confronto.</summary>
@@ -45,7 +48,7 @@ public sealed partial class RigaPunto(int numero, PuntoChiave punto, double orig
     [ObservableProperty] private bool _visibile = visibile;
 }
 
-/// <summary>Una misura: a 10 Hz è quella salvata; gli altri filtri solo per il picco di velocità, che cambia davvero.</summary>
+/// <summary>Una misura: a 10 Hz è quella salvata; con gli altri filtri è ricalcolata da capo, solo per confronto.</summary>
 public sealed record RigaMisura(string Nome, string Hz10, string Media5, string Grezzo, string Seconda, string Differenza, string Spiegazione);
 
 /// <summary>La ripetizione sovrapposta; i punti sono a 10 Hz. OrigineS è l'istante della serie che cade sullo zero del grafico.</summary>
@@ -90,7 +93,7 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
     [ObservableProperty] private string _messaggio = "";
 
     public AnalisiRipetizioneViewModel(Servizi servizi, string titolo, SerieSalvata serie, Esercizio esercizio,
-        IReadOnlyList<RigaRipetizioneStorico> ripetizioni, int indice)
+        IReadOnlyList<RigaRipetizioneStorico> ripetizioni, int indice, ProfiloCaricoVelocita? profilo)
     {
         _servizi = servizi;
         _serie = serie;
@@ -100,7 +103,11 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
         Ripetizioni = ripetizioni;
         Segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
 
-        var misure = ripetizioni.Select(r => r.Misure).ToList();
+        // serie intera: profondità e perdita dipendono anche dalle altre ripetizioni
+        var salvate = serie.Ripetizioni.Select(r => r.Misure).ToList();
+        double massaCorporea = ripetizioni[0].Contesto.MassaCorporeaKg;
+        double massaSistema = serie.CaricoKg + esercizio.QuotaMassaCorporea * massaCorporea;
+        var parametri = ParametriEsercizio.Da(esercizio, servizi.Archivio.LeggiRilevamento());
         var scelti = Leggi(ChiaveFiltri)?.Split(';');
         foreach (var (tipo, nome, breve, colore, coloreSeconda) in new[]
                  {
@@ -112,7 +119,11 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
             var curva = tipo == TipoFiltro.Hz10
                 ? new CurvaVelocita(Enumerable.Range(0, Segnale.Lunghezza).Select(Segnale.Tempo).ToArray(), Segnale.VelocitaMs)
                 : ConfrontoFiltri.Velocita(serie.Campioni, tipo);
-            var f = new FiltroAnalisi(tipo, nome, breve, colore, coloreSeconda, curva, ConfrontoFiltri.Picchi(curva, misure))
+            IReadOnlyList<ContestoMetrica?> misure = tipo == TipoFiltro.Hz10
+                ? ripetizioni.Select(r => (ContestoMetrica?)r.Contesto).ToList()
+                : ContestiMetriche.Rimisurate(serie, AnalisiSerie.Rimisura(ConfrontoFiltri.Segnale(serie.Campioni, tipo), salvate, parametri, massaSistema),
+                    massaCorporea, profilo, esercizio.MvtMs);
+            var f = new FiltroAnalisi(tipo, nome, breve, colore, coloreSeconda, curva, misure)
             {
                 Visibile = scelti?.Contains(tipo.ToString()) ?? true,
             };
@@ -257,23 +268,20 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
             // la differenza si fa sui numeri arrotondati, così torna con quelli che si leggono accanto
             int decimali = formato.Contains('.') ? formato.Length - formato.IndexOf('.') - 1 : 0;
             double Letto(double v) => Math.Round(v, decimali, MidpointRounding.AwayFromZero);
-            double Misurato(int indice) => Letto(m.Valore!(Ripetizioni[indice].Contesto));
-            double ConFiltro(FiltroAnalisi f, int indice) => Letto(id == "v_picco" ? f.Picchi[indice].VelocitaMs : f.Picchi[indice].TempoS);
-            bool cambia = id is "v_picco" or "tempo_picco_v";
+            double Misurato(TipoFiltro tipo, int indice) => Filtri.First(f => f.Tipo == tipo).Misure[indice] is { } x ? Letto(m.Valore!(x)) : double.NaN;
             if (Confronto is not { } c)
             {
-                string Con(TipoFiltro tipo) => cambia ? Formato.Num(ConFiltro(Filtri.First(f => f.Tipo == tipo), Indice), formato) : "";
-                RigheMisure.Add(new RigaMisura(m.Intestazione, Formato.Num(Misurato(Indice), formato), Con(TipoFiltro.Media5mm),
+                string Con(TipoFiltro tipo) => Formato.Num(Misurato(tipo, Indice), formato);
+                RigheMisure.Add(new RigaMisura(m.Intestazione, Con(TipoFiltro.Hz10), Con(TipoFiltro.Media5mm),
                     Con(TipoFiltro.Grezzo), "", "", m.Spiegazione));
                 continue;
             }
             void Confronta(string nome, double prima, double seconda) =>
                 RigheMisure.Add(new RigaMisura(nome, Formato.Num(prima, formato), "", "", Formato.Num(seconda, formato),
                     Formato.Num(Math.Round(seconda - prima, decimali), $"+{formato};−{formato};{formato}"), m.Spiegazione));
-            Confronta(m.Intestazione, Misurato(Indice), Misurato(c.Indice));
-            if (!cambia) continue;
+            Confronta(m.Intestazione, Misurato(TipoFiltro.Hz10, Indice), Misurato(TipoFiltro.Hz10, c.Indice));
             foreach (var f in Filtri.Where(f => f.Visibile && f.Tipo != TipoFiltro.Hz10))
-                Confronta($"    con {(f.Tipo == TipoFiltro.Media5mm ? "media 5 mm" : "segnale grezzo")}", ConFiltro(f, Indice), ConFiltro(f, c.Indice));
+                Confronta($"    con {(f.Tipo == TipoFiltro.Media5mm ? "media 5 mm" : "segnale grezzo")}", Misurato(f.Tipo, Indice), Misurato(f.Tipo, c.Indice));
         }
     }
 

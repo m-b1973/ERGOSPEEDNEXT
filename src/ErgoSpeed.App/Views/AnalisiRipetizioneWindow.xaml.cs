@@ -73,7 +73,7 @@ public partial class AnalisiRipetizioneWindow : Window
         velocita.Clear();
         posizione.Clear();
         _numeri.Clear();
-        // con due ripetizioni le colonne sono quelle; gli altri filtri diventano righe del picco
+        // con due ripetizioni le colonne sono quelle; gli altri filtri diventano righe sotto ogni misura
         var seconda = _vm.Confronto;
         ColonnaMedia5.Visibility = Se(_vm.ConMedia5 && seconda is null);
         ColonnaGrezzo.Visibility = Se(_vm.ConGrezzo && seconda is null);

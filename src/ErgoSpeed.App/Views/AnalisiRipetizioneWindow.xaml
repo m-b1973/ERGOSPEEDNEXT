@@ -86,7 +86,7 @@
         </DockPanel>
 
         <TextBlock DockPanel.Dock="Bottom" FontSize="13" Foreground="{StaticResource TestoSecondario}" TextWrapping="Wrap" Margin="0,8,0,0"
-                   Text="Rotellina: ingrandisce. Trascinando: sposta. I tempi partono dall'inizio della ripetizione. Punti e misure sono a 10 Hz, come quelle salvate; gli altri filtri servono per confronto e cambiano solo il picco di velocità." />
+                   Text="Rotellina: ingrandisce. Trascinando: sposta. I tempi partono dall'inizio della ripetizione. I punti e le misure salvate sono a 10 Hz. Le misure con 5 mm e grezzo sono ricalcolate per intero con quel filtro, solo per confronto: lì l'accelerazione è molto disturbata e la spinta può risultare finita troppo presto. Ne risentono MPV, % propulsiva, potenza e perdita; nei salti anche spostamento, durata e V media." />
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Messaggio}" Foreground="{StaticResource Giallo}" FontSize="14" TextWrapping="Wrap" />
 
         <ScrollViewer DockPanel.Dock="Right" Width="470" Margin="14,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">

@@ -32,4 +32,32 @@ public static class ContestiMetriche
         }
         return esito;
     }
+
+    /// <summary>
+    /// Le stesse ripetizioni rimisurate con un altro filtro, solo per confronto; null dove non si riconoscono. Anche la perdita si
+    /// rifà con quelle velocità: rispetto alla migliore fino a lì o, se la serie seguiva un profilo, alla stessa velocità prevista.
+    /// </summary>
+    public static IReadOnlyList<ContestoMetrica?> Rimisurate(SerieSalvata serie, IReadOnlyList<Ripetizione?> misure,
+        double massaCorporeaKg, ProfiloCaricoVelocita? profilo, double mvtMs)
+    {
+        var trovate = new List<RipetizioneArchiviata>();
+        double migliore = 0;
+        for (int i = 0; i < misure.Count; i++)
+        {
+            if (misure[i] is not { } m) continue;
+            var salvata = serie.Ripetizioni[i];
+            double? perdita = null;
+            if (!salvata.Esclusa && salvata.Perdita is { } p)
+            {
+                double v = m.Valore(serie.Metrica);
+                migliore = Math.Max(migliore, v);
+                double riferimento = serie.Riferimento == "profilo" ? salvata.Misure.Valore(serie.Metrica) / (1 - p) : migliore;
+                perdita = riferimento > 0 ? (riferimento - v) / riferimento : 0;
+            }
+            trovate.Add(new RipetizioneArchiviata(m, salvata.Esclusa, perdita));
+        }
+        var contesti = DelleRipetizioni(trovate, serie.Metrica, massaCorporeaKg, profilo, mvtMs);
+        int k = 0;
+        return misure.Select(m => m is null ? null : contesti[k++]).ToList();
+    }
 }
