@@ -38,11 +38,11 @@ public sealed record Ripetizione(int Numero, MisureFase Concentrica, MisurePropu
 }
 
 /// <summary>
-/// Ripetizioni di una serie e, a parte, i movimenti che non contano (inizio e fine in secondi): le salite iniziali e gli
-/// atterraggi ammortizzati dopo un salto.
+/// Ripetizioni di una serie e, a parte, i movimenti che non contano (inizio e fine in secondi): le salite iniziali, gli
+/// atterraggi ammortizzati dopo un salto e le ripetizioni sotto lo spostamento minimo dell'esercizio.
 /// </summary>
 public sealed record EsitoAnalisi(IReadOnlyList<Ripetizione> Ripetizioni, IReadOnlyList<(double InizioS, double FineS)> SaliteIniziali,
-    IReadOnlyList<(double InizioS, double FineS)> Atterraggi);
+    IReadOnlyList<(double InizioS, double FineS)> Atterraggi, IReadOnlyList<(double InizioS, double FineS)> SottoMinimo);
 
 public static class AnalisiSerie
 {
@@ -84,10 +84,11 @@ public static class AnalisiSerie
         }
         ConPosizioneIniziale(segnale, ripetizioni, p);
         var atterraggi = TogliAtterraggi(ripetizioni);
+        var sottoMinimo = TogliSottoMinimo(ripetizioni, p);
         for (int i = 0; i < ripetizioni.Count; i++) ripetizioni[i] = Completa(segnale, ripetizioni[i], p, massaSistemaKg);
         double Tempo(int i) => segnale.T0 + i / segnale.Fs;
         return new EsitoAnalisi(ripetizioni, fasi.Take(prima).Where(f => f.Verso == VersoFase.Concentrica)
-            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi);
+            .Select(f => (Tempo(f.Inizio), Tempo(f.Fine))).ToList(), atterraggi, sottoMinimo);
     }
 
     /// <summary>
@@ -99,8 +100,6 @@ public static class AnalisiSerie
         ParametriRilevamento p, double massaSistemaKg)
     {
         if (segnale.Lunghezza < 2) return riconosciute.Select(_ => (Ripetizione?)null).ToList();
-        // la serie può essere stata registrata con uno spostamento minimo più basso di quello di oggi
-        p = p with { AmpiezzaMinimaMm = Math.Min(p.AmpiezzaMinimaMm, new ParametriRilevamento().AmpiezzaMinimaMm) };
         var fasi = RilevatoreFasi.Trova(segnale, p);
         Fase? Corrispondente(MisureFase? f)
         {
@@ -171,6 +170,18 @@ public static class AnalisiSerie
         return tolti;
     }
 
+    /// <summary>
+    /// Toglie le ripetizioni con la salita più corta dello spostamento minimo dell'esercizio, rinumera le altre e restituisce
+    /// gli intervalli tolti. Va dopo la posizione iniziale e gli atterraggi, che si riconoscono da tutti i movimenti.
+    /// </summary>
+    private static List<(double InizioS, double FineS)> TogliSottoMinimo(List<Ripetizione> ripetizioni, ParametriRilevamento p)
+    {
+        var tolti = ripetizioni.Where(r => r.Concentrica.AmpiezzaMm < p.AmpiezzaMinimaMm).ToList();
+        ripetizioni.RemoveAll(tolti.Contains);
+        for (int i = 0; i < ripetizioni.Count; i++) ripetizioni[i] = ripetizioni[i] with { Numero = i + 1 };
+        return tolti.Select(IntervalloRipetizione.Di).ToList();
+    }
+
     /// <summary>Sosta minima tra la salita per mettersi in posizione e la prima ripetizione.</summary>
     private const double SostaInPosizioneS = 1;
 
@@ -182,7 +193,8 @@ public static class AnalisiSerie
     private static int PrimaFaseUtile(SegnaleFiltrato s, IReadOnlyList<Fase> fasi, ParametriRilevamento p)
     {
         if (p.IniziaConEccentrica) return fasi.TakeWhile(f => f.Verso != VersoFase.Eccentrica).Count();
-        var salite = Enumerable.Range(0, fasi.Count).Where(i => fasi[i].Verso == VersoFase.Concentrica).ToList();
+        var salite = Enumerable.Range(0, fasi.Count).Where(i => fasi[i].Verso == VersoFase.Concentrica
+            && Math.Abs(s.PosizioneM[fasi[i].Fine] - s.PosizioneM[fasi[i].Inizio]) * 1000 >= p.AmpiezzaMinimaMm).ToList();
         int prima = 0;
         for (; prima + 1 < salite.Count; prima++)
         {

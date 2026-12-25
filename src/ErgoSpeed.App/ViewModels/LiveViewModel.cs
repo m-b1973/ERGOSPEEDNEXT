@@ -18,7 +18,7 @@ namespace ErgoSpeed.App.ViewModels;
 
 /// <summary>
 /// Dati del grafico a barre. Colori: uno per ripetizione (null = esclusa); conta solo con la velocità, le altre misure
-/// hanno il colore della fase. Linea: soglia di perdita oppure obiettivo di profondità.
+/// hanno il colore della fase. Linea: soglia di perdita oppure profondità di riferimento.
 /// </summary>
 public sealed record DatiBarre(MisuraBarre Misura, IReadOnlyList<double> Valori, IReadOnlyList<ColoreZona?> Colori, double? Linea);
 
@@ -56,8 +56,15 @@ public sealed class RigaRipetizione(RipetizioneDalVivo r, ContestoMetrica c, boo
     public int Numero => r.Numero;
     public Ripetizione Misure => r.Misure;
     public IReadOnlyDictionary<string, string> Testi { get; } = CatalogoMetriche.DiRipetizione.ToDictionary(m => m.Id,
-        m => m.Id == "perdita" ? provvisoria ? "provvisoria" : TestoPerdita(r, m, c) : Formato.Num(m.Valore!(c), m.Formato));
+        m => m.Id == "perdita" ? provvisoria ? "provvisoria" : TestoPerdita(r, m, c)
+            : Formato.Num(m.Valore!(c), m.Formato) + (r.FuoriProfondita && m.Id == IdProfondita(r.Misure) ? $" ({Scostamento(r)})" : ""));
     public Brush Colore => r.Esclusa || provvisoria ? Colori.TestoSecondario : Colori.Zona(r.Perdita?.Colore);
+
+    /// <summary>Colonna con la profondità confrontata con il riferimento: la salita negli esercizi che cominciano da lì.</summary>
+    private static string IdProfondita(Ripetizione r) => double.IsFinite(r.EccentricoDaInizialeMm) ? "da_iniziale_ecc" : "ampiezza";
+
+    public static string Scostamento(RipetizioneDalVivo r) =>
+        (r.ScostamentoMm > 0 ? "+" : "") + Formato.Num(r.ScostamentoMm ?? 0, "0");
 
     private static string TestoPerdita(RipetizioneDalVivo r, DefinizioneMetrica m, ContestoMetrica c) =>
         r.Esclusa ? "esclusa" : r.Perdita is null ? "" : Formato.Num(m.Valore!(c), m.Formato) + "%";
@@ -67,8 +74,6 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 {
     public const double SecondiTraccia = 6;
     private const string ChiaveBarre = "Allenamento.MisuraBarre";
-    /// <summary>Precisione della misura (§5): a meno di 2 mm dall'obiettivo la profondità vale come raggiunta.</summary>
-    private const double TolleranzaObiettivoMm = 2;
 
     private readonly Servizi _servizi;
     private readonly DispatcherTimer _timer;
@@ -80,7 +85,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private double? _massaLetta;
     private Esercizio? _esercizioSerie;
     private HashSet<long>? _atletiPrimaDelNuovo;
-    private double? _obiettivoMm;
+    private RiferimentoProfondita? _riferimentoMostrato;
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
 
     [ObservableProperty] private Atleta? _atletaSelezionato;
@@ -214,6 +219,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
     /// <summary>Atterraggi ammortizzati dopo un salto, che non contano, da segnare nella traccia.</summary>
     public IReadOnlyList<(double InizioS, double FineS)> Atterraggi => _serie?.Atterraggi ?? [];
+
+    /// <summary>Ripetizioni più corte dello spostamento minimo dell'esercizio, che non contano, da segnare nella traccia.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> SottoMinimo => _serie?.SottoMinimo ?? [];
 
     /// <summary>Zero della posizione nella traccia: lo stesso del display.</summary>
     public double OffsetPosizioneMm => _serie?.ZeroMm ?? 0;
@@ -465,10 +473,10 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
 
             var preferenze = _servizi.Archivio.LeggiPreferenze();
             _segnaleAcustico = preferenze.SegnaleAcustico;
-            var serie = await _sessione.AvviaSerieAsync(esercizio, carico, preferenze);
+            var serie = await _sessione.AvviaSerieAsync(esercizio, carico, preferenze, obiettivo);
             _serie = serie;
             _esercizioSerie = esercizio;
-            _obiettivoMm = obiettivo;
+            _riferimentoMostrato = serie.Riferimento;
             TracciaFerma = false;
             MostraPosizione(serie.Posizione);
             serie.RipetizioniAggiornate += (_, r) => SulThreadGrafico(() =>
@@ -488,7 +496,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             SerieInCorso = true;
             MostraMessaggio(zona is not null && serie.Impostazioni.ZonaObiettivo is null
                     ? "Zona obiettivo non applicata: serve un profilo carico-velocità valido per questo esercizio (schermata Profili)."
-                    : "Serie in corso: premi FERMA SERIE o la barra spaziatrice alla fine.", errore: false);
+                    : "Serie in corso: premi FERMA SERIE o la barra spaziatrice alla fine. " + TestoRiferimento(serie), errore: false);
             _tick = 0;
             _timer.Start();
         }
@@ -549,19 +557,47 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
     private void MostraPosizione(StatoPosizione stato)
     {
         ProfonditaTesto = Formato.Num(stato.Mm ?? double.NaN, "0");
-        bool raggiunto = Math.Abs(stato.EstremoMm ?? 0) >= _obiettivoMm - TolleranzaObiettivoMm;
-        SfondoProfondita = raggiunto ? Colori.Verde : Colori.Pannello;
-        ColoreProfondita = raggiunto ? Colori.TestoSuColore : Colori.Testo;
+        var riferimento = _serie?.Riferimento;
+        StatoProfondita? raggiunta = riferimento is not null && stato.EstremoMm is { } punto
+            ? riferimento.Stato(Math.Abs(punto), _serie!.Impostazioni.TolleranzaProfonditaMm) : null;
+        // scendendo si è sempre sopra il riferimento: il rosso si decide solo quando si comincia a risalire
+        SfondoProfondita = raggiunta switch
+        {
+            StatoProfondita.Raggiunta => Colori.Verde,
+            StatoProfondita.Oltre => Colori.Giallo,
+            StatoProfondita.NonRaggiunta when !stato.InCorso => Colori.Rosso,
+            _ => Colori.Pannello,
+        };
+        ColoreProfondita = SfondoProfondita != Colori.Pannello ? Colori.TestoSuColore : Colori.Testo;
         var parti = new List<string>();
         if (stato.EstremoMm is { } estremo)
             parti.Add($"punto più {(estremo < 0 ? "basso" : "alto")} {Formato.Num(estremo, "0")}");
-        if (_obiettivoMm is { } mm && _serie is not null)
+        if (riferimento is not null)
         {
-            string obiettivo = Formato.Num(InseguitoreMovimento.VersoPartenza(_serie.Impostazioni.Parametri) * mm, "0");
-            parti.Add(raggiunto ? $"obiettivo {obiettivo} raggiunto"
-                : stato.EstremoMm is { } e ? $"mancano {Formato.Num(mm - Math.Abs(e), "0")} a {obiettivo}" : $"obiettivo {obiettivo}");
+            string nome = (riferimento.Origine == OrigineRiferimento.Obiettivo ? "obiettivo " : "riferimento ") +
+                          Formato.Num(InseguitoreMovimento.VersoPartenza(_serie!.Impostazioni.Parametri) * riferimento.Mm, "0");
+            double scarto = Math.Abs(stato.EstremoMm ?? 0) - riferimento.Mm;
+            parti.Add(raggiunta switch
+            {
+                null => nome,
+                StatoProfondita.Raggiunta => nome + " raggiunto",
+                StatoProfondita.Oltre => $"{nome} superato di {Formato.Num(scarto, "0")}",
+                _ => $"mancano {Formato.Num(-scarto, "0")}, {nome}",
+            });
         }
         ProfonditaDettaglio = string.Join(" · ", parti);
+    }
+
+    private static string TestoRiferimento(SerieDalVivo serie)
+    {
+        if (serie.Riferimento is not { } r) return "La profondità di riferimento sarà quella della prima ripetizione.";
+        string origine = r.Origine switch
+        {
+            OrigineRiferimento.Obiettivo => "obiettivo scritto",
+            OrigineRiferimento.Seduta => "prima ripetizione della seduta",
+            _ => "prima ripetizione",
+        };
+        return $"Profondità di riferimento: {Formato.Num(r.Mm, "0")} ± {Formato.Num(serie.Impostazioni.TolleranzaProfonditaMm, "0")} mm ({origine}).";
     }
 
     private static string TitoloMetrica(MetricaPrincipale m) =>
@@ -585,7 +621,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         }
         else
         {
-            MostraMessaggio($"Serie {r.Numero} salvata: {valide} ripetizioni.", errore: false);
+            var fuori = r.Esito.Ripetizioni.Where(x => x.FuoriProfondita).Select(x => $"{x.Numero} ({RigaRipetizione.Scostamento(x)})").ToList();
+            MostraMessaggio($"Serie {r.Numero} salvata: {valide} ripetizioni." + (fuori.Count == 0 ? ""
+                : $" Fuori dalla profondità di riferimento, in mm: {string.Join(", ", fuori)}."), errore: false);
         }
     }
 
@@ -612,20 +650,30 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         Righe.Clear();
         for (int i = 0; i < ripetizioni.Count; i++) Righe.Add(new RigaRipetizione(ripetizioni[i], contesti[i], provvisoria));
 
+        // il riferimento nasce dalla prima ripetizione, e cambia se la si esclude
+        if (_serie is { InCorso: true } inCorso && inCorso.Riferimento != _riferimentoMostrato)
+        {
+            _riferimentoMostrato = inCorso.Riferimento;
+            MostraMessaggio(TestoRiferimento(inCorso), errore: false);
+        }
+
         var ultima = ripetizioni.LastOrDefault(r => !r.Esclusa);
         AggiornaValori();
         if (ultima is null)
         {
             ValoreGrande = "–";
             ColoreGrande = Colori.Accento;
-            DettaglioRipetizione = _serie is { SaliteIniziali.Count: > 0 } && ripetizioni.Count == 0 ? "Salita iniziale: non conta" : "";
+            DettaglioRipetizione = _serie is { SottoMinimo.Count: > 0 } corta
+                ? $"Non contata: salita sotto il minimo di {corta.Impostazioni.Parametri.AmpiezzaMinimaMm:0} mm"
+                : _serie is { SaliteIniziali.Count: > 0 } && ripetizioni.Count == 0 ? "Salita iniziale: non conta" : "";
             PerditaTesto = "";
         }
         else
         {
             ValoreGrande = ultima.Misure.Valore(metrica).ToString("0.00", CultureInfo.CurrentCulture);
             ColoreGrande = Colori.Zona(ultima.Perdita?.Colore);
-            DettaglioRipetizione = $"Ripetizione {ultima.Numero}" + (provvisoria ? " (provvisoria)" : "");
+            DettaglioRipetizione = $"Ripetizione {ultima.Numero}" + (provvisoria ? " (provvisoria)" : "") +
+                (ultima.FuoriProfondita ? $" · profondità {RigaRipetizione.Scostamento(ultima)} mm" : "");
             string riferimento = ultima.Perdita?.Tipo == TipoRiferimento.Profilo
                 ? $"rif. profilo {_sessione?.ProfiloSerieCorrente?.Data.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture)}"
                 : "rif. serie";
@@ -643,9 +691,9 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         {
             "velocita" => _ripetizioni.LastOrDefault(r => !r.Esclusa)?.Perdita is { } q && _serie is not null
                 ? q.RiferimentoMs * (1 - _serie.Impostazioni.Perdita.Soglia) : null,
-            // l'obiettivo si misura dalla posizione iniziale
-            "da_iniziale_ecc" => _obiettivoMm,
-            "ampiezza_ecc" when !IniziaInDiscesa => _obiettivoMm,
+            // si misura dalla posizione iniziale; negli esercizi che iniziano in salita è la strada della salita
+            "da_iniziale_ecc" when IniziaInDiscesa => _serie?.Riferimento?.Mm,
+            "ampiezza" or "ampiezza_ecc" when !IniziaInDiscesa => _serie?.Riferimento?.Mm,
             _ => null,
         };
         UltimeBarre = new DatiBarre(misura, _ripetizioni.Select(r => Valore(r.Misure)).ToList(),

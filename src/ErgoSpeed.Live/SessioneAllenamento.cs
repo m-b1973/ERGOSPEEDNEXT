@@ -83,7 +83,9 @@ public sealed class SessioneAllenamento
     public event EventHandler<SerieRegistrata>? SerieSalvata;
     public event EventHandler<ErroreSalvataggio>? ErroreSalvataggio;
 
-    public async Task<SerieDalVivo> AvviaSerieAsync(Esercizio esercizio, double caricoKg, Preferenze preferenze)
+    /// <summary>Senza obiettivo di profondità il riferimento è la prima ripetizione valida della seduta (vedi SerieDalVivo.Riferimento).</summary>
+    public async Task<SerieDalVivo> AvviaSerieAsync(Esercizio esercizio, double caricoKg, Preferenze preferenze,
+        double? obiettivoProfonditaMm = null)
     {
         if (SerieCorrente is { InCorso: true }) throw new InvalidOperationException("C'è già una serie in corso.");
         if (!(caricoKg >= 0 && caricoKg <= 1000))
@@ -97,9 +99,13 @@ public sealed class SessioneAllenamento
         if (ZonaObiettivoPercento is { } z && profilo?.CaricoVelocita is { } cv && cv.Metrica == preferenze.Metrica
             && cv.R2 >= preferenze.R2Minimo)
             zona = cv.IntervalloVelocita(z.MinPercento, z.MaxPercento);
+        var profondita = obiettivoProfonditaMm is { } obiettivo ? new RiferimentoProfondita(obiettivo, OrigineRiferimento.Obiettivo)
+            : _archivio.PrimaProfonditaDelGiorno(Atleta.Id, esercizio, _adesso()) is { } prima
+                ? new RiferimentoProfondita(prima, OrigineRiferimento.Seduta) : null;
         var impostazioni = new ImpostazioniSerie(parametri, caricoKg,
             caricoKg + esercizio.QuotaMassaCorporea * MassaCorporeaKg, preferenze.Metrica,
-            new ImpostazioniPerdita(soglia, R2Minimo: preferenze.R2Minimo), profilo?.CaricoVelocita, zona);
+            new ImpostazioniPerdita(soglia, R2Minimo: preferenze.R2Minimo), profilo?.CaricoVelocita, zona,
+            profondita, preferenze.ToleranzaProfonditaMm);
         long? profiloId = profilo?.Id;
 
         var serie = new SerieDalVivo(_sensore, impostazioni, _orologioSerie);

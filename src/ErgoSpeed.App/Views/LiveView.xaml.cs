@@ -190,7 +190,7 @@ public partial class LiveView : UserControl
                 var (da, a) = IntervalloRipetizione.Di(scelta.Misure);
                 if (a >= traccia[0].TempoS && da <= traccia[^1].TempoS) InterazioneGrafici.Evidenzia(plot, da, a);
             }
-            foreach (var (da, a) in _vm is null ? [] : _vm.SaliteIniziali.Concat(_vm.Atterraggi))
+            foreach (var (da, a) in _vm is null ? [] : _vm.SaliteIniziali.Concat(_vm.Atterraggi).Concat(_vm.SottoMinimo))
                 if (a > traccia[0].TempoS && da < traccia[^1].TempoS)
                     InterazioneGrafici.Evidenzia(plot, Math.Max(da, traccia[0].TempoS), Math.Min(a, traccia[^1].TempoS));
             double offset = _vm?.OffsetPosizioneMm ?? 0;
@@ -228,6 +228,7 @@ public partial class LiveView : UserControl
         }
         foreach (var (da, a) in _vm.SaliteIniziali) Scrivi("non conta", (da + a) / 2, Arancione);
         foreach (var (da, a) in _vm.Atterraggi) Scrivi("atterraggio", (da + a) / 2, Arancione, inBasso: true); // in alto coprirebbe il numero del salto
+        foreach (var (da, a) in _vm.SottoMinimo) Scrivi("sotto il minimo", (da + a) / 2, Arancione);
         foreach (var riga in _vm.Righe)
             Scrivi(riga.Numero.ToString(System.Globalization.CultureInfo.CurrentCulture),
                 riga.Misure.Concentrica.InizioS + riga.Misure.Concentrica.DurataS / 2, Testo);

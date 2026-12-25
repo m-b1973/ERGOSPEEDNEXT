@@ -21,7 +21,7 @@ internal static class TestiGuida
             "discesa, come lo squat, non conta nemmeno la salita fatta prima della prima discesa. Nelle " +
             "trazioni non conta la salita per raggiungere la sbarra, se poi si resta appesi almeno un secondo. Nei salti la salita " +
             "finisce allo stacco, perché in volo non si spinge più: è l'istante in cui la forza a terra arriva a zero (l'accelerazione " +
-            "scende sotto −9,81 m/s²). Si riconosce un salto quando si sale almeno 100 mm oltre la posizione iniziale e allo stacco si va " +
+            "scende sotto −9,81 m/s²). Si riconosce un salto quando si sale almeno 120 mm oltre la posizione iniziale e allo stacco si va " +
             "ad almeno 1 m/s. Lo stacco è stimato dal filo, non misurato sotto i piedi.",
         ["base_massa"] =
             "Nello squat non si solleva solo il bilanciere ma anche il proprio corpo, nella panca solo il bilanciere. La quota di " +
@@ -109,7 +109,8 @@ internal static class TestiGuida
             "riferimento può cambiare di qualche centimetro. È la misura che decide se due prove dello stesso atleta si possono " +
             "confrontare a parità di carico, perché la forza dipende dall'angolo al ginocchio. Nei Profili e nel confronto nel tempo " +
             "un carico o una sessione viene segnalato quando la sua profondità media si scosta dalla mediana degli altri di più " +
-            "della tolleranza scelta nelle Impostazioni (30 mm se non la cambi). Un profilo si può creare anche solo con le " +
+            "della tolleranza scelta nelle Impostazioni (25 mm se non la cambi). In Allenamento ogni ripetizione si confronta con l'obiettivo di profondità o, se non è scritto, con " +
+            "la prima ripetizione valida della seduta: fuori tolleranza conta lo stesso, ma viene segnalata. Un profilo si può creare anche solo con le " +
             "ripetizioni scese tra due profondità: il programma propone l'obiettivo di profondità dell'atleta, o la mediana della " +
             "sessione, più e meno la tolleranza.",
         ["ampiezza_ecc"] =

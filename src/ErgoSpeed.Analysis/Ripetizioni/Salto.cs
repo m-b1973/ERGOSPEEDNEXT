@@ -5,8 +5,11 @@ namespace ErgoSpeed.Analysis.Ripetizioni;
 /// <summary>Nei salti la salita (concentrica) finisce allo stacco: in volo non si spinge più.</summary>
 public static class Salto
 {
-    /// <summary>Oltre questa altezza sulla posizione iniziale è un salto: gli squat, anche finendo sulle punte, restano sotto 60 mm.</summary>
-    public const double AltezzaMinimaMm = 100;
+    /// <summary>
+    /// Oltre questa altezza sulla posizione iniziale è un salto. Nelle prove gli squat veloci finiti sulle punte arrivano a
+    /// 107 mm, i salti più bassi partono da circa 140.
+    /// </summary>
+    public const double AltezzaMinimaMm = 120;
 
     /// <summary>Velocità minima allo stacco (circa 5 cm di volo): nelle prove i salti partono da 1,65 m/s.</summary>
     public const double VelocitaMinimaStaccoMs = 1.0;

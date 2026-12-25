@@ -138,4 +138,53 @@ public sealed class DallaPosizioneInizialeTest
         Assert.Equal(r.Select(x => (x.EccentricoDaInizialeMm, x.ConcentricoOltreInizialeMm, x.Eccentrica!.AmpiezzaMm)), ricostruite);
         Assert.All(RicostruzioneFasi.DallaPosizioneIniziale([], r, true, true), x => Assert.True(double.IsNaN(x.Discesa)));
     }
+
+    private static readonly ParametriRilevamento Minimo300 = new() { AmpiezzaMinimaMm = 300 };
+
+    [Fact]
+    public void DiscesaPocoSottoIlMinimo_SalitaSopra_LaRipetizioneRestaIntera()
+    {
+        // prova del 25/12/2026: minimo a 300 mm, si scendeva di 260-295 e si saliva un po' di più, sulle punte
+        var r = AnalisiSerie.Analizza(new Traiettoria(700).Fermo(0.5).VaiA(420, 0.8).VaiA(770, 0.5).VaiA(700, 0.4).Fermo(0.5)
+            .VaiA(420, 0.8).VaiA(770, 0.5).VaiA(700, 0.4).Fermo(0.5).Campioni(), Minimo300, 100);
+
+        Assert.Equal(2, r.Count);
+        Assert.All(r, x => Assert.Equal(280, x.EccentricoDaInizialeMm, Tolleranza));
+        Assert.All(r, x => Assert.Equal(280, x.Eccentrica!.AmpiezzaMm, Tolleranza));
+    }
+
+    [Fact]
+    public void SaltiConDiscesaSottoIlMinimo_LaDiscesaNonEQuellaDellAtterraggioPrecedente()
+    {
+        // si atterra 80 mm sotto la partenza (320 dall'apice, sopra il minimo), ci si rialza e si riparte
+        var r = AnalisiSerie.Analizza(new Traiettoria(700).Fermo(0.5).VaiA(430, 0.7).VaiA(940, 0.5).VaiA(620, 0.3).VaiA(700, 0.3)
+            .Fermo(1).VaiA(430, 0.7).VaiA(940, 0.5).VaiA(620, 0.3).VaiA(700, 0.3).Fermo(1).Campioni(), Minimo300, 100);
+
+        Assert.Equal(2, r.Count);
+        Assert.All(r, x => Assert.Equal(270, x.Eccentrica!.AmpiezzaMm, Tolleranza));
+        Assert.All(r, x => Assert.Equal(270, x.EccentricoDaInizialeMm, Tolleranza));
+    }
+
+    [Fact]
+    public void RipetizioniSottoIlMinimo_NonContanoMaSiSegnalano()
+    {
+        var esito = AnalisiSerie.AnalizzaTutto(new Traiettoria(700).Fermo(0.5).VaiA(420, 0.8).VaiA(700, 0.6).Fermo(0.5)
+            .VaiA(300, 0.8).VaiA(700, 0.6).Fermo(0.5).Campioni(), Minimo300, 100);
+
+        var r = Assert.Single(esito.Ripetizioni);
+        Assert.Equal(1, r.Numero);
+        Assert.Equal(400, r.EccentricoDaInizialeMm, Tolleranza);
+        var (inizio, fine) = Assert.Single(esito.SottoMinimo);
+        Assert.Equal(0.5, inizio, 0.15);
+        Assert.Equal(1.9, fine, 0.15);
+    }
+
+    [Fact]
+    public void Trazioni_AggiustamentoSottoIlMinimo_NonDiventaLaSalitaAllaSbarra()
+    {
+        var esito = AnalisiSerie.AnalizzaTutto(new Traiettoria(0).Fermo(0.5).VaiA(150, 0.4).Fermo(0.4).VaiA(700, 0.7).Fermo(2)
+            .VaiA(1200, 0.9).Fermo(0.3).VaiA(700, 1).Fermo(0.5).Campioni(), Minimo300 with { IniziaConEccentrica = false }, 100);
+
+        Assert.Equal(500, Assert.Single(esito.Ripetizioni).Concentrica.AmpiezzaMm, Tolleranza);
+    }
 }

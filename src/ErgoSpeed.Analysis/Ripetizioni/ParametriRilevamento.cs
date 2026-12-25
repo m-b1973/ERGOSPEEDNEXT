@@ -4,7 +4,13 @@ public enum VersoFase { Concentrica, Eccentrica }
 
 public sealed record ParametriRilevamento
 {
+    /// <summary>Salita minima perché la ripetizione conti (si imposta per esercizio). Decide sulla ripetizione intera, non sulle singole fasi.</summary>
     public double AmpiezzaMinimaMm { get; init; } = 100;
+    /// <summary>
+    /// Spostamento minimo di una fase. Non segue un minimo dell'esercizio più alto: con discese e salite poco sopra e poco
+    /// sotto quel valore se ne perderebbe solo una, e la ripetizione resterebbe senza discesa o con quella dell'atterraggio.
+    /// </summary>
+    public double AmpiezzaFaseMm => Math.Min(AmpiezzaMinimaMm, 100);
     public double DurataMinimaS { get; init; } = 0.15;
     public double SogliaVelocitaMs { get; init; } = 0.05;
     public double FermoFineFaseS { get; init; } = 0.10;

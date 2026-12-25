@@ -94,4 +94,18 @@ public sealed class InseguitoreMovimentoTest
         Assert.Null(inseguitore.EstremoMm);
         Assert.InRange(inseguitore.ZeroMm, 209, 211);
     }
+
+    [Fact]
+    public void EstremoInCorso_FinoAllaRisalita_ENonTornaConLAtterraggio()
+    {
+        Assert.True(Segui(InPiedi().VaiA(400, 0.8)).EstremoInCorso);
+        Assert.False(Segui(InPiedi().VaiA(400, 0.8).VaiA(500, 0.3)).EstremoInCorso);
+        // dopo il salto si torna giù fino in piedi: la profondità mostrata resta quella già conclusa
+        Assert.False(Segui(InPiedi().VaiA(400, 0.8).VaiA(950, 0.5).VaiA(700, 0.3).Fermo(1)).EstremoInCorso);
+        Assert.True(Segui(InPiedi().VaiA(400, 0.8).VaiA(700, 0.6).Fermo(1).VaiA(450, 0.6)).EstremoInCorso);
+    }
+
+    [Fact]
+    public void DiscesaSottoIlMinimoDellEsercizio_LaProfonditaSiVede() =>
+        Assert.InRange(Segui(InPiedi().VaiA(420, 0.8), new ParametriRilevamento { AmpiezzaMinimaMm = 300 }).EstremoMm!.Value, -281, -279);
 }

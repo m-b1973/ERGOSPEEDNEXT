@@ -198,8 +198,8 @@ public static class CapitoliGuida
             "La salita comincia quando la velocità supera 0,05 m/s e finisce quando torna sotto. Serve una soglia perché da quasi fermi " +
             "la velocità trema intorno allo zero. Da questa scelta dipendono durata, velocità media e MPV: apparecchi con soglie " +
             "diverse danno medie diverse anche con lo stesso movimento.\n" +
-            "Le soste fino a 0,10 s non interrompono la salita. Un tratto conta se dura almeno 0,15 s e supera lo spostamento minimo " +
-            "dell'esercizio, di norma 100 mm: così piccoli aggiustamenti e rimbalzi non diventano ripetizioni.",
+            "Le soste fino a 0,10 s non interrompono la salita. Un tratto conta se dura almeno 0,15 s e supera 100 mm; la ripetizione conta se " +
+            "la salita supera lo spostamento minimo dell'esercizio, di norma anch'esso 100 mm: così piccoli aggiustamenti e rimbalzi non diventano ripetizioni.",
             [],
             ["Una sosta in fondo non abbassa la velocità media.",
              "Con il 10 Hz l'inizio è stabile: errore tipico 2 ms, entro 9 ms nel 95% delle prove."],
@@ -253,7 +253,7 @@ public static class CapitoliGuida
         new("Nei salti la salita finisce allo stacco",
             "In volo i piedi non spingono più e il bilanciere sale solo per inerzia: contare il volo falserebbe durata e medie. Il " +
             "programma mette lo stacco dove, dopo il picco, l'accelerazione scende sotto −9,81 m/s². Lo considera un salto solo se si " +
-            "sale almeno 100 mm oltre la posizione iniziale e la velocità allo stacco è di almeno 1 m/s.\n" +
+            "sale almeno 120 mm oltre la posizione iniziale e la velocità allo stacco è di almeno 1 m/s.\n" +
             "Lo strumento adatto per vedere lo stacco è la pedana di forza [20]: qui è una stima dal movimento del filo, che segue il " +
             "bilanciere e non i piedi.",
             [],

@@ -253,6 +253,26 @@ public sealed partial class Archivio
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Profondità della prima ripetizione valida registrata quel giorno per atleta ed esercizio (negli esercizi che iniziano in
+    /// salita, la strada della salita); null se non ce ne sono. Si cerca per giorno e non per sessione perché cambiando massa
+    /// o zona, o riavviando il programma, la stessa seduta prosegue in un'altra sessione. Le serie importate non contano.
+    /// </summary>
+    public double? PrimaProfonditaDelGiorno(long atletaId, Esercizio esercizio, DateTime giorno)
+    {
+        string colonna = esercizio.IniziaConEccentrica ? "r.EccDaInizialeMm" : "r.ConAmpiezzaMm";
+        using var c = Apri();
+        using var cmd = Comando(c, null, $"""
+            SELECT {colonna} FROM Ripetizione r JOIN Serie s ON s.Id = r.SerieId JOIN Sessione se ON se.Id = s.SessioneId
+            WHERE se.AtletaId = $a AND s.EsercizioId = $e AND s.Origine = $o AND r.Esclusa = 0 AND {colonna} IS NOT NULL
+              AND se.DataOra >= $da AND se.DataOra < $fino
+            ORDER BY se.DataOra, se.Id, s.Ordine, r.Numero LIMIT 1
+            """, ("$a", atletaId), ("$e", esercizio.Id), ("$o", (int)OrigineSerie.Acquisita),
+            ("$da", giorno.Date.ToString(FormatoDataOra, CultureInfo.InvariantCulture)),
+            ("$fino", giorno.Date.AddDays(1).ToString(FormatoDataOra, CultureInfo.InvariantCulture)));
+        return cmd.ExecuteScalar() is double mm ? mm : null;
+    }
+
     // ---- soglie di rilevamento (§7)
 
     private const string ChiaveDurata = "Rilevamento.DurataMinimaS";

@@ -39,9 +39,12 @@ public sealed class InseguitoreMovimento(ParametriRilevamento parametri)
 
     /// <summary>
     /// Punto più lontano dallo zero nella ripetizione in corso o, finita quella, nell'ultima; null finché nessuna ha
-    /// raggiunto lo spostamento minimo.
+    /// raggiunto lo spostamento minimo di una fase.
     /// </summary>
     public double? EstremoMm { get; private set; }
+
+    /// <summary>true finché EstremoMm può ancora crescere: diventa false appena si torna indietro di OscillazioneMm.</summary>
+    public bool EstremoInCorso { get; private set; }
 
     /// <summary>Istante dell'ultimo movimento più grande di OscillazioneMm.</summary>
     public double UltimoMovimentoS { get; private set; }
@@ -65,6 +68,7 @@ public sealed class InseguitoreMovimento(ParametriRilevamento parametri)
     {
         ZeroMm = _ultima;
         EstremoMm = null;
+        EstremoInCorso = false;
         _siAllontana = false;
         _vicino = _verso * _ultima;
     }
@@ -108,13 +112,17 @@ public sealed class InseguitoreMovimento(ParametriRilevamento parametri)
             _lontano = x;
         }
         _lontano = Math.Max(_lontano, x);
-        if (zeroDaTrovare && _lontano - _vicino >= parametri.AmpiezzaMinimaMm) ZeroMm = _verso * _vicino;
+        if (zeroDaTrovare && _lontano - _vicino >= parametri.AmpiezzaFaseMm) ZeroMm = _verso * _vicino;
         // l'atterraggio di un salto torna alla partenza senza superarla: non è una nuova discesa
-        if (_lontano - _vicino >= parametri.AmpiezzaMinimaMm && _lontano - _verso * ZeroMm >= parametri.AmpiezzaMinimaMm)
+        if (_lontano - _vicino >= parametri.AmpiezzaFaseMm && _lontano - _verso * ZeroMm >= parametri.AmpiezzaFaseMm)
+        {
             EstremoMm = _verso * _lontano - ZeroMm;
+            EstremoInCorso = true;
+        }
         if (_lontano - x >= OscillazioneMm)
         {
             _siAllontana = false;
+            EstremoInCorso = false;
             _vicino = x;
         }
     }

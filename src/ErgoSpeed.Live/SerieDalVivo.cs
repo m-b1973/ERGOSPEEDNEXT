@@ -10,12 +10,18 @@ namespace ErgoSpeed.Live;
 
 public sealed record ImpostazioniSerie(ParametriRilevamento Parametri, double CaricoKg, double MassaSistemaKg,
     MetricaPrincipale Metrica, ImpostazioniPerdita Perdita, ProfiloCaricoVelocita? Profilo = null,
-    (double MinMs, double MaxMs)? ZonaObiettivo = null);
+    (double MinMs, double MaxMs)? ZonaObiettivo = null, RiferimentoProfondita? Profondita = null, double TolleranzaProfonditaMm = 25);
 
 /// <summary>Una ripetizione durante la serie: Perdita null se esclusa.</summary>
 public sealed record RipetizioneDalVivo(Ripetizione Misure, bool Esclusa, EsitoPerdita? Perdita)
 {
     public int Numero => Misure.Numero;
+
+    /// <summary>Profondità meno quella di riferimento; null se esclusa o senza riferimento.</summary>
+    public double? ScostamentoMm { get; init; }
+
+    /// <summary>true se lo scostamento supera la tolleranza: la ripetizione conta lo stesso, ma si segnala.</summary>
+    public bool FuoriProfondita { get; init; }
 }
 
 public sealed record EsitoSerie(StatoSerie Stato, IReadOnlyList<Campione> Campioni,
@@ -23,9 +29,9 @@ public sealed record EsitoSerie(StatoSerie Stato, IReadOnlyList<Campione> Campio
 
 /// <summary>
 /// Posizione rispetto allo zero (negativa sotto) e punto più lontano della ripetizione in corso o dell'ultima; null
-/// finché non ci sono.
+/// finché non ci sono. InCorso: non si è ancora tornati indietro, quindi il punto più lontano può ancora crescere.
 /// </summary>
-public readonly record struct StatoPosizione(double? Mm, double? EstremoMm);
+public readonly record struct StatoPosizione(double? Mm, double? EstremoMm, bool InCorso = false);
 
 /// <summary>Punti da disegnare; Ferma: il tempo non scorre e si vede tutta la serie fin qui.</summary>
 public sealed record TracciaMostrata(IReadOnlyList<PuntoTraccia> Punti, bool Ferma);
@@ -49,13 +55,24 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     private IReadOnlyList<Ripetizione> _misure = [];
     private IReadOnlyList<(double InizioS, double FineS)> _saliteIniziali = [];
     private IReadOnlyList<(double InizioS, double FineS)> _atterraggi = [];
+    private IReadOnlyList<(double InizioS, double FineS)> _sottoMinimo = [];
     private IReadOnlyList<RipetizioneDalVivo> _ripetizioni = [];
+    private RiferimentoProfondita? _riferimento = impostazioni.Profondita;
     private bool _inCorso;
     private bool _partita;
     private bool _avviata;
     private EsitoSerie? _esito;
 
     public ImpostazioniSerie Impostazioni => impostazioni;
+
+    /// <summary>
+    /// Profondità di riferimento: l'obiettivo o la prima ripetizione della seduta; nella prima serie la prima ripetizione non
+    /// esclusa di questa. null finché non c'è.
+    /// </summary>
+    public RiferimentoProfondita? Riferimento
+    {
+        get { lock (_lock) return _riferimento; }
+    }
 
     public bool InCorso
     {
@@ -77,6 +94,12 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     public IReadOnlyList<(double InizioS, double FineS)> Atterraggi
     {
         get { lock (_lock) return _atterraggi; }
+    }
+
+    /// <summary>Ripetizioni più corte dello spostamento minimo dell'esercizio: non contano in nessuna misura.</summary>
+    public IReadOnlyList<(double InizioS, double FineS)> SottoMinimo
+    {
+        get { lock (_lock) return _sottoMinimo; }
     }
 
     /// <summary>
@@ -130,9 +153,10 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             // la prima "ripetizione" era la salita per mettersi in posizione (trazioni): al suo posto c'è quella vera
             bool sostituita = misure.Count > 0 && _misure.Count > 0
                 && misure[0].Concentrica.InizioS > _misure[0].Concentrica.InizioS + _misure[0].Concentrica.DurataS;
-            bool altraSalita = analisi.SaliteIniziali.Count != _saliteIniziali.Count;
+            bool altraSalita = analisi.SaliteIniziali.Count != _saliteIniziali.Count || analisi.SottoMinimo.Count != _sottoMinimo.Count;
             _saliteIniziali = analisi.SaliteIniziali;
             _atterraggi = analisi.Atterraggi;
+            _sottoMinimo = analisi.SottoMinimo;
             // stesso numero di ripetizioni: si notifica solo se l'ultima ha appena chiuso la discesa (esercizi che
             // iniziano in concentrica), senza segnalarla di nuovo come ripetizione nuova
             if (!sostituita && !altraSalita && misure.Count == _misure.Count
@@ -206,7 +230,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
     /// <summary>Posizione dal vivo, per il display. Lo zero è la posizione all'avvio della serie.</summary>
     public StatoPosizione Posizione
     {
-        get { lock (_lock) return new StatoPosizione(_movimento.PosizioneMm, _movimento.EstremoMm); }
+        get { lock (_lock) return new StatoPosizione(_movimento.PosizioneMm, _movimento.EstremoMm, _movimento.EstremoInCorso); }
     }
 
     /// <summary>Posizione del sensore che vale 0 nel display e nella traccia.</summary>
@@ -293,7 +317,7 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
             }
             _inCorso = false;
             var campioni = _campioni.ToList();
-            (_misure, _saliteIniziali, _atterraggi) = AnalisiSerie.AnalizzaTutto(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
+            (_misure, _saliteIniziali, _atterraggi, _sottoMinimo) = AnalisiSerie.AnalizzaTutto(campioni, impostazioni.Parametri, impostazioni.MassaSistemaKg);
             _ripetizioni = Valuta(_misure);
             _esito = new EsitoSerie(stato, campioni, _ripetizioni);
             primaVolta = true;
@@ -301,8 +325,22 @@ public sealed class SerieDalVivo(ISensore sensore, ImpostazioniSerie impostazion
         }
     }
 
-    private IReadOnlyList<RipetizioneDalVivo> Valuta(IReadOnlyList<Ripetizione> misure) =>
-        ValutazionePerdita.Valuta(misure, _escluse, impostazioni);
+    private IReadOnlyList<RipetizioneDalVivo> Valuta(IReadOnlyList<Ripetizione> misure)
+    {
+        var valutate = ValutazionePerdita.Valuta(misure, _escluse, impostazioni);
+        double Profondita(RipetizioneDalVivo r) => RiferimentoProfondita.Misura(r.Misure, impostazioni.Parametri.IniziaConEccentrica);
+        // la salita provvisoria potrebbe essere quella per mettersi in posizione: non fa da riferimento
+        bool provvisoria = _inCorso && !impostazioni.Parametri.IniziaConEccentrica && misure is [{ Eccentrica: null }];
+        _riferimento = impostazioni.Profondita
+            ?? (!provvisoria && valutate.FirstOrDefault(r => !r.Esclusa && double.IsFinite(Profondita(r))) is { } prima
+                ? new RiferimentoProfondita(Profondita(prima), OrigineRiferimento.Serie) : null);
+        if (_riferimento is not { } riferimento || provvisoria) return valutate;
+        return valutate.Select(r => r.Esclusa || !double.IsFinite(Profondita(r)) ? r : r with
+        {
+            ScostamentoMm = Profondita(r) - riferimento.Mm,
+            FuoriProfondita = riferimento.Stato(Profondita(r), impostazioni.TolleranzaProfonditaMm) != StatoProfondita.Raggiunta,
+        }).ToList();
+    }
 
     private void Stacca()
     {

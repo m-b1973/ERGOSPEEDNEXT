@@ -47,7 +47,7 @@ public static class RilevatoreFasi
             if (soloChiuse && n - 1 - fine < bucoMassimo) continue;
             double ampiezzaMm = Math.Abs(s.PosizioneM[fine] - s.PosizioneM[inizio]) * 1000;
             double durataS = (fine - inizio) / s.Fs;
-            if (ampiezzaMm < p.AmpiezzaMinimaMm || durataS < p.DurataMinimaS) continue;
+            if (ampiezzaMm < p.AmpiezzaFaseMm || durataS < p.DurataMinimaS) continue;
 
             bool versoAlto = segno > 0;
             var verso = versoAlto == p.ConcentricaVersoAlto ? VersoFase.Concentrica : VersoFase.Eccentrica;
@@ -66,7 +66,7 @@ public static class RilevatoreFasi
         var prima = tratti[^1];
         bool discesa = prima.Segno > 0 != p.ConcentricaVersoAlto;
         if (!discesa || (ripresa - prima.Fine) / s.Fs > p.SostaDiscesaS) return false;
-        double minimaM = p.AmpiezzaMinimaMm / 1000;
+        double minimaM = p.AmpiezzaFaseMm / 1000;
         if (Math.Abs(s.PosizioneM[prima.Fine] - s.PosizioneM[prima.Inizio]) < minimaM) return false;
         if (!p.IniziaConEccentrica) return true;
         // altezza di partenza: dove comincia la prima discesa vera (la serie può essere avviata prima di alzarsi)

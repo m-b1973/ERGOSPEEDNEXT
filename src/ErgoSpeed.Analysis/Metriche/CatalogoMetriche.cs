@@ -97,7 +97,7 @@ public static class CatalogoMetriche
             "Fidarsi prima di spazi, tempi e velocità; usare forza e potenza per confronti sullo stesso atleta ed esercizio.");
         Base("base_fasi", "Salita e discesa", "Dove cominciano e finiscono le fasi di una ripetizione.",
             "tratto nello stesso verso con velocità di almeno 0,05 m/s; le soste fino a 0,10 s non lo interrompono. Vale se " +
-            "dura almeno 0,15 s e raggiunge lo spostamento minimo dell'esercizio. Nei salti la salita finisce allo stacco",
+            "dura almeno 0,15 s e 100 mm. La ripetizione conta se la salita raggiunge lo spostamento minimo dell'esercizio. Nei salti la salita finisce allo stacco",
             "Se una ripetizione corta non viene contata, abbassare lo spostamento minimo dell'esercizio.");
         Base("base_massa", "Massa del sistema e forza", "Quanta massa si sposta davvero: serve per forza e potenza.",
             "massa m = carico + quota dell'esercizio × massa corporea; forza F = m · (a + 9,81); potenza P = F · v",

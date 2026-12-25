@@ -50,7 +50,7 @@
                            Text="R² minimo dei profili (sotto questo valore il profilo non si usa come riferimento)" />
                 <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding R2MinimoTesto, UpdateSourceTrigger=PropertyChanged}" />
                 <TextBlock Style="{StaticResource Etichetta}"
-                           Text="Tolleranza di profondità (± mm): oltre questo scostamento profili e confronti avvisano che il movimento non è lo stesso" />
+                           Text="Tolleranza di profondità (± mm): oltre questo scostamento dal riferimento la ripetizione viene segnalata, e profili e confronti avvisano che il movimento non è lo stesso" />
                 <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding TolleranzaProfonditaTesto, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox Content="Segnale acustico quando la perdita raggiunge la soglia" IsChecked="{Binding SegnaleAcustico}" />
 
@@ -105,7 +105,7 @@
                             </StackPanel>
                             <StackPanel Style="{StaticResource Campo}">
                                 <TextBlock Style="{StaticResource Etichetta}" Text="Spostamento minimo per contare la ripetizione (mm)" />
-                                <TextBox Width="120" Text="{Binding AmpiezzaTesto, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Width="120" ToolTip="Di norma 100. Non è la profondità da raggiungere: le ripetizioni con una salita più corta non vengono contate." Text="{Binding AmpiezzaTesto, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource Campo}">
                                 <TextBlock Style="{StaticResource Etichetta}" Text="Soglia di perdita (%, vuota = generale)" />

@@ -94,4 +94,14 @@ public sealed class StaccoTest
             Assert.Equal(attese[i].DinamicaConcentrica!.LavoroJ, lette[i].DinamicaConcentrica!.LavoroJ, 6);
         }
     }
+
+    [Fact]
+    public void SquatVeloceSullePunte_107mmOltreLaPartenza_NonEUnSalto()
+    {
+        // come la ripetizione sulle punte più alta della prova del 25/12/2026; i salti più bassi in archivio superano 135 mm
+        var r = Analizza(new Traiettoria(700).Fermo(0.5).VaiA(430, 0.8).VaiA(807, 0.35).VaiA(700, 0.45).Fermo(0.5).Campioni()).Single();
+
+        Assert.Equal(107, r.ConcentricoOltreInizialeMm, 5.0);
+        Assert.Equal(377, r.Concentrica.AmpiezzaMm, 8.0);
+    }
 }

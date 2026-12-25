@@ -106,9 +106,9 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Style="{StaticResource Campo}">
-                    <TextBlock Style="{StaticResource Etichetta}" Text="Obiettivo profondità (mm)" ToolTip="Facoltativo: vuoto = nessun obiettivo." />
+                    <TextBlock Style="{StaticResource Etichetta}" Text="Obiettivo profondità (mm)" ToolTip="Facoltativo: vuoto = si prende la prima ripetizione della seduta." />
                     <TextBox Width="140" HorizontalAlignment="Left" Text="{Binding ObiettivoTesto, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Quanti mm scendere dalla posizione di partenza (salire, negli esercizi che partono dal basso). Si salva per questo atleta e questo esercizio; vuoto = nessun obiettivo." />
+                             ToolTip="Quanti mm scendere dalla posizione di partenza (salire, negli esercizi che partono dal basso). Si salva per questo atleta e questo esercizio; se è vuoto vale la prima ripetizione della seduta. Le ripetizioni fuori tolleranza contano, ma vengono segnalate." />
                 </StackPanel>
             </WrapPanel>
 

@@ -55,7 +55,7 @@ public sealed class PdfProfiloTest : IDisposable
         var dati = LetturaReport.Profilo(_db.Archivio, id, DateTime.Now);
 
         Assert.Equal([380.0, 305.0, 300.0], dati.Profilo.Profondita!.Select(p => p.MediaMm));
-        Assert.Equal(30, dati.Profilo.TolleranzaProfonditaMm);
+        Assert.Equal(25, dati.Profilo.TolleranzaProfonditaMm);
         byte[] pdf = PdfProfilo.Crea(dati, 0.9);
         AssertPdf(pdf);
         if (Environment.GetEnvironmentVariable("ERGOSPEED_PDF_PROVA") is { Length: > 0 } file) File.WriteAllBytes(file, pdf);

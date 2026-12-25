@@ -31,7 +31,7 @@ public sealed record DatiSessione(RiepilogoSessione Sessione, IReadOnlyList<Seri
 /// dall'ultimo profilo (vuota se la sessione non c'è più o l'esercizio inizia in salita), con la tolleranza delle Impostazioni.
 /// </summary>
 public sealed record ProfiliEsercizio(Esercizio Esercizio, IReadOnlyList<ProfiloSalvato> Storia,
-    IReadOnlyList<ProfonditaCarico>? Profondita = null, double TolleranzaProfonditaMm = 30)
+    IReadOnlyList<ProfonditaCarico>? Profondita = null, double TolleranzaProfonditaMm = 25)
 {
     public ProfiloSalvato Ultimo => Storia[^1];
 }
