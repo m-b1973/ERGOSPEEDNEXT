@@ -305,4 +305,80 @@ public sealed class CorrezioneSerieTest : IDisposable
         Assert.Equal([1, 3], elenco.Select(s => _db.Archivio.LeggiSerie(s.Id).Ripetizioni.Count));
         Assert.All(elenco, s => Assert.Equal(OrigineSerie.ImportataRiepilogo, s.Origine));
     }
+
+    // ---- eliminazione di una sola serie
+
+    [Fact]
+    public void Eliminazione_SerieVuota_LeAltreRestanoERisalgono()
+    {
+        long vuota = Salva(Squat.Id, 0, new Traiettoria(700).Fermo(3).Campioni());
+        long a = Salva(Squat.Id, 40, Squat2(3, 300)), b = Salva(Squat.Id, 60, Squat2(2, 300));
+
+        var anteprima = _correzione.PreparaEliminazione(vuota);
+        _correzione.Applica(anteprima);
+
+        var elenco = _db.Archivio.SerieDellaSessione(_sessione);
+        Assert.Equal([a, b], elenco.Select(s => s.Id));
+        Assert.Equal([1, 2], elenco.Select(s => s.Ordine));
+        Assert.Equal([3, 2], elenco.Select(s => s.RipetizioniValide));
+        Assert.NotEmpty(_db.Archivio.LeggiSerie(a).Campioni);
+    }
+
+    [Fact]
+    public void Eliminazione_SerieSenzaRipetizioni_ProfiloNonToccato()
+    {
+        long vuota = Salva(Squat.Id, 0, new Traiettoria(700).Fermo(3).Campioni());
+        SalvaSenzaCampioni(Squat.Id, 60, 1.0);
+        SalvaSenzaCampioni(Squat.Id, 100, 0.8);
+        SalvaSenzaCampioni(Squat.Id, 140, 0.6);
+        var profilo = new CreazioneProfilo(_db.Archivio).Crea(_sessione, Squat, MetricaPrincipale.Mpv).Profilo;
+
+        var anteprima = _correzione.PreparaEliminazione(vuota);
+        Assert.DoesNotContain(anteprima.Cambiamenti, t => t.Contains("Profilo"));
+        _correzione.Applica(anteprima);
+
+        var dopo = _db.Archivio.LeggiProfilo(profilo.Id);
+        Assert.Equal(profilo.CaricoVelocita.UnoRmKg, dopo!.CaricoVelocita.UnoRmKg);
+        Assert.Equal(_sessione, dopo.SessioneId);
+    }
+
+    [Fact]
+    public void Eliminazione_SerieUsataDalProfilo_ProfiloRicalcolato()
+    {
+        SalvaSenzaCampioni(Squat.Id, 60, 1.0);
+        SalvaSenzaCampioni(Squat.Id, 100, 0.8);
+        SalvaSenzaCampioni(Squat.Id, 140, 0.6);
+        long sbagliata = SalvaSenzaCampioni(Squat.Id, 160, 0.3);
+        var profilo = new CreazioneProfilo(_db.Archivio).Crea(_sessione, Squat, MetricaPrincipale.Mpv).Profilo;
+
+        var anteprima = _correzione.PreparaEliminazione(sbagliata);
+        Assert.Contains(anteprima.Cambiamenti, t => t.StartsWith("Profilo di Squat: 1RM"));
+        _correzione.Applica(anteprima);
+
+        Assert.Equal([60, 100, 140], _db.Archivio.LeggiProfilo(profilo.Id)!.CaricoVelocita.Punti.Select(p => p.CaricoKg));
+    }
+
+    [Fact]
+    public void Eliminazione_RestanoMenoDiTreCarichi_AvvisaCheIlProfiloSparisce()
+    {
+        long prima = SalvaSenzaCampioni(Squat.Id, 60, 1.0);
+        SalvaSenzaCampioni(Squat.Id, 100, 0.8);
+        SalvaSenzaCampioni(Squat.Id, 140, 0.6);
+        var profilo = new CreazioneProfilo(_db.Archivio).Crea(_sessione, Squat, MetricaPrincipale.Mpv).Profilo;
+
+        var anteprima = _correzione.PreparaEliminazione(prima);
+        Assert.Contains(anteprima.Avvisi, t => t.Contains("verrà eliminato"));
+        _correzione.Applica(anteprima);
+
+        Assert.Null(_db.Archivio.LeggiProfilo(profilo.Id));
+        Assert.Equal(2, _db.Archivio.SerieDellaSessione(_sessione).Count);
+    }
+
+    [Fact]
+    public void Eliminazione_UnicaSerie_RifiutataELaSessioneResta()
+    {
+        long unica = Salva(Squat.Id, 40, Squat2(3, 300));
+        Assert.Throws<ArgumentException>(() => _correzione.PreparaEliminazione(unica));
+        Assert.Single(_db.Archivio.SerieDellaSessione(_sessione));
+    }
 }

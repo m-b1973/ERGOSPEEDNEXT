@@ -217,6 +217,28 @@ public sealed class CorrezioneSerie(Archivio archivio)
             cambiamenti, avvisi);
     }
 
+    /// <summary>
+    /// Elimina una sola serie: le altre della sessione restano e le seguenti salgono di un posto. I profili della sessione si
+    /// ricalcolano solo se la serie aveva ripetizioni valide. L'unica serie non si toglie da qui: resterebbe una sessione vuota.
+    /// </summary>
+    public AnteprimaCorrezione PreparaEliminazione(long serieId)
+    {
+        var serie = archivio.LeggiSerie(serieId, conCampioni: false);
+        var c = new Contesto(archivio, serie.SessioneId);
+        var riepilogo = c.Riepilogo(serieId);
+        if (c.Serie.Count == 1)
+            throw new ArgumentException("È l'unica serie della sessione: per cancellarla usa «Elimina sessione».");
+        c.Dopo.Remove(serieId);
+        var cambiamenti = new List<string>
+        {
+            $"Serie {serie.Ordine} eliminata: {riepilogo.NomeEsercizio}, {Kg(serie.CaricoKg)}, {Ripetizioni(serie.Ripetizioni.Count)}{Escluse(serie.Ripetizioni)}",
+        };
+        var avvisi = new List<string>();
+        IReadOnlyList<ProfiloRiscritto> profili = serie.Ripetizioni.Any(r => !r.Esclusa)
+            ? RicalcolaProfili(c, new HashSet<long> { serie.EsercizioId }, c.Sessione.MassaCorporeaKg, cambiamenti, avvisi) : [];
+        return new AnteprimaCorrezione(new CorrezioneArchivio(serie.SessioneId, SerieTolte: [serieId], Profili: profili), cambiamenti, avvisi);
+    }
+
     private static bool StessaSerie(RipetizioneDaModificare a, RipetizioneDaModificare b) =>
         a.EsercizioId == b.EsercizioId && Math.Abs(a.CaricoKg - b.CaricoKg) < 1e-9;
 

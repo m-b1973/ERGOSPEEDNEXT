@@ -473,25 +473,58 @@ public sealed partial class StoricoViewModel : ObservableObject, ISezioneAttivab
         }
     }
 
+    /// <summary>Elimina solo la serie scelta nella tabella: il resto della sessione rimane.</summary>
+    [RelayCommand]
+    private void EliminaSerie()
+    {
+        if (SessioneSelezionata is not { } sessione || SerieSelezionata is not { } serie) return;
+        var correzione = new Live.CorrezioneSerie(_servizi.Archivio);
+        try
+        {
+            var anteprima = correzione.PreparaEliminazione(serie.Id);
+            // il numero della riga e cosa contiene, per non sbagliare serie
+            string testo = $"Eliminare solo la serie {serie.Ordine} di {sessione.Atleta} del {sessione.Data}?\n\n" +
+                           string.Join("\n", anteprima.Cambiamenti.Select(t => "• " + t)) +
+                           (anteprima.Avvisi.Count > 0 ? "\n\n" + string.Join("\n", anteprima.Avvisi.Select(t => "⚠ " + t)) : "") +
+                           "\n\nLe altre serie della sessione restano. Prima viene fatto un backup dell'archivio." +
+                           (serie.NumeroVideo > 0 ? " I file dei video collegati restano nella loro cartella." : "");
+            if (MessageBox.Show(testo, "Elimina serie", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                != MessageBoxResult.Yes) return;
+            Backup.Crea(_servizi.Archivio, DateTime.Now);
+            correzione.Applica(anteprima);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                                      or KeyNotFoundException or SqliteException or NotSupportedException)
+        {
+            Mostra($"Serie non eliminata: {e.Message}", errore: true);
+            return;
+        }
+        Ricarica(0);
+        Mostra($"Serie {serie.Ordine} eliminata: le altre serie della sessione sono rimaste.", errore: false);
+    }
+
     [RelayCommand]
     private void EliminaSessione()
     {
         if (SessioneSelezionata is not { } s) return;
         var risposta = MessageBox.Show(
-            $"Eliminare la sessione di {s.Atleta} del {s.Data}?\n\nVerranno cancellate le sue {s.Serie} serie con ripetizioni " +
-            "e campioni. L'operazione non si può annullare. I file dei video collegati restano nella loro cartella.",
+            $"Eliminare TUTTA la sessione di {s.Atleta} del {s.Data}?\n\n" +
+            (s.Serie == 1 ? "Verrà cancellata la sua serie" : $"Verranno cancellate tutte le sue {s.Serie} serie") +
+            " con ripetizioni e campioni. " + (s.Serie > 1 ? "Per togliere solo una serie usa invece «Elimina serie». " : "") +
+            "Prima viene fatto un backup dell'archivio. I file dei video collegati restano nella loro cartella.",
             "Elimina sessione", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (risposta != MessageBoxResult.Yes) return;
         try
         {
+            Backup.Crea(_servizi.Archivio, DateTime.Now);
             _servizi.Archivio.EliminaSessione(s.Id);
             SessioneSelezionata = null;
             CaricaSessioni();
             Mostra("Sessione eliminata.", errore: false);
         }
-        catch (SqliteException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SqliteException)
         {
-            Mostra(e.Message, errore: true);
+            Mostra($"Sessione non eliminata: {e.Message}", errore: true);
         }
     }
 

@@ -116,7 +116,8 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Content="Elimina" Command="{Binding EliminaSessioneCommand}" Margin="0" ToolTip="Elimina tutta la sessione" />
+                        <Button Content="Elimina sessione" Command="{Binding EliminaSessioneCommand}" Margin="0"
+                                ToolTip="Elimina TUTTA la sessione, con tutte le sue serie. Per una sola serie c'è «Elimina serie»" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Left" Margin="0,0,12,0" MaxWidth="340">
                         <TextBlock Text="{Binding SessioneSelezionata.Titolo}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -134,15 +135,19 @@
                 </DockPanel>
                 <!-- 3-4 righe: con più serie la tabella scorre -->
                 <DockPanel Grid.Row="1" Margin="0,8,0,0">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="Massa corporea della sessione" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TestoSecondario}" />
-                        <TextBox Text="{Binding MassaTesto, UpdateSourceTrigger=PropertyChanged}" Width="64" MinHeight="38" FontSize="15"
-                                 VerticalContentAlignment="Center" HorizontalContentAlignment="Right"
-                                 ToolTip="Massa corporea dell'atleta in questa sessione: se la correggi, forze, potenze e profili si ricalcolano" />
-                        <TextBlock Text="kg" FontSize="15" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource TestoSecondario}" />
-                        <Button Content="Salva massa" Command="{Binding SalvaMassaCommand}" Margin="8,0,0,0"
-                                Visibility="{Binding MassaModificata, Converter={StaticResource Visibile}}" />
-                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="Elimina serie" Command="{Binding EliminaSerieCommand}" Margin="8,0,0,0"
+                                IsEnabled="{Binding SerieScelta}" ToolTip="Elimina solo la serie scelta nella tabella qui sotto: le altre restano" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Massa corporea della sessione" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TestoSecondario}" />
+                            <TextBox Text="{Binding MassaTesto, UpdateSourceTrigger=PropertyChanged}" Width="64" MinHeight="38" FontSize="15"
+                                     VerticalContentAlignment="Center" HorizontalContentAlignment="Right"
+                                     ToolTip="Massa corporea dell'atleta in questa sessione: se la correggi, forze, potenze e profili si ricalcolano" />
+                            <TextBlock Text="kg" FontSize="15" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource TestoSecondario}" />
+                            <Button Content="Salva massa" Command="{Binding SalvaMassaCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding MassaModificata, Converter={StaticResource Visibile}}" />
+                        </StackPanel>
+                    </DockPanel>
                     <!-- video della serie scelta: un clic sul nome lo apre con il lettore di Windows -->
                     <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsEnabled="{Binding SerieScelta}">
                         <TextBlock Text="Video della serie" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,6" Foreground="{StaticResource TestoSecondario}" />
