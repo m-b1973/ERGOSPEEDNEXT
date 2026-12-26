@@ -89,7 +89,7 @@
                    Foreground="{StaticResource TestoSecondario}"
                    Visibility="{Binding NessunaSessione, Converter={StaticResource Visibile}}" />
 
-        <!-- a destra la sessione scelta; nelle finestre basse scorre (altezza calcolata nel codice) -->
+        <!-- a destra la sessione scelta; la pagina è alta quanto serve e scorre -->
         <ScrollViewer x:Name="Pagina" Grid.Row="2" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False"
                       Visibility="{Binding SessioneAperta, Converter={StaticResource Visibile}}">
             <Grid x:Name="Dettaglio" VerticalAlignment="Top" Margin="0,0,14,0">

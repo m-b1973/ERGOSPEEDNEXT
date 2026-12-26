@@ -14,15 +14,6 @@ public partial class StoricoView : UserControl
     private static readonly ScottPlot.Color Grigio = ScottPlot.Color.FromHex("#5F6368");
     private static readonly ScottPlot.Color Arancione = ScottPlot.Color.FromHex("#F2994A");
 
-    /// <summary>Sotto questa altezza il dettaglio scorre invece di schiacciare grafici e tabella.</summary>
-    private const double AltezzaMinima = 1150;
-
-    /// <summary>In modifica servono anche i comandi e "Cosa cambierà": la pagina si allunga.</summary>
-    private const double AltezzaModifica = 420;
-
-    private void AggiornaAltezza() =>
-        Dettaglio.Height = Math.Max(Pagina.ActualHeight, AltezzaMinima + (_vm?.InModifica == true ? AltezzaModifica : 0));
-
     private StoricoViewModel? _vm;
     private SerieSalvata? _serie;
     private readonly ColonneTabella _colonne;
@@ -31,7 +22,8 @@ public partial class StoricoView : UserControl
     {
         InitializeComponent();
         _colonne = new ColonneTabella(TabellaRipetizioni, ordine => _vm?.Colonne.Riordina(ordine));
-        Pagina.SizeChanged += (_, _) => AggiornaAltezza();
+        // la pagina si allunga quanto serve per tutte le ripetizioni (scorre lei, non la tabella) e riempie almeno la finestra
+        Pagina.SizeChanged += (_, _) => Dettaglio.MinHeight = Pagina.ActualHeight;
         // scorrere la tabella fino alla ripetizione scelta non deve far scorrere anche la pagina
         TabellaRipetizioni.RequestBringIntoView += (_, e) => e.Handled = true;
         // titoli e assi dipendono dalle metriche scelte: si scrivono a ogni disegno
@@ -45,6 +37,13 @@ public partial class StoricoView : UserControl
             {
                 if (grafico == GraficoTraccia && System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control))
                     return;
+                e.Handled = true;
+                Pagina.ScrollToVerticalOffset(Pagina.VerticalOffset - e.Delta);
+            };
+        // le tabelle delle ripetizioni sono intere: la rotellina sopra di loro fa scorrere la pagina
+        foreach (var tabella in new[] { TabellaRipetizioni, TabellaModifica })
+            tabella.PreviewMouseWheel += (_, e) =>
+            {
                 e.Handled = true;
                 Pagina.ScrollToVerticalOffset(Pagina.VerticalOffset - e.Delta);
             };
@@ -121,7 +120,6 @@ public partial class StoricoView : UserControl
         if (e.PropertyName == nameof(StoricoViewModel.AtletaFiltro)) MostraAtleta();
         if (e.PropertyName == nameof(StoricoViewModel.Modifica))
         {
-            AggiornaAltezza();
             // la modifica si apre in fondo alla pagina: la si porta in vista
             if (_vm?.InModifica == true)
                 Dispatcher.BeginInvoke(() => Pagina.ScrollToVerticalOffset(
