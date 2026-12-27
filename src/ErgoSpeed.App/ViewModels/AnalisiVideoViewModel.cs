@@ -37,7 +37,12 @@ public sealed partial class AnalisiVideoViewModel : ObservableObject, ISezioneAt
     private readonly Servizi _servizi;
     private bool _caricamento;
     private (long Sessione, long Serie)? _daAprire;
-    private double _inizialeMm = double.NaN;
+
+    /// <summary>La posizione del filo campione per campione, contata dalla posizione iniziale come nell'analisi della ripetizione.</summary>
+    public double[] QuoteMm { get; private set; } = [];
+
+    /// <summary>Da dove si contano le posizioni.</summary>
+    public string OrigineMm { get; private set; } = "";
 
     [ObservableProperty] private Voce? _atletaScelto;
     [ObservableProperty] private VoceSessione? _sessioneScelta;
@@ -222,7 +227,7 @@ public sealed partial class AnalisiVideoViewModel : ObservableObject, ISezioneAt
         try
         {
             Segnale = SegnaleFiltrato.Vuoto;
-            _inizialeMm = double.NaN;
+            (QuoteMm, OrigineMm) = ([], "");
             Ripetizioni.Clear();
             Punti.Clear();
             Video.Clear();
@@ -233,12 +238,17 @@ public sealed partial class AnalisiVideoViewModel : ObservableObject, ISezioneAt
                 var serie = _servizi.Archivio.LeggiSerie(scelta.Dati.Id);
                 bool versoAlto = _servizi.Archivio.Esercizi().First(e => e.Id == serie.EsercizioId).ConcentricaVersoAlto;
                 if (serie.Campioni.Count > 1) Segnale = ElaborazioneSegnale.Elabora(serie.Campioni);
-                foreach (var r in serie.Ripetizioni.Select(r => r.Misure))
+                var misure = serie.Ripetizioni.Select(r => r.Misure).ToList();
+                // un solo zero per tutta la serie; senza ripetizioni resta quello del sensore
+                var (zeroMm, iniziale) = misure.Count > 0 ? PuntiChiave.Zero(Segnale, misure, 0, versoAlto) : (0, false);
+                OrigineMm = iniziale ? "dalla posizione iniziale" : misure.Count > 0 ? "dall'inizio della prima salita" : "dallo zero del sensore";
+                QuoteMm = Segnale.PosizioneM.Select(p => p * 1000 - zeroMm).ToArray();
+                foreach (var r in misure)
                 {
                     var (inizio, fine) = IntervalloRipetizione.Di(r);
-                    Ripetizioni.Add(new VoceRipetizioneVideo(r, inizio, fine, PuntiChiave.Di(Segnale, r, versoAlto)));
+                    Ripetizioni.Add(new VoceRipetizioneVideo(r, inizio, fine,
+                        PuntiChiave.Di(Segnale, r, versoAlto).Select(p => p with { PosizioneMm = p.PosizioneMm - zeroMm }).ToList()));
                 }
-                _inizialeMm = Ripetizioni.Select(r => PuntiChiave.PosizioneInizialeMm(Segnale, r.Misure, versoAlto)).FirstOrDefault(double.IsFinite, double.NaN);
                 RipetizioneScelta = Ripetizioni.FirstOrDefault();
                 CaricaPunti();
                 foreach (var v in _servizi.Archivio.VideoDellaSerie(serie.Id)) Video.Add(v);
@@ -464,10 +474,10 @@ public sealed partial class AnalisiVideoViewModel : ObservableObject, ISezioneAt
             TestoRipetizione = Sincronizzato ? "fuori dalla serie" : "–";
             return;
         }
-        double mm = s.PosizioneM[i] * 1000, ora = s.Tempo(i);
+        double ora = s.Tempo(i);
         TestoTempo = $"{Formato.Num(ora, "0.00")} s";
-        TestoPosizione = $"{Formato.Num(mm, "0")} mm";
-        TestoDaIniziale = double.IsFinite(_inizialeMm) ? $"{Formato.Num(mm - _inizialeMm, "+0;-0;0")} mm dalla posizione iniziale" : "";
+        TestoPosizione = $"{Formato.Num(Math.Round(QuoteMm[i]) + 0.0, "0")} mm";
+        TestoDaIniziale = OrigineMm;
         TestoVelocita = $"{Formato.Num(s.VelocitaMs[i], "0.00")} m/s";
         TestoRipetizione = Ripetizioni.FirstOrDefault(r => ora >= r.InizioS && ora <= r.FineS) is { } rip ? $"ripetizione {rip.Misure.Numero}" : "tra le ripetizioni";
     }

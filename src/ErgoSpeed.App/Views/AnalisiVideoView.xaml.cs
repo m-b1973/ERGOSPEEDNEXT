@@ -270,9 +270,16 @@ public partial class AnalisiVideoView : UserControl
         var zero = velocita.Add.HorizontalLine(0);
         zero.Color = Tenue.WithAlpha(120);
         zero.LineWidth = 1;
+        if (_vm.Ripetizioni.Count > 0)
+        {
+            var partenza = posizione.Add.HorizontalLine(0);
+            partenza.Color = Chiaro.WithAlpha(170);
+            partenza.LineWidth = 1.5f;
+            partenza.LinePattern = ScottPlot.LinePattern.Dashed;
+        }
         double[] tempi = Enumerable.Range(0, s.Lunghezza).Select(s.Tempo).ToArray();
         Linea(velocita, tempi, s.VelocitaMs, "#2EB872");
-        Linea(posizione, tempi, s.PosizioneM.Select(p => p * 1000).ToArray(), "#2D9CDB");
+        Linea(posizione, tempi, _vm.QuoteMm, "#2D9CDB");
         double alto = s.VelocitaMs.Max();
         foreach (var r in _vm.Ripetizioni)
         {
@@ -367,7 +374,7 @@ public partial class AnalisiVideoView : UserControl
             // tra due ripetizioni il cursore resta comunque in vista
             if (_vm.TempoSerieS is { } ora && ora >= s.T0 && ora <= s.Tempo(s.Lunghezza - 1)) (da, a) = (Math.Min(da, ora - 0.2), Math.Max(a, ora + 0.2));
         }
-        double vMin = s.VelocitaMs.Min(), vMax = s.VelocitaMs.Max(), pMin = s.PosizioneM.Min() * 1000, pMax = s.PosizioneM.Max() * 1000;
+        double vMin = s.VelocitaMs.Min(), vMax = s.VelocitaMs.Max(), pMin = _vm.QuoteMm.Min(), pMax = _vm.QuoteMm.Max();
         double v = Math.Max(vMax - vMin, 0.05), p = Math.Max(pMax - pMin, 5);
         GraficoVelocita.Plot.Axes.SetLimits(da, a, vMin - v * 0.06, vMax + v * 0.16);
         GraficoPosizione.Plot.Axes.SetLimits(da, a, pMin - p * 0.08, pMax + p * 0.08);
