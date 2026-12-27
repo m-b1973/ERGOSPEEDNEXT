@@ -64,6 +64,17 @@ public static class PuntiChiave
     }
 
     /// <summary>
+    /// Posizione del filo (mm) da cui contare le altre: quella iniziale della serie, anche se la ripetizione scelta non ha la
+    /// discesa ma un'altra sì; negli esercizi che iniziano in salita, dove la salita scelta comincia.
+    /// </summary>
+    public static (double Mm, bool Iniziale) Zero(SegnaleFiltrato s, IReadOnlyList<Ripetizione> ripetizioni, int indice, bool concentricaVersoAlto)
+    {
+        foreach (var r in ripetizioni.Skip(indice).Concat(ripetizioni.Take(indice)))
+            if (PosizioneInizialeMm(s, r, concentricaVersoAlto) is var mm && double.IsFinite(mm)) return (mm, true);
+        return (Indice(s, ripetizioni[indice].Concentrica.InizioS) is { } i ? s.PosizioneM[i] * 1000 : 0, false);
+    }
+
+    /// <summary>
     /// Secondi da togliere ai tempi della seconda ripetizione perché il punto scelto cada nello stesso istante della prima. Se
     /// una delle due non ha quel punto (per esempio senza discesa) si allinea l'inizio della salita. 0 senza punti.
     /// </summary>

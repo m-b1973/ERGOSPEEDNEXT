@@ -43,7 +43,7 @@ public sealed partial class RigaPunto(int numero, PuntoChiave punto, double orig
     public string Tempo => Formato.Num(X, "0.000");
     /// <summary>Lo stesso punto nella ripetizione di confronto, sull'asse del tempo del grafico.</summary>
     public string TempoSeconda => double.IsNaN(xSeconda) ? "–" : Formato.Num(xSeconda, "0.000");
-    public string Posizione => Formato.Num(punto.PosizioneMm, "0");
+    public string Posizione => Formato.Num(Math.Round(punto.PosizioneMm) + 0.0, "0");
     public string Velocita => Formato.Num(punto.VelocitaMs, "0.00");
     [ObservableProperty] private bool _visibile = visibile;
 }
@@ -180,8 +180,16 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
     /// <summary>I tempi mostrati partono dall'inizio della ripetizione.</summary>
     public double OrigineS { get; private set; }
 
-    public double PosizioneInizialeMm { get; private set; }
-    public bool HaIniziale => double.IsFinite(PosizioneInizialeMm);
+    /// <summary>Posizione del filo che vale 0 nella finestra: lo zero del sensore non dice niente a chi legge.</summary>
+    public double ZeroMm { get; private set; }
+
+    /// <summary>true se lo zero è la posizione iniziale della serie, false se è l'inizio della salita.</summary>
+    public bool HaIniziale { get; private set; }
+
+    public string TitoloPosizione => HaIniziale ? "Posizione (mm dalla posizione iniziale)" : "Posizione (mm dall'inizio della salita)";
+
+    /// <summary>La posizione del filo campione per campione, contata da ZeroMm.</summary>
+    public double[] QuoteMm { get; private set; } = [];
 
     /// <summary>Dall'inizio della ripetizione al suo punto più alto, nei tempi mostrati; con un confronto le contiene entrambe.</summary>
     public (double Da, double A) Estremi { get; private set; }
@@ -203,9 +211,10 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
         var r = Ripetizioni[Indice].Misure;
         var (inizio, fine) = IntervalloRipetizione.Di(r);
         OrigineS = inizio;
-        PosizioneInizialeMm = PuntiChiave.PosizioneInizialeMm(Segnale, r, _versoAlto);
+        (ZeroMm, HaIniziale) = PuntiChiave.Zero(Segnale, Ripetizioni.Select(x => x.Misure).ToList(), Indice, _versoAlto);
+        QuoteMm = Segnale.PosizioneM.Select(p => p * 1000 - ZeroMm).ToArray();
         Punti.Clear();
-        var punti = PuntiChiave.Di(Segnale, r, _versoAlto);
+        var punti = PuntiDi(r);
         Confronto = PreparaConfronto(punti);
         foreach (var p in punti)
         {
@@ -217,6 +226,7 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
         double durata = Math.Max(fine - inizio, Punti.Count > 0 ? Punti[^1].X : 0);
         Estremi = (Math.Min(0, Confronto?.InizioX ?? 0), Math.Max(durata, Confronto?.FineX ?? 0));
         OnPropertyChanged(nameof(HaIniziale));
+        OnPropertyChanged(nameof(TitoloPosizione));
         OnPropertyChanged(nameof(InConfronto));
         foreach (var f in Filtri)
         {
@@ -227,12 +237,15 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
         RipetizioneCambiata?.Invoke(this, EventArgs.Empty);
     }
 
+    private List<PuntoChiave> PuntiDi(Ripetizione r) =>
+        PuntiChiave.Di(Segnale, r, _versoAlto).Select(p => p with { PosizioneMm = p.PosizioneMm - ZeroMm }).ToList();
+
     private RipetizioneConfronto? PreparaConfronto(IReadOnlyList<PuntoChiave> prima)
     {
         int i = VoceConfronto - 1;
         if (i < 0 || i >= Ripetizioni.Count || i == Indice || Allineamento is null) return null;
         var r = Ripetizioni[i].Misure;
-        var punti = PuntiChiave.Di(Segnale, r, _versoAlto);
+        var punti = PuntiDi(r);
         double origine = OrigineS + PuntiChiave.Scarto(prima, punti, Allineamento.Tipo);
         var (inizio, fine) = IntervalloRipetizione.Di(r);
         return new RipetizioneConfronto(i, origine, inizio - origine, Math.Max(fine, punti.Count > 0 ? punti[^1].TempoS : fine) - origine, punti);
@@ -310,9 +323,9 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
         static double[] Da0(double[] tempi, double origine) => tempi.Select(t => t - origine).ToArray();
         CurvaAnalisi Velocita(FiltroAnalisi f, int indice, double origine, bool seconda) => new(Quale(indice) + f.Nome, Stampa(f.Tipo, seconda),
             Da0(f.Curva.TempiS, origine), f.Curva.VelocitaMs, (f.Tipo == TipoFiltro.Hz10 ? 2 : 1.2f) + (seconda ? 0.4f : 0), seconda);
-        double[] tempi = Filtri[0].Curva.TempiS, quote = Segnale.PosizioneM.Select(p => p * 1000).ToArray();
+        double[] tempi = Filtri[0].Curva.TempiS;
         CurvaAnalisi Posizione(int indice, double origine, bool seconda) =>
-            new($"rip. {indice + 1}", Stampa(TipoFiltro.Hz10, seconda), Da0(tempi, origine), quote, seconda ? 2.4f : 2, seconda);
+            new($"rip. {indice + 1}", Stampa(TipoFiltro.Hz10, seconda), Da0(tempi, origine), QuoteMm, seconda ? 2.4f : 2, seconda);
 
         List<CurvaAnalisi> velocita = [.. accesi.Select(f => Velocita(f, Indice, OrigineS, false))];
         List<CurvaAnalisi> posizione = [Posizione(Indice, OrigineS, false)];
@@ -334,12 +347,12 @@ public sealed partial class AnalisiRipetizioneViewModel : ObservableObject
                 RigheMisure.Select(m => SenzaVuote(m.Nome, m.Hz10, m.Seconda, m.Differenza)).ToList());
 
         string nota = "I tempi partono dall'inizio della ripetizione" + (c is null ? "" : $" {Indice + 1}; le due ripetizioni sono allineate su: {Allineamento.Nome}") +
-            ". Punti e misure sono a 10 Hz, come quelle salvate." + (ConMedia5 || ConGrezzo
+            $". Le posizioni si contano {(HaIniziale ? "dalla posizione iniziale" : "dall'inizio della salita")}. Punti e misure sono a 10 Hz, come quelle salvate." + (ConMedia5 || ConGrezzo
                 ? " I valori con media 5 mm e segnale grezzo sono ricalcolati solo per confronto: lì la spinta può risultare finita troppo presto, " +
                   "e ne risentono MPV, % propulsiva, potenza e perdita; nei salti anche spostamento, durata e V media."
                 : "");
         return new DatiAnalisi(Titolo, c is null ? Voci[Indice] : $"Ripetizione {Indice + 1} a confronto con la {c.Indice + 1} (tratteggiata)",
-            velocita, posizione, da, a, HaIniziale && MostraIniziale ? PosizioneInizialeMm : null,
+            velocita, posizione, da, a, HaIniziale && MostraIniziale ? 0 : null,
             punti.Select(p => new PuntoAnalisi(p.Numero, p.X, p.Punto.PosizioneMm, p.Punto.VelocitaMs,
                 c?.Punti.FirstOrDefault(q => q.Tipo == p.Punto.Tipo) is { } q ? (q.TempoS - c.OrigineS, q.PosizioneMm, q.VelocitaMs) : null)).ToList(),
             tabellaPunti, tabellaMisure, nota);

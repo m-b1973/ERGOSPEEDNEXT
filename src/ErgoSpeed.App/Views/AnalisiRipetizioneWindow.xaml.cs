@@ -86,7 +86,7 @@ public partial class AnalisiRipetizioneWindow : Window
         zero.Color = Tenue.WithAlpha(120);
         zero.LineWidth = 1;
         var s = _vm.Segnale;
-        double[] tempi = Enumerable.Range(0, s.Lunghezza).Select(s.Tempo).ToArray(), quote = s.PosizioneM.Select(p => p * 1000).ToArray();
+        double[] tempi = Enumerable.Range(0, s.Lunghezza).Select(s.Tempo).ToArray(), quote = _vm.QuoteMm;
         if (seconda is not null)
         {
             Filtri(velocita, seconda.OrigineS, f => f.ColoreSeconda, tratteggio: true);
@@ -96,7 +96,7 @@ public partial class AnalisiRipetizioneWindow : Window
         Linea(posizione, tempi, quote, _vm.OrigineS, ColorePosizione, 2.5f);
         if (_vm.HaIniziale && _vm.MostraIniziale)
         {
-            var linea = posizione.Add.HorizontalLine(_vm.PosizioneInizialeMm);
+            var linea = posizione.Add.HorizontalLine(0);
             linea.Color = Chiaro.WithAlpha(170);
             linea.LineWidth = 1.5f;
             linea.LinePattern = ScottPlot.LinePattern.Dashed;
@@ -238,17 +238,17 @@ public partial class AnalisiRipetizioneWindow : Window
         var visibili = _vm.Filtri.Where(f => f.Visibile).ToList();
         if (visibili.Count == 0) visibili = [_vm.Filtri[0]];
         var (vMin, vMax) = Estremi(visibili.Select(f => (f.Curva.TempiS, f.Curva.VelocitaMs)), da0, a0);
-        var (pMin, pMax) = Estremi([(tempi, _vm.Segnale.PosizioneM)], da0, a0);
+        var (pMin, pMax) = Estremi([(tempi, _vm.QuoteMm)], da0, a0);
         if (_vm.Confronto is { } c)
         {
             var (v0, v1) = Estremi(visibili.Select(f => (f.Curva.TempiS, f.Curva.VelocitaMs)), da + c.OrigineS, a + c.OrigineS);
-            var (p0, p1) = Estremi([(tempi, _vm.Segnale.PosizioneM)], da + c.OrigineS, a + c.OrigineS);
+            var (p0, p1) = Estremi([(tempi, _vm.QuoteMm)], da + c.OrigineS, a + c.OrigineS);
             (vMin, vMax, pMin, pMax) = (Math.Min(vMin, v0), Math.Max(vMax, v1), Math.Min(pMin, p0), Math.Max(pMax, p1));
         }
-        double v = Math.Max(vMax - vMin, 0.05), p = Math.Max((pMax - pMin) * 1000, 5);
+        double v = Math.Max(vMax - vMin, 0.05), p = Math.Max(pMax - pMin, 5);
         double cima = Math.Min(0.5, Riga() * 3.5); // le tre righe di numeri, sopra la curva
         GraficoVelocita.Plot.Axes.SetLimits(da, a, vMin - v * 0.06, vMax + v * 1.06 * cima / (1 - cima));
-        GraficoPosizione.Plot.Axes.SetLimits(da, a, pMin * 1000 - p * 0.08, pMax * 1000 + p * 0.08);
+        GraficoPosizione.Plot.Axes.SetLimits(da, a, pMin - p * 0.08, pMax + p * 0.08);
         Aggiorna();
     }
 
@@ -277,7 +277,7 @@ public partial class AnalisiRipetizioneWindow : Window
         var s = _vm.Segnale;
         int i = (int)Math.Round((t - s.T0) * s.Fs);
         if (i < 0 || i >= s.Lunghezza) return "–";
-        return string.Join("   ", new[] { $"{Formato.Num(s.PosizioneM[i] * 1000, "0")} mm" }
+        return string.Join("   ", new[] { $"{Formato.Num(Math.Round(_vm.QuoteMm[i]) + 0.0, "0")} mm" }
             .Concat(_vm.Filtri.Where(f => f.Visibile).Select(f => $"{f.Breve}: {Formato.Num(Valore(f.Curva, t), "0.00")} m/s")));
     }
 

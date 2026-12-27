@@ -33,6 +33,25 @@ public sealed class PuntiChiaveTest
     }
 
     [Fact]
+    public void Zero_PosizioneInizialeAncheSenzaDiscesa_AltrimentiInizioSalita()
+    {
+        var (s, r) = Analizza(Traiettoria.Squat(3).Campioni());
+        var (mm, iniziale) = PuntiChiave.Zero(s, r, 1, true);
+        Assert.True(iniziale);
+        Assert.Equal(PuntiChiave.PosizioneInizialeMm(s, r[1], true), mm, 6);
+
+        // la seconda senza discesa: vale la posizione iniziale delle altre
+        var senza = r.Select(x => x with { Eccentrica = null, EccentricoDaInizialeMm = double.NaN }).ToList();
+        (mm, iniziale) = PuntiChiave.Zero(s, [r[0], senza[1], r[2]], 1, true);
+        Assert.True(iniziale);
+        Assert.Equal(700, mm, 8.0);
+
+        (mm, iniziale) = PuntiChiave.Zero(s, senza, 1, true);
+        Assert.False(iniziale);
+        Assert.Equal(PuntiChiave.Di(s, senza[1], true).Single(p => p.Tipo == TipoPunto.InizioSalita).PosizioneMm, mm, 6);
+    }
+
+    [Fact]
     public void SensoreInAlto_PuntoBassoDoveIlFiloEPiuLungo()
     {
         var campioni = Traiettoria.Squat(2).Campioni().Select(c => new Campione(c.TempoS, 1000 - c.PosizioneMm)).ToList();

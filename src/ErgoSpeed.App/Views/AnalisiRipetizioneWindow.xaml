@@ -30,6 +30,27 @@
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <Style x:Key="Numero" TargetType="TextBlock" BasedOn="{StaticResource Destra}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="2,0" />
+        </Style>
+        <!-- colonne dei numeri nella tabella dei punti: strette quanto i valori, con l'intestazione allineata a loro -->
+        <Style x:Key="Stretta" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Setter Property="MinWidth" Value="0" />
+            <!-- quella del tema tiene a destra il posto per la freccia dell'ordinamento, che qui non c'è -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,1,0" Padding="3,0">
+                            <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="200" />
+            <Setter Property="ToolTipService.ShowDuration" Value="20000" />
+        </Style>
     </Window.Resources>
     <DockPanel Margin="16,12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -105,12 +126,42 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="N°" Binding="{Binding Numero}" ElementStyle="{StaticResource Centro}" />
+                        <DataGridTextColumn Header="N°" Binding="{Binding Numero}" ElementStyle="{StaticResource Numero}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource Stretta}">
+                                    <Setter Property="ToolTip" Value="Il numero scritto sul grafico della velocità" />
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="Punto" Binding="{Binding Nome}" Width="*" ElementStyle="{StaticResource Centro}" />
-                        <DataGridTextColumn Header="s" Binding="{Binding Tempo}" ElementStyle="{StaticResource Destra}" />
-                        <DataGridTextColumn x:Name="ColonnaTempoSeconda" Header="s" Binding="{Binding TempoSeconda}" ElementStyle="{StaticResource Destra}" />
-                        <DataGridTextColumn Header="mm" Binding="{Binding Posizione}" ElementStyle="{StaticResource Destra}" />
-                        <DataGridTextColumn Header="m/s" Binding="{Binding Velocita}" ElementStyle="{StaticResource Destra}" />
+                        <DataGridTextColumn Header="s" Binding="{Binding Tempo}" ElementStyle="{StaticResource Numero}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource Stretta}">
+                                    <Setter Property="ToolTip" Value="Tempo in secondi, dall'inizio della ripetizione" />
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn x:Name="ColonnaTempoSeconda" Header="s" Binding="{Binding TempoSeconda}" ElementStyle="{StaticResource Numero}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource Stretta}">
+                                    <Setter Property="ToolTip" Value="Tempo in secondi dello stesso punto nella ripetizione di confronto, dopo l'allineamento" />
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="mm" Binding="{Binding Posizione}" ElementStyle="{StaticResource Numero}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource Stretta}">
+                                    <Setter Property="ToolTip" Value="Posizione in millimetri: 0 è la posizione iniziale della serie (nello squat, in piedi) o, negli esercizi che iniziano in salita, l'inizio della salita. Con il sensore a terra è negativa più in basso e positiva più in alto" />
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="m/s" Binding="{Binding Velocita}" ElementStyle="{StaticResource Numero}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource Stretta}">
+                                    <Setter Property="ToolTip" Value="Velocità in metri al secondo in quel punto, a 10 Hz: positiva quando il filo si allunga (con il sensore a terra, in salita), negativa quando si accorcia" />
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
                 <CheckBox Content="Linea della posizione iniziale" IsChecked="{Binding MostraIniziale}" FontSize="14"
@@ -169,7 +220,7 @@
                 </StackPanel>
             </DockPanel>
             <sp:WpfPlot x:Name="GraficoVelocita" Grid.Row="1" />
-            <TextBlock Grid.Row="2" Text="Posizione (mm)" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
+            <TextBlock Grid.Row="2" Text="{Binding TitoloPosizione}" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
             <sp:WpfPlot x:Name="GraficoPosizione" Grid.Row="3" />
         </Grid>
     </DockPanel>
