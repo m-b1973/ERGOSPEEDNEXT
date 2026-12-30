@@ -100,9 +100,21 @@ public sealed class DallaPosizioneInizialeTest
     }
 
     [Fact]
-    public void SquatDopoUnSalto_ConLaStessaProfondita_ERipetizione()
+    public void AtterraggioProfondoQuantoIlSalto_NonERipetizione()
     {
         var esito = AnalisiSerie.AnalizzaTutto(new Traiettoria(700).Fermo(0.5).VaiA(400, 0.8).VaiA(950, 0.6).VaiA(410, 0.9).VaiA(700, 0.9)
+            .Fermo(0.5).Campioni(), new ParametriRilevamento(), 100);
+
+        // seduta del 27/12/2026: con carichi pesanti si ammortizza anche al 100% della profondità del salto
+        Assert.Single(esito.Ripetizioni);
+        Assert.Single(esito.Atterraggi);
+    }
+
+    [Fact]
+    public void DiscesaDallAltoDopoUnaSalitaLenta_ERipetizione()
+    {
+        // non è un salto: si sale di 250 mm oltre la partenza a meno di 1 m/s, senza volo
+        var esito = AnalisiSerie.AnalizzaTutto(new Traiettoria(700).Fermo(0.5).VaiA(400, 0.8).VaiA(950, 2).VaiA(410, 1.5).VaiA(700, 1.2)
             .Fermo(0.5).Campioni(), new ParametriRilevamento(), 100);
 
         Assert.Equal(2, esito.Ripetizioni.Count);

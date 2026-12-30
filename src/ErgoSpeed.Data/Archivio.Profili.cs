@@ -85,7 +85,7 @@ public sealed partial class Archivio
     public IReadOnlyList<ProfiloSalvato> UltimiProfili(long atletaId) =>
         LeggiProfili(
             "WHERE p.AtletaId = $a AND p.Id = (SELECT q.Id FROM ProfiloCaricoVelocita q WHERE q.AtletaId = p.AtletaId " +
-            "AND q.EsercizioId = p.EsercizioId ORDER BY q.Data DESC, q.Id DESC LIMIT 1) ORDER BY p.EsercizioId",
+            "AND q.EsercizioId = p.EsercizioId ORDER BY q.Data DESC, q.Id DESC LIMIT 1) ORDER BY (SELECT Nome FROM Esercizio WHERE Id = p.EsercizioId) COLLATE NOCASE",
             ("$a", atletaId));
 
     /// <summary>Elimina il profilo e il suo forza-velocità; le serie che lo usavano restano con ProfiloId null.</summary>

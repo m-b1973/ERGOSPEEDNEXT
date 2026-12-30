@@ -43,7 +43,7 @@ public sealed partial class ImportaViewModel : ObservableObject
                 var riepilogo = FormatoRiepilogo.LeggiFile(percorso);
                 data = riepilogo.DataOra;
                 var prima = riepilogo.Righe[0];
-                _esercizioSelezionato = Esercizi.FirstOrDefault(e =>
+                _esercizioSelezionato = Esercizi.OrderBy(e => e.Id).FirstOrDefault(e =>
                     e.Nome.StartsWith(prima.Esercizio, StringComparison.CurrentCultureIgnoreCase));
                 string carichi = string.Join(", ", riepilogo.Righe.Select(r => r.CaricoKg).Distinct()
                     .Select(c => Formato.Num(c, "0.#")));
@@ -69,7 +69,7 @@ public sealed partial class ImportaViewModel : ObservableObject
             Descrizione = $"Il file non si può leggere: {e.Message}";
         }
         _dataOraTesto = data?.ToString("dd/MM/yyyy HH:mm", Italiano) ?? "";
-        _esercizioSelezionato ??= Esercizi.FirstOrDefault();
+        _esercizioSelezionato ??= Esercizi.MinBy(e => e.Id);
         try
         {
             // anche una copia dello stesso file in un'altra cartella risulta già importata

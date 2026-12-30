@@ -22,7 +22,8 @@ internal static class TestiGuida
             "trazioni non conta la salita per raggiungere la sbarra, se poi si resta appesi almeno un secondo. Nei salti la salita " +
             "finisce allo stacco, perché in volo non si spinge più: è l'istante in cui la forza a terra arriva a zero (l'accelerazione " +
             "scende sotto −9,81 m/s²). Si riconosce un salto quando si sale almeno 120 mm oltre la posizione iniziale e allo stacco si va " +
-            "ad almeno 1 m/s. Lo stacco è stimato dal filo, non misurato sotto i piedi.",
+            "ad almeno 1 m/s. Lo stacco è stimato dal filo, non misurato sotto i piedi. Dopo un salto ci si piega per ammortizzare e ci si " +
+            "rialza: anche se si scende molto, come con i carichi pesanti, non è una ripetizione e non conta, a meno che la risalita non sia un altro salto.",
         ["base_riferimento"] =
             "Serve a vedere subito se le ripetizioni sono tutte alla stessa profondità. Se l'obiettivo è scritto prima della serie vale " +
             "quello; se è vuoto, il riferimento lo fissa da sola la prima ripetizione valida, senza ripetizioni di prova: utile con i " +
@@ -48,7 +49,9 @@ internal static class TestiGuida
 
         ["base_video"] =
             "Il video e il sensore partono in momenti diversi: per metterli insieme basta un istante che si riconosce in entrambi. Il più " +
-            "facile è il punto più basso di una ripetizione: si ferma il video lì e si preme «Sincronizza qui». Da quel momento una linea sui " +
+            "facile è il punto più basso di una ripetizione: si ferma il video lì e si preme «Sincronizza qui». Nei salti si possono scegliere anche " +
+            "l'atterraggio (la massima velocità in discesa, fino a 5 centesimi di secondo dopo che i piedi toccano terra), la fine dell'ammortizzazione, " +
+            "cioè il punto più basso dopo il volo, e la fine della ripetizione, quando si è di nuovo in piedi. Da quel momento una linea sui " +
             "grafici segue il video, e un clic sul grafico porta il video a quell'istante. La sincronizzazione resta salvata. I video già salvati al rallentatore durano più del " +
             "gesto vero: per questi serve un secondo punto, meglio nell'ultima ripetizione, da cui si ricava di quanto sono rallentati. La " +
             "precisione dipende dal video: un fotogramma dura 33 millesimi a 30 al secondo e 8 a 120, quindi per i salti e i movimenti veloci " +

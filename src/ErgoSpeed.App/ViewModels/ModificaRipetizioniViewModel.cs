@@ -190,8 +190,10 @@ public sealed partial class ModificaRipetizioniViewModel : ObservableObject
         try
         {
             long id = _servizi.Archivio.CreaEsercizio(EsercizioScelto with { Nome = nome });
-            var nuovo = _servizi.Archivio.Esercizi().First(e => e.Id == id);
-            Esercizi.Add(nuovo);
+            var tutti = _servizi.Archivio.Esercizi().ToList();
+            int posto = tutti.FindIndex(e => e.Id == id);
+            var nuovo = tutti[posto];
+            Esercizi.Insert(Math.Min(posto, Esercizi.Count), nuovo); // al suo posto in ordine alfabetico
             EsercizioScelto = nuovo;
             NuovoEsercizioNome = "";
             Mostra($"Aggiunto «{nome}» alla libreria degli esercizi, con le impostazioni di quello che era scelto.", errore: false);

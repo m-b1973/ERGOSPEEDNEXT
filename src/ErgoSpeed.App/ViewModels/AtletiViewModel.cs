@@ -71,7 +71,7 @@ public sealed partial class AtletiViewModel : ObservableObject, ISezioneAttivabi
             SquadraFiltro = Squadre.Contains(squadra) ? squadra : TutteLeSquadre;
             Esercizi.Clear();
             foreach (var e in _servizi.Archivio.Esercizi()) Esercizi.Add(e);
-            EsercizioSoglia ??= Esercizi.FirstOrDefault();
+            EsercizioSoglia ??= Esercizi.MinBy(e => e.Id);
             Filtra();
             AtletaSelezionato = Atleti.FirstOrDefault(a => a.Id == selezionato);
         }

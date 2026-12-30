@@ -10,6 +10,71 @@ public sealed class PuntiChiaveTest
     private static (SegnaleFiltrato S, IReadOnlyList<Ripetizione> R) Analizza(List<Campione> c, ParametriRilevamento? p = null) =>
         (ElaborazioneSegnale.Elabora(c), AnalisiSerie.Analizza(c, p ?? new ParametriRilevamento(), 100));
 
+    private static readonly TipoPunto[] DopoIlVolo = [TipoPunto.Atterraggio, TipoPunto.FineAmmortizzazione, TipoPunto.FineRipetizione];
+
+    [Fact]
+    public void SaltoSingolo_AtterraggioAmmortizzazioneEFineRipetizione()
+    {
+        var (s, ripetizioni) = Analizza(DallaPosizioneInizialeTest.SaltoSingolo(DallaPosizioneInizialeTest.SaltoSingolo(new Traiettoria(700).Fermo(0.5))).Campioni());
+        Assert.Equal(2, ripetizioni.Count);
+        foreach (var r in ripetizioni)
+        {
+            var punti = PuntiChiave.Di(s, r, true);
+            PuntoChiave P(TipoPunto t) => punti.Single(p => p.Tipo == t);
+            Assert.Equal(DopoIlVolo, punti.TakeLast(3).Select(p => p.Tipo));
+            var atterraggio = P(TipoPunto.Atterraggio);
+            Assert.InRange(atterraggio.PosizioneMm, 600, 900);
+            Assert.Equal(atterraggio.VelocitaMs, Enumerable.Range(0, s.Lunghezza).Where(i => s.Tempo(i) >= P(TipoPunto.PuntoAlto).TempoS
+                && s.Tempo(i) <= P(TipoPunto.FineAmmortizzazione).TempoS).Min(i => s.VelocitaMs[i]), 9);
+            Assert.Equal(570, P(TipoPunto.FineAmmortizzazione).PosizioneMm, 8.0);
+            Assert.Equal(700, P(TipoPunto.FineRipetizione).PosizioneMm, 8.0);
+        }
+    }
+
+    [Fact]
+    public void SensoreInAlto_StessiPuntiDopoIlVolo()
+    {
+        var campioni = DallaPosizioneInizialeTest.SaltoSingolo(new Traiettoria(700).Fermo(0.5)).Campioni().Select(c => new Campione(c.TempoS, 2000 - c.PosizioneMm)).ToList();
+        var (s, ripetizioni) = Analizza(campioni, new ParametriRilevamento { ConcentricaVersoAlto = false });
+        var punti = PuntiChiave.Di(s, Assert.Single(ripetizioni), false);
+        Assert.Equal(1430, punti.Single(p => p.Tipo == TipoPunto.FineAmmortizzazione).PosizioneMm, 8.0);
+        Assert.Equal(1300, punti.Single(p => p.Tipo == TipoPunto.FineRipetizione).PosizioneMm, 8.0);
+    }
+
+    [Fact]
+    public void SaltiContinui_DopoIlPrimoSoloLAtterraggio()
+    {
+        // il fondo e la risalita dopo il primo volo sono già la discesa e la spinta del secondo salto
+        var (s, r) = Analizza(DallaPosizioneInizialeTest.Salti());
+        Assert.Equal(2, r.Count);
+        Assert.Equal([TipoPunto.Atterraggio], PuntiChiave.Di(s, r[0], true).Select(p => p.Tipo).Intersect(DopoIlVolo));
+    }
+
+    [Fact]
+    public void SostaInFondoAllAmmortizzazione_FineRipetizioneQuandoCiSiERialzati()
+    {
+        var (s, r) = Analizza(new Traiettoria(700).Fermo(0.5).VaiA(400, 0.8).VaiA(950, 0.6).VaiA(450, 0.6).Fermo(1).VaiA(700, 0.7).Fermo(1).Campioni());
+        var punti = PuntiChiave.Di(s, Assert.Single(r), true);
+        Assert.Equal(450, punti.Single(p => p.Tipo == TipoPunto.FineAmmortizzazione).PosizioneMm, 8.0);
+        Assert.Equal(700, punti.Single(p => p.Tipo == TipoPunto.FineRipetizione).PosizioneMm, 8.0);
+    }
+
+    [Fact]
+    public void AtterraggioAGambeTese_NonPrendeIlFondoDelSaltoDopo()
+    {
+        var (s, r) = Analizza(new Traiettoria(700).Fermo(0.5).VaiA(400, 0.8).VaiA(950, 0.6).VaiA(690, 0.4).Fermo(2)
+            .VaiA(400, 0.8).VaiA(950, 0.6).VaiA(690, 0.4).Fermo(1).Campioni());
+        Assert.Equal(2, r.Count);
+        Assert.Equal(690, PuntiChiave.Di(s, r[0], true).Single(p => p.Tipo == TipoPunto.FineAmmortizzazione).PosizioneMm, 8.0);
+    }
+
+    [Fact]
+    public void SerieFinitaInVolo_NientePuntiDellAtterraggio()
+    {
+        var (s, r) = Analizza(new Traiettoria(700).Fermo(0.5).VaiA(400, 0.8).VaiA(950, 0.6).VaiA(900, 0.15).Campioni());
+        Assert.DoesNotContain(PuntiChiave.Di(s, Assert.Single(r), true), p => DopoIlVolo.Contains(p.Tipo));
+    }
+
     [Fact]
     public void Squat_TuttiIPuntiInOrdine_DAccordoConLeMisure()
     {
@@ -18,7 +83,7 @@ public sealed class PuntiChiaveTest
         foreach (var r in ripetizioni)
         {
             var punti = PuntiChiave.Di(s, r, true);
-            Assert.Equal(Enum.GetValues<TipoPunto>().Order(), punti.Select(p => p.Tipo).Order());
+            Assert.Equal(Enum.GetValues<TipoPunto>().Except(DopoIlVolo).Order(), punti.Select(p => p.Tipo).Order());
             Assert.Equal(punti.Select(p => p.TempoS).Order(), punti.Select(p => p.TempoS));
             PuntoChiave P(TipoPunto t) => punti.Single(p => p.Tipo == t);
             Assert.Equal(r.Concentrica.VelocitaPiccoMs, P(TipoPunto.Picco).VelocitaMs, 6);

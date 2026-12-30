@@ -17,7 +17,7 @@ public sealed class ArchivioTest : IDisposable
     {
         var esercizi = Archivio.Esercizi();
 
-        Assert.Equal(new[] { "Squat", "Panca piana", "Stacco da terra", "Salto (CMJ)", "Trazioni alla sbarra" },
+        Assert.Equal(new[] { "Panca piana", "Salto (CMJ)", "Squat", "Stacco da terra", "Trazioni alla sbarra" },
             esercizi.Select(e => e.Nome));
         var squat = _db.Esercizio("Squat");
         Assert.Equal((0.30, 1.0, 100.0, true, true), (squat.MvtMs, squat.QuotaMassaCorporea, squat.AmpiezzaMinimaMm,
@@ -25,6 +25,16 @@ public sealed class ArchivioTest : IDisposable
         Assert.Equal((0.17, 0.0), (_db.Esercizio("Panca piana").MvtMs, _db.Esercizio("Panca piana").QuotaMassaCorporea));
         Assert.False(_db.Esercizio("Stacco da terra").IniziaConEccentrica);
         Assert.Equal(0.15, _db.Esercizio("Stacco da terra").MvtMs);
+    }
+
+    [Fact]
+    public void Esercizi_InOrdineAlfabetico_SenzaBadareAMaiuscoleEAccenti()
+    {
+        var squat = _db.Esercizio("Squat");
+        foreach (string nome in new[] { "squat parallelo", "Èlite", "affondi", "Zavorra" }) Archivio.CreaEsercizio(squat with { Nome = nome });
+
+        Assert.Equal(new[] { "affondi", "Èlite", "Panca piana", "Salto (CMJ)", "Squat", "squat parallelo", "Stacco da terra",
+            "Trazioni alla sbarra", "Zavorra" }, Archivio.Esercizi().Select(e => e.Nome));
     }
 
     [Fact]

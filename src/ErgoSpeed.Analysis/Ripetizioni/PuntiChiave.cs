@@ -2,7 +2,7 @@ using ErgoSpeed.Analysis.Segnale;
 
 namespace ErgoSpeed.Analysis.Ripetizioni;
 
-public enum TipoPunto { InizioDiscesa, PuntoBasso, Inversione, InizioSalita, Picco, FineSpinta, FineSalita, PuntoAlto }
+public enum TipoPunto { InizioDiscesa, PuntoBasso, Inversione, InizioSalita, Picco, FineSpinta, FineSalita, PuntoAlto, Atterraggio, FineAmmortizzazione, FineRipetizione }
 
 /// <summary>Un istante notevole della ripetizione, letto sul segnale a 10 Hz. Posizione e velocità sono quelle del filo.</summary>
 public sealed record PuntoChiave(TipoPunto Tipo, string Nome, double TempoS, double PosizioneMm, double VelocitaMs);
@@ -47,8 +47,59 @@ public static class PuntiChiave
         int cima = fine;
         while (cima + 1 < s.Lunghezza && s.VelocitaMs[cima + 1] * alto >= soglia) cima++;
         Aggiungi(TipoPunto.PuntoAlto, "Punto più alto", cima);
+        if (Salto.FinisceInVolo(r)
+            && DopoIlVolo(s, cima, s.PosizioneM[cima] * alto - r.ConcentricoOltreInizialeMm / 1000, alto) is { } volo)
+        {
+            Aggiungi(TipoPunto.Atterraggio, "Atterraggio", volo.Atterraggio);
+            if (volo.Fondo is { } fondo) Aggiungi(TipoPunto.FineAmmortizzazione, "Fine ammortizzazione", fondo);
+            if (volo.InPiedi is { } inPiedi) Aggiungi(TipoPunto.FineRipetizione, "Fine ripetizione", inPiedi);
+        }
         // OrderBy è stabile: a pari istante resta l'ordine del movimento
         return punti.OrderBy(p => p.TempoS).ToList();
+    }
+
+    /// <summary>Fermi per più di così vicino all'altezza di partenza, l'atterraggio è finito: la discesa dopo è un altro movimento.</summary>
+    private const double SostaFinaleS = 0.5;
+    /// <summary>Più in basso di così rispetto alla partenza ci si deve ancora rialzare.</summary>
+    private const double ViciniAllaPartenzaM = 0.1;
+
+    /// <summary>
+    /// Dal punto più alto del volo: l'atterraggio (massima velocità in discesa: da lì i piedi frenano), il punto più basso
+    /// dell'ammortizzazione e quando ci si è rialzati. Se la risalita è un altro salto c'è solo l'atterraggio: il resto è già
+    /// la ripetizione dopo. null se la serie finisce prima. L'altezza di partenza è in metri, verso l'alto.
+    /// </summary>
+    private static (int Atterraggio, int? Fondo, int? InPiedi)? DopoIlVolo(SegnaleFiltrato s, int cima, double partenzaM, double alto)
+    {
+        double soglia = new ParametriRilevamento().SogliaVelocitaMs;
+        int sosta = (int)Math.Round(SostaFinaleS * s.Fs), n = s.Lunghezza;
+        double V(int k) => s.VelocitaMs[k] * alto;
+        bool InBasso(int k) => s.PosizioneM[k] * alto < partenzaM - ViciniAllaPartenzaM;
+
+        int i = cima + 1;
+        while (i < n && V(i) > -soglia) i++;
+        int fermo = 0;
+        for (; i < n && V(i) < soglia; i++)
+        {
+            fermo = V(i) > -soglia ? fermo + 1 : 0;
+            if (fermo >= sosta && !InBasso(i)) break;
+        }
+        if (i >= n && fermo == 0) return null;
+        int arrivo = Math.Min(i, n - 1), fondo = PuntoBasso(s, cima, arrivo, alto), atterraggio = cima;
+        for (int k = cima; k <= fondo; k++)
+            if (V(k) < V(atterraggio)) atterraggio = k;
+        if (i >= n) return (atterraggio, fondo, null);
+        if (V(i) < soglia) return (atterraggio, fondo, fondo); // atterrato a gambe tese: non c'è da rialzarsi
+
+        // una pausa a metà risalita non la chiude; tornare giù sì
+        int inPiedi = i;
+        for (; i < n && V(i) > -soglia; i++)
+        {
+            if (V(i) >= soglia) inPiedi = i;
+            else if (!InBasso(i)) break;
+        }
+        return s.PosizioneM[inPiedi] * alto - partenzaM >= Salto.AltezzaMinimaMm / 1000
+            ? (atterraggio, null, null)
+            : (atterraggio, fondo, inPiedi);
     }
 
     /// <summary>

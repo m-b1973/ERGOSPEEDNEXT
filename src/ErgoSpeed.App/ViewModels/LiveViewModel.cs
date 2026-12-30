@@ -136,7 +136,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
         Colonne = new SceltaColonne(ColonneAllenamento.Chiave, servizi.Archivio.LeggiImpostazione, SalvaScelta);
         foreach (var e in servizi.Archivio.Esercizi()) Esercizi.Add(e);
         foreach (var a in servizi.Archivio.Atleti()) Atleti.Add(a);
-        _esercizioSelezionato = Esercizi.FirstOrDefault();
+        _esercizioSelezionato = Esercizi.MinBy(e => e.Id); // il primo della libreria (Squat), non quello che viene prima in ordine alfabetico
         AggiornaValori();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += AlTick;
@@ -295,7 +295,7 @@ public sealed partial class LiveViewModel : ObservableObject, ISezioneAttivabile
             AtletaSelezionato = (_atletiPrimaDelNuovo is { } prima ? Atleti.LastOrDefault(a => !prima.Contains(a.Id)) : null)
                 ?? Atleti.FirstOrDefault(a => a.Id == atleta);
             _atletiPrimaDelNuovo = null;
-            EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.FirstOrDefault();
+            EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.MinBy(e => e.Id);
             // il testo scritto resta, a meno che nel frattempo sia stata registrata una massa nuova (scheda Atleti)
             if (AtletaSelezionato?.Id == atleta && atleta is not null && _massaLetta == letta) MassaCorporeaTesto = massa;
             if (AtletaSelezionato?.Id == atleta && atleta is not null && EsercizioSelezionato?.Id == esercizio) ObiettivoTesto = obiettivo;

@@ -243,11 +243,14 @@ public sealed partial class AnalisiVideoViewModel : ObservableObject, ISezioneAt
                 var (zeroMm, iniziale) = misure.Count > 0 ? PuntiChiave.Zero(Segnale, misure, 0, versoAlto) : (0, false);
                 OrigineMm = iniziale ? "dalla posizione iniziale" : misure.Count > 0 ? "dall'inizio della prima salita" : "dallo zero del sensore";
                 QuoteMm = Segnale.PosizioneM.Select(p => p * 1000 - zeroMm).ToArray();
-                foreach (var r in misure)
+                for (int i = 0; i < misure.Count; i++)
                 {
-                    var (inizio, fine) = IntervalloRipetizione.Di(r);
-                    Ripetizioni.Add(new VoceRipetizioneVideo(r, inizio, fine,
-                        PuntiChiave.Di(Segnale, r, versoAlto).Select(p => p with { PosizioneMm = p.PosizioneMm - zeroMm }).ToList()));
+                    var (inizio, fine) = IntervalloRipetizione.Di(misure[i]);
+                    var punti = PuntiChiave.Di(Segnale, misure[i], versoAlto).Select(p => p with { PosizioneMm = p.PosizioneMm - zeroMm }).ToList();
+                    // nei salti la ripetizione comprende volo e atterraggio, ma non entra in quella dopo
+                    if (punti.Count > 0) fine = Math.Max(fine, punti[^1].TempoS);
+                    if (i + 1 < misure.Count) fine = Math.Min(fine, IntervalloRipetizione.Di(misure[i + 1]).Inizio);
+                    Ripetizioni.Add(new VoceRipetizioneVideo(misure[i], inizio, fine, punti));
                 }
                 RipetizioneScelta = Ripetizioni.FirstOrDefault();
                 CaricaPunti();

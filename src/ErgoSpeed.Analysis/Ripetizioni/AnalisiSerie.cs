@@ -145,25 +145,23 @@ public static class AnalisiSerie
             AnticipoInversioneS = Inversione.AnticipoS(segnale, r, p.ConcentricaVersoAlto),
         };
 
-    /// <summary>Quota della profondità abituale sotto la quale, dopo un salto, ci si sta solo ammortizzando (nelle prove 0,3–0,45).</summary>
-    private const double QuotaAmmortizzata = 0.6;
-
     /// <summary>
     /// Dopo un salto singolo ci si piega per ammortizzare e ci si rialza: sembra una ripetizione, ma non lo è. È così se la
-    /// discesa comincia in volo, arriva molto meno in basso delle ripetizioni precedenti e la salita non è un altro salto.
+    /// discesa comincia dal volo di un vero salto e la salita non è un altro salto. La profondità non conta: con carichi
+    /// pesanti si ammortizza anche quanto ci si era piegati per saltare (seduta del 27/12/2026: dal 60 al 100%).
     /// Toglie questi movimenti, rinumera le ripetizioni e restituisce gli intervalli tolti.
     /// </summary>
     private static List<(double InizioS, double FineS)> TogliAtterraggi(List<Ripetizione> ripetizioni)
     {
         var tolti = new List<(double, double)>();
         var valide = new List<Ripetizione>();
+        Ripetizione? prima = null;
         foreach (var r in ripetizioni)
         {
-            var profondita = valide.Select(v => v.EccentricoDaInizialeMm).Where(double.IsFinite).Order().ToList();
-            if (profondita.Count > 0 && r.EccentricoParzialeMm > Salto.AltezzaMinimaMm && r.ConcentricoOltreInizialeMm < Salto.AltezzaMinimaMm
-                && r.EccentricoDaInizialeMm < QuotaAmmortizzata * profondita[profondita.Count / 2])
+            if (prima is not null && Salto.FinisceInVolo(prima) && r.EccentricoParzialeMm > Salto.AltezzaMinimaMm && r.ConcentricoOltreInizialeMm < Salto.AltezzaMinimaMm)
                 tolti.Add(IntervalloRipetizione.Di(r));
             else valide.Add(r with { Numero = valide.Count + 1 });
+            prima = r;
         }
         ripetizioni.Clear();
         ripetizioni.AddRange(valide);

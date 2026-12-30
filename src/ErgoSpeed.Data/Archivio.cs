@@ -118,12 +118,16 @@ public sealed partial class Archivio
 
     // ---- esercizi e soglie
 
+    /// <summary>Ordine degli elenchi per nome: senza badare a maiuscole e accenti, che SQLite metterebbe in fondo.</summary>
+    private static readonly StringComparer PerNome = StringComparer.Create(CultureInfo.GetCultureInfo("it-IT"), ignoreCase: true);
+
+    /// <summary>Tutti gli esercizi, in ordine alfabetico.</summary>
     public IReadOnlyList<Esercizio> Esercizi()
     {
         using var c = Apri();
         using var cmd = Comando(c, null,
             "SELECT Id, Nome, ConcentricaVersoAlto, IniziaConEccentrica, QuotaMassaCorporea, MvtMs, AmpiezzaMinimaMm, " +
-            "SogliaPerdita FROM Esercizio ORDER BY Id");
+            "SogliaPerdita FROM Esercizio");
         using var r = cmd.ExecuteReader();
         var elenco = new List<Esercizio>();
         while (r.Read())
@@ -131,6 +135,7 @@ public sealed partial class Archivio
             elenco.Add(new Esercizio(r.GetInt64(0), r.GetString(1), r.GetInt64(2) != 0, r.GetInt64(3) != 0,
                 r.GetDouble(4), r.GetDouble(5), r.GetDouble(6), r.IsDBNull(7) ? null : r.GetDouble(7)));
         }
+        elenco.Sort((a, b) => PerNome.Compare(a.Nome, b.Nome));
         return elenco;
     }
 

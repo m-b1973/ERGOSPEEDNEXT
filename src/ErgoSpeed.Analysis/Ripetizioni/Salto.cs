@@ -14,6 +14,10 @@ public static class Salto
     /// <summary>Velocità minima allo stacco (circa 5 cm di volo): nelle prove i salti partono da 1,65 m/s.</summary>
     public const double VelocitaMinimaStaccoMs = 1.0;
 
+    /// <summary>La ripetizione finisce in volo: chi scende da lì atterra. Vale anche prima di accorciare la salita allo stacco.</summary>
+    public static bool FinisceInVolo(Ripetizione r) =>
+        r.ConcentricoOltreInizialeMm >= AltezzaMinimaMm && r.Concentrica.VelocitaPiccoMs >= VelocitaMinimaStaccoMs;
+
     /// <summary>
     /// Se la ripetizione è un salto, la stessa con la salita accorciata allo stacco, cioè alla fine della fase propulsiva:
     /// con a = −g la forza a terra è zero. Altrimenti, o senza lo spostamento oltre la posizione iniziale, quella ricevuta.

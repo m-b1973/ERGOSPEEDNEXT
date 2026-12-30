@@ -112,7 +112,7 @@ public sealed partial class ProfiliViewModel : ObservableObject, ISezioneAttivab
             Esercizi.Clear();
             foreach (var e in _servizi.Archivio.Esercizi()) Esercizi.Add(e);
             AtletaSelezionato = Atleti.FirstOrDefault(a => a.Id == atleta) ?? Atleti.FirstOrDefault();
-            EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.FirstOrDefault();
+            EsercizioSelezionato = Esercizi.FirstOrDefault(e => e.Id == esercizio) ?? Esercizi.MinBy(e => e.Id);
         }
         catch (SqliteException e)
         {

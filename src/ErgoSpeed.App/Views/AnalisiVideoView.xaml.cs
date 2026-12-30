@@ -365,7 +365,7 @@ public partial class AnalisiVideoView : UserControl
             return;
         }
         var misure = _vm.Ripetizioni.Select(r => r.Misure).ToList();
-        var (da, a) = IntervalloRipetizione.DellaSerie(misure) ?? (s.T0, s.Tempo(s.Lunghezza - 1));
+        var (da, a) = IntervalloRipetizione.DellaSerie(misure, _vm.Ripetizioni.LastOrDefault()?.FineS) ?? (s.T0, s.Tempo(s.Lunghezza - 1));
         if (!_tuttaLaSerie && _vm.Ripetizioni.Count > 0)
         {
             var r = _vm.TempoSerieS is { } t && IntervalloRipetizione.AlTempo(misure, t) is { } i ? _vm.Ripetizioni[i]
