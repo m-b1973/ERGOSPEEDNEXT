@@ -21,6 +21,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- la lettura dei video chiama direttamente Media Foundation -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>ErgoSpeedNext</AssemblyName>
     <RootNamespace>ErgoSpeed.App</RootNamespace>
     <ApplicationIcon>Risorse\ErgoSpeedNext.ico</ApplicationIcon>

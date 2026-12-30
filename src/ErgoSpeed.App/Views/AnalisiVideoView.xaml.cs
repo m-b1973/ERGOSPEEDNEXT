@@ -3,7 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using ErgoSpeed.Analysis.Ripetizioni;
+using ErgoSpeed.App.Video;
 using ErgoSpeed.App.ViewModels;
 using ScottPlot.WPF;
 
@@ -14,17 +17,12 @@ public partial class AnalisiVideoView : UserControl
 {
     private static readonly ScottPlot.Color Chiaro = ScottPlot.Color.FromHex("#E8EAED");
     private static readonly ScottPlot.Color Tenue = ScottPlot.Color.FromHex("#9AA0A6");
-    private static readonly ScottPlot.Color ColoreCursore = ScottPlot.Color.FromHex("#F2C94C");
-
-    /// <summary>Trascinando, il lettore riceve al massimo un salto ogni tanto: ognuno richiede circa 50 millesimi.</summary>
-    private static readonly TimeSpan TraISalti = TimeSpan.FromMilliseconds(60);
 
     private AnalisiVideoViewModel? _vm;
-    private bool _aperto, _inCorsa, _barraMossaDaNoi, _tuttaLaSerie = true;
+    private LettoreVideo? _lettore;
+    private bool _aperto, _barraMossaDaNoi, _tuttaLaSerie = true;
     private double _durataS;
-    private double? _saltoInAttesa;
-    private DateTime _ultimoSalto;
-    private ScottPlot.Plottables.VerticalLine? _cursoreV, _cursoreP;
+    private PuntoChiave? _puntoDisegnato;
     private ScottPlot.Plottables.Marker? _puntoV, _puntoP;
 
     public AnalisiVideoView()
@@ -34,6 +32,8 @@ public partial class AnalisiVideoView : UserControl
         {
             Stile(grafico.Plot);
             InterazioneGrafici.Prepara(grafico, spostabile: false);
+            // cambiando limiti o dimensioni, il cursore va rimesso al suo posto
+            grafico.Plot.RenderManager.RenderFinished += (_, _) => Dispatcher.BeginInvoke(MuoviCursori, DispatcherPriority.Render);
             grafico.MouseLeftButtonDown += Grafico_Premuto;
             grafico.MouseMove += Grafico_Trascinato;
             grafico.MouseLeftButtonUp += (s, _) => ((UIElement)s).ReleaseMouseCapture();
@@ -102,9 +102,9 @@ public partial class AnalisiVideoView : UserControl
     {
         Ferma();
         _aperto = false;
-        _saltoInAttesa = null;
-        Lettore.Close();
-        Lettore.Source = null;
+        _lettore?.Dispose();
+        _lettore = null;
+        Schermo.Source = null;
     }
 
     private void ApriVideo()
@@ -113,23 +113,17 @@ public partial class AnalisiVideoView : UserControl
         TempoVideo.Text = "";
         SenzaVideo.Visibility = _vm?.Percorso is null ? Visibility.Visible : Visibility.Collapsed;
         if (_vm?.Percorso is not { } percorso) return;
-        Lettore.Source = new Uri(percorso);
-        // il file si apre solo con un comando di riproduzione
-        Lettore.Play();
-        Lettore.Pause();
+        var lettore = _lettore = new LettoreVideo(percorso, _vm.Fotogrammi.AlSecondo);
+        lettore.Aperto += Lettore_Aperto;
+        lettore.Fallito += Lettore_Fallito;
+        lettore.ImmagineCambiata += (_, _) => Schermo.Source = lettore.Bitmap;
     }
 
-    private void Lettore_Aperto(object sender, RoutedEventArgs e)
+    private void Lettore_Aperto(object? sender, EventArgs e)
     {
-        if (_vm is null) return;
-        if (!Lettore.HasVideo || !Lettore.NaturalDuration.HasTimeSpan)
-        {
-            // succede quando manca il codec: si sentirebbe solo l'audio
-            _vm.VideoNonLeggibile();
-            return;
-        }
+        if (_vm is null || _lettore is null) return;
         _aperto = true;
-        _durataS = Lettore.NaturalDuration.TimeSpan.TotalSeconds;
+        _durataS = _lettore.DurataS;
         _barraMossaDaNoi = true;
         Barra.Maximum = _durataS;
         _barraMossaDaNoi = false;
@@ -137,40 +131,33 @@ public partial class AnalisiVideoView : UserControl
         VaiA(_vm.TempoVideoS);
     }
 
-    private void Lettore_Fallito(object sender, ExceptionRoutedEventArgs e)
+    private void Lettore_Fallito(object? sender, EventArgs e)
     {
+        Ferma();
         _aperto = false;
         _vm?.VideoNonLeggibile();
     }
 
-    private void Lettore_Finito(object sender, RoutedEventArgs e) => Ferma();
-
     private void Avvia()
     {
-        if (!_aperto || _vm is null) return;
-        if (_vm.TempoVideoS >= _durataS - 2 / _vm.Fotogrammi.AlSecondo) VaiA(0);
-        _inCorsa = true;
+        if (!_aperto || _vm is null || _lettore is null) return;
+        // in fondo si riparte da capo; l'audio può durare un po' più delle immagini
+        if (_lettore.Finito || _vm.TempoVideoS >= _durataS - 0.1) VaiA(0);
         PulsanteCorsa.Content = "⏸ Pausa";
-        Lettore.Play();
+        _lettore.Avvia();
     }
 
     private void Ferma()
     {
-        if (!_inCorsa) return;
-        _inCorsa = false;
+        if (_lettore is not { InCorsa: true }) return;
         PulsanteCorsa.Content = "▶ Riproduci";
-        Lettore.Pause();
-        if (_vm is not null && _aperto) VaiA(Lettore.Position.TotalSeconds); // si ferma su un fotogramma preciso
+        _lettore.Pausa();
     }
 
-    /// <summary>Mostra il fotogramma di quell'istante e porta lì il cursore.</summary>
+    /// <summary>Mostra il fotogramma di quell'istante; il cursore si sposta quando il fotogramma compare.</summary>
     private void VaiA(double tempoS)
     {
-        if (!_aperto || _vm is null) return;
-        int ultimo = Math.Max(0, _vm.Fotogrammi.Indice(_durataS) - 1);
-        int i = Math.Min(_vm.Fotogrammi.Indice(tempoS), ultimo);
-        _saltoInAttesa = _vm.Fotogrammi.Centro(i);
-        _vm.Muovi(_vm.Fotogrammi.Inizio(i));
+        if (_aperto) _lettore?.Vai(Math.Clamp(tempoS, 0, _durataS));
     }
 
     private void AlSalto(object? sender, double videoS)
@@ -181,37 +168,27 @@ public partial class AnalisiVideoView : UserControl
             _vm.FuoriDalVideo();
             return;
         }
-        VaiA(videoS + 1e-6);
+        VaiA(videoS);
     }
 
-    /// <summary>A ogni aggiornamento dello schermo: i salti in attesa e, durante la riproduzione, il cursore.</summary>
+    /// <summary>A ogni aggiornamento dello schermo: il cursore prende l'istante del fotogramma appena mostrato, mai un altro.</summary>
     private void AdOgniQuadro(object? sender, EventArgs e)
     {
-        if (!_aperto || _vm is null) return;
-        if (_saltoInAttesa is { } salto)
-        {
-            if (DateTime.UtcNow - _ultimoSalto < TraISalti) return;
-            _saltoInAttesa = null;
-            _ultimoSalto = DateTime.UtcNow;
-            Lettore.Position = TimeSpan.FromSeconds(salto);
-        }
-        else if (_inCorsa)
-        {
-            double t = _vm.Fotogrammi.Inizio(_vm.Fotogrammi.Indice(Lettore.Position.TotalSeconds));
-            if (Math.Abs(t - _vm.TempoVideoS) > 1e-6) _vm.Muovi(t);
-        }
+        if (!_aperto || _vm is null || _lettore is null) return;
+        if (_lettore.Aggiorna(((RenderingEventArgs)e).RenderingTime.TotalSeconds)) _vm.Muovi(_lettore.MostratoS);
+        if (_lettore.Finito) Ferma();
     }
 
     private void Passo(int fotogrammi)
     {
-        if (!_aperto || _vm is null) return;
+        if (!_aperto) return;
         Ferma();
-        VaiA(_vm.Fotogrammi.Centro(Math.Max(0, _vm.Fotogrammi.Indice(_vm.TempoVideoS) + fotogrammi)));
+        _lettore?.Passo(fotogrammi);
     }
 
     private void Corsa()
     {
-        if (_inCorsa) Ferma();
+        if (_lettore is { InCorsa: true }) Ferma();
         else Avvia();
     }
 
@@ -223,7 +200,7 @@ public partial class AnalisiVideoView : UserControl
     private void ImpostaVelocita()
     {
         if (_aperto && SceltaVelocita.SelectedItem is ComboBoxItem { Tag: string v })
-            Lettore.SpeedRatio = double.Parse(v, CultureInfo.InvariantCulture);
+            _lettore!.Velocita = double.Parse(v, CultureInfo.InvariantCulture);
     }
 
     private void Barra_Cambiata(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -256,8 +233,8 @@ public partial class AnalisiVideoView : UserControl
         var posizione = GraficoPosizione.Plot;
         velocita.Clear();
         posizione.Clear();
-        _cursoreV = _cursoreP = null;
         _puntoV = _puntoP = null;
+        _puntoDisegnato = null;
         if (_vm is not { Segnale: { Lunghezza: > 1 } s }) return;
         // fasce alternate: si vede dove comincia e finisce ogni ripetizione
         foreach (var r in _vm.Ripetizioni)
@@ -290,7 +267,6 @@ public partial class AnalisiVideoView : UserControl
             numero.LabelAlignment = ScottPlot.Alignment.MiddleCenter;
         }
         (_puntoV, _puntoP) = (Punto(velocita), Punto(posizione));
-        (_cursoreV, _cursoreP) = (Cursore(velocita), Cursore(posizione));
     }
 
     private static void Linea(ScottPlot.Plot plot, double[] tempi, double[] valori, string colore)
@@ -310,15 +286,6 @@ public partial class AnalisiVideoView : UserControl
         return punto;
     }
 
-    private static ScottPlot.Plottables.VerticalLine Cursore(ScottPlot.Plot plot)
-    {
-        var c = plot.Add.VerticalLine(0);
-        c.Color = ColoreCursore;
-        c.LineWidth = 2;
-        c.IsVisible = false;
-        return c;
-    }
-
     private void AlCursore(object? sender, EventArgs e)
     {
         if (_vm is null) return;
@@ -326,21 +293,50 @@ public partial class AnalisiVideoView : UserControl
         Barra.Value = _vm.TempoVideoS;
         _barraMossaDaNoi = false;
         TempoVideo.Text = _aperto ? $"{Formato.Num(_vm.TempoVideoS, "0.00")} / {Formato.Num(_durataS, "0.00")} s" : "";
-        if (_cursoreV is null || _cursoreP is null || _puntoV is null || _puntoP is null) return;
+        // ingranditi su una ripetizione, i grafici seguono il video
+        var limiti = GraficoVelocita.Plot.Axes.GetLimits();
+        bool fuori = !_tuttaLaSerie && CursoreS is { } x && (x < limiti.Left || x > limiti.Right);
+        // ridisegnare i grafici a ogni fotogramma rallenterebbe il video: si fa solo se cambia qualcosa oltre al cursore
+        bool punto = SegnaPunto();
+        if (fuori) Inquadra();
+        else if (punto) Aggiorna();
+        MuoviCursori();
+    }
 
-        bool visibile = _vm.HaVideo && _vm.TempoSerieS is not null;
-        _cursoreV.IsVisible = _cursoreP.IsVisible = visibile;
-        if (visibile) _cursoreV.X = _cursoreP.X = _vm.TempoSerieS!.Value;
-        _puntoV.IsVisible = _puntoP.IsVisible = _vm.PuntoAttuale is not null;
-        if (_vm.PuntoAttuale is { } p)
+    /// <summary>Dove sta il cursore, sul tempo della serie; null senza video o senza sincronizzazione.</summary>
+    private double? CursoreS => _vm is { HaVideo: true, Segnale.Lunghezza: > 1 } vm ? vm.TempoSerieS : null;
+
+    /// <summary>Evidenzia il punto scelto; false se era già quello.</summary>
+    private bool SegnaPunto()
+    {
+        if (_puntoV is null || _puntoP is null || Equals(_vm?.PuntoAttuale, _puntoDisegnato)) return false;
+        _puntoDisegnato = _vm?.PuntoAttuale;
+        _puntoV.IsVisible = _puntoP.IsVisible = _puntoDisegnato is not null;
+        if (_puntoDisegnato is { } p)
         {
             _puntoV.Location = new ScottPlot.Coordinates(p.TempoS, p.VelocitaMs);
             _puntoP.Location = new ScottPlot.Coordinates(p.TempoS, p.PosizioneMm);
         }
-        // ingranditi su una ripetizione, i grafici seguono il video
-        var limiti = GraficoVelocita.Plot.Axes.GetLimits();
-        if (!_tuttaLaSerie && visibile && (_cursoreV.X < limiti.Left || _cursoreV.X > limiti.Right)) Inquadra();
-        else Aggiorna();
+        return true;
+    }
+
+    private void MuoviCursori()
+    {
+        Muovi(CursoreVelocita, GraficoVelocita, CursoreS);
+        Muovi(CursorePosizione, GraficoPosizione, CursoreS);
+    }
+
+    private static void Muovi(Rectangle cursore, WpfPlot grafico, double? tempoS)
+    {
+        var area = grafico.Plot.LastRender.DataRect;
+        float scala = grafico.DisplayScale;
+        double x = tempoS is { } t && area.Width > 0 ? grafico.Plot.GetPixel(new ScottPlot.Coordinates(t, 0)).X : double.NaN;
+        bool visibile = x >= area.Left && x <= area.Right;
+        cursore.Visibility = visibile ? Visibility.Visible : Visibility.Collapsed;
+        if (!visibile) return;
+        Canvas.SetLeft(cursore, x / scala - cursore.Width / 2);
+        Canvas.SetTop(cursore, area.Top / scala);
+        cursore.Height = area.Height / scala;
     }
 
     private void Aggiorna()

@@ -25,6 +25,11 @@
             <Setter Property="FontSize" Value="26" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <Style x:Key="Cursore" TargetType="Rectangle">
+            <Setter Property="Width" Value="2" />
+            <Setter Property="Fill" Value="#F2C94C" />
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
     </UserControl.Resources>
     <DockPanel>
         <!-- che cosa si guarda -->
@@ -85,12 +90,11 @@
                         IsEnabled="{Binding HaVideo}" ValueChanged="Barra_Cambiata" Margin="0,6,0,0" />
                 <Border Background="Black" CornerRadius="4" ClipToBounds="True">
                     <Grid>
-                        <MediaElement x:Name="Lettore" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True" IsMuted="True"
-                                      Stretch="Uniform" MediaOpened="Lettore_Aperto" MediaFailed="Lettore_Fallito" MediaEnded="Lettore_Finito">
-                            <MediaElement.LayoutTransform>
+                        <Image x:Name="Schermo" Stretch="Uniform" RenderOptions.BitmapScalingMode="Linear">
+                            <Image.LayoutTransform>
                                 <RotateTransform Angle="{Binding Rotazione}" />
-                            </MediaElement.LayoutTransform>
-                        </MediaElement>
+                            </Image.LayoutTransform>
+                        </Image>
                         <TextBlock x:Name="SenzaVideo" Text="Nessun video per questa serie: premi «Aggiungi video…»" FontSize="17" TextWrapping="Wrap"
                                    TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
                                    Foreground="{StaticResource TestoSecondario}" />
@@ -129,6 +133,13 @@
                     </Grid.RowDefinitions>
                     <sp:WpfPlot x:Name="GraficoVelocita" />
                     <sp:WpfPlot x:Name="GraficoPosizione" Grid.Row="1" />
+                    <!-- il cursore sta sopra i grafici: per spostarlo non serve ridisegnarli -->
+                    <Canvas IsHitTestVisible="False" ClipToBounds="True">
+                        <Rectangle x:Name="CursoreVelocita" Style="{StaticResource Cursore}" />
+                    </Canvas>
+                    <Canvas Grid.Row="1" IsHitTestVisible="False" ClipToBounds="True">
+                        <Rectangle x:Name="CursorePosizione" Style="{StaticResource Cursore}" />
+                    </Canvas>
                 </Grid>
             </DockPanel>
         </Grid>
